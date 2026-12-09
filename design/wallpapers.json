@@ -14,16 +14,15 @@
     "faultline"
   ],
   "default": "silk",
-  "note": "The selected JPEG and PNG files are the wallpaper masters. background.jpg is a byte copy of silk-dark.jpg.",
+  "note": "The eight JPEG files are the wallpaper masters. The default background is silk-dark.jpg.",
   "files": [
     "wallpapers/silk-light.jpg",
     "wallpapers/silk-dark.jpg",
-    "wallpapers/vesper-light.png",
-    "wallpapers/vesper-dark.png",
-    "wallpapers/tideglass-light.png",
-    "wallpapers/tideglass-dark.png",
-    "wallpapers/faultline-light.png",
-    "wallpapers/faultline-dark.png",
-    "wallpapers/background.jpg"
+    "wallpapers/vesper-light.jpg",
+    "wallpapers/vesper-dark.jpg",
+    "wallpapers/tideglass-light.jpg",
+    "wallpapers/tideglass-dark.jpg",
+    "wallpapers/faultline-light.jpg",
+    "wallpapers/faultline-dark.jpg"
   ]
 }
