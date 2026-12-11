@@ -6,15 +6,17 @@
     "silk",
     "vesper",
     "tideglass",
-    "faultline"
+    "faultline",
+    "strata"
   ],
   "new_pairs": [
     "vesper",
     "tideglass",
-    "faultline"
+    "faultline",
+    "strata"
   ],
   "default": "silk",
-  "note": "The eight JPEG files are the wallpaper masters. The default background is silk-dark.jpg.",
+  "note": "The original four pairs were approved on 2026-12-10. Strata was added on 2026-12-12. All ten JPEG masters are 2560 x 1440. The default background is silk-dark.jpg.",
   "files": [
     "wallpapers/silk-light.jpg",
     "wallpapers/silk-dark.jpg",
@@ -23,6 +25,8 @@
     "wallpapers/tideglass-light.jpg",
     "wallpapers/tideglass-dark.jpg",
     "wallpapers/faultline-light.jpg",
-    "wallpapers/faultline-dark.jpg"
+    "wallpapers/faultline-dark.jpg",
+    "wallpapers/strata-light.jpg",
+    "wallpapers/strata-dark.jpg"
   ]
 }
