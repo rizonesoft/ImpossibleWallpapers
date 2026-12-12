@@ -9,6 +9,13 @@
     "faultline",
     "strata"
   ],
+  "status": {
+    "silk": "generated",
+    "vesper": "hand-authored",
+    "tideglass": "hand-authored",
+    "faultline": "hand-authored",
+    "strata": "hand-authored"
+  },
   "new_pairs": [
     "vesper",
     "tideglass",
