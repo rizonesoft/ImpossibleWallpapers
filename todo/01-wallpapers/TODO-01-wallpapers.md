@@ -38,9 +38,9 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [ ] |
 | 4 | §4 | Originals at 4K for the first five designs | §3 | [ ] |
 | 5 | §5 | Phone pictures for the first five designs | §4 | [ ] |
-| 6 | §6 | Aurora, light over a dark horizon | §3 | [ ] |
-| 7 | §7 | Origami, folded planes of one sheet | §3 | [ ] |
-| 8 | §8 | Lumen, the impossible logo as light | §3 | [ ] |
+| 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [ ] |
+| 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [ ] |
+| 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [ ] |
 | 9 | §9 | Pictures that follow the day | §4 | [ ] |
 | 10 | §10 | Page of its own for every design | §5, §9 | [ ] |
 | 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
@@ -48,7 +48,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 
 ## 1. Outside review of the first version
 
-The first version (2026-12-23) was built in one go: the website, the guides, the drift check, the workflows and the copy of the site kit in `tools/common/`. This section has it read by the pinned reviewer and repairs what it finds, before anything is built on it.
+The first version (2026-12-23) was built in one go: the website, the guides, the drift check, the workflows and the copy of the site kit in `tools/common/`. This section has it read by the pinned reviewer and repairs what it finds, before anything is built on it. Codex read all four new repositories once on 2026-12-23 (40 findings); the true ones about the code were repaired the same day and those about the plan are in the sections below, so this section reads the state after that.
 
 **Phase:** 0
 **Needs:** none
@@ -61,7 +61,7 @@ The first version (2026-12-23) was built in one go: the website, the guides, the
 2. Repair each true finding at its source. Done when: every blocking finding has a test that failed first.
 
 - [ ] Give the reviewer the whole of `tools/website.py`, `tools/readme.py` and `tools/drift.py` with this repository's promises from `README.md`. Done when: each finding is recorded as true or false with its evidence. Cheaper substitute: a review of the last diff alone.
-- [ ] Do the same for `site/` in a browser at 390 and 1280 pixels, light and dark, with `tools/common/browser/check.mjs`. Done when: the pictures of all pages are looked at and each visible fault is a finding. Cheaper substitute: the check alone, without looking.
+- [ ] Do the same for `site/` in a browser at 390 and 1280 pixels, light and dark, with `tools/common/browser/check.mjs build/site --every --pictures build/pictures`. Done when: the pictures of all pages are looked at and each visible fault is a finding. Cheaper substitute: the check alone, without looking.
 - [ ] Break each promise of `family.json` on purpose in a scratch clone: a changed copy, a deleted one, an old README and an old page. Done when: `tools/drift.py` names each and repairs what it may. Cheaper substitute: reading the code.
 - [ ] Prove the workflows of `.github/workflows/` on GitHub: a red test holds the site back, and a planted drift is repaired by `drift.yml`. Done when: the runs are named in the record with their links. Cheaper substitute: a run on this computer.
 - [ ] Commit: `review: faults of the first version repaired`
