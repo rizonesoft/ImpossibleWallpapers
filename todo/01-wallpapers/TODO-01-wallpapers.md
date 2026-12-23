@@ -1,0 +1,322 @@
+---
+schema_version: 1
+id: wallpapers
+domain: 01-wallpapers
+status: active
+title: "TODO-01 -- Impossible Wallpapers"
+---
+
+# TODO-01 -- Impossible Wallpapers
+
+> **Goal:** The desktop backgrounds of Impossible OS are sharp on every screen, come in pairs, are free to use, and are the same files wherever they are shown.
+
+> **Current state:** Measured 2026-12-23. Five designs (Silk, the default; Vesper; Tideglass; Faultline; Strata) stand in `wallpapers/` for the day and for the night at 2560 x 1440, with four cuts each in `web/`, all named by `manifest.json` and made by `tools/cuts.py`. The website (`site/`, `tools/website.py`), the guides, the README, the drift check and its workflows are there. The history came with them from Impossible Brand, which still holds its copy until every importer has switched. Impossible OS and Impossible Fonts take the pictures from Impossible Brand today.
+
+## Inputs
+
+- Operator, 2026-12-23: a public repository for the wallpapers with the treatment of the other repositories, an interactive website, drift protection, and imports by Impossible OS and every program.
+- `design/SPEC.md`: the page and the rules of a picture.
+- `docs/quality.md`: what a wallpaper has to pass and what the first look found.
+- Impossible Brand's drawing rules for the logo and the colours.
+
+## Outcome
+
+- Every design is sharp on a 4K monitor, a laptop, a tablet and a phone, by day and by night.
+- Anyone tries and takes the pictures on `wallpapers.impossibleos.co`, and every system can change them with the day.
+- What Impossible OS and the websites show is the file that is here.
+
+**Adjacency:** all=not-applicable (pictures and a website; nobody keeps records in it)
+
+**Adjacency rationale:** No user data is kept here. The choice of a wallpaper is a setting of Impossible OS and is planned there.
+
+## Implementation Order
+
+| Order | Section | Deliverable | Depends On | Status |
+| ----- | ------- | ----------- | ---------- | ------ |
+| 1 | §1 | Outside review of the first version | -- | [ ] |
+| 2 | §2 | Releases with a version and checksums | §1 | [ ] |
+| 3 | §3 | Views of a desktop, measured for every design | §1 | [ ] |
+| 4 | §4 | Originals at 4K for the first five designs | §3 | [ ] |
+| 5 | §5 | Phone pictures for the first five designs | §4 | [ ] |
+| 6 | §6 | Aurora, light over a dark horizon | §3 | [ ] |
+| 7 | §7 | Origami, folded planes of one sheet | §3 | [ ] |
+| 8 | §8 | Lumen, the impossible logo as light | §3 | [ ] |
+| 9 | §9 | Pictures that follow the day | §4 | [ ] |
+| 10 | §10 | Page of its own for every design | §5, §9 | [ ] |
+| 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
+| 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
+
+## 1. Outside review of the first version
+
+The first version (2026-12-23) was built in one go: the website, the guides, the drift check, the workflows and the copy of the site kit in `tools/common/`. This section has it read by the pinned reviewer and repairs what it finds, before anything is built on it.
+
+**Phase:** 0
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Review `tools/`, `site/`, `tests/` and `.github/workflows/` with `scripts/review-dispatch.py`. Done when: the findings stand in `docs/reviews/`.
+2. Repair each true finding at its source. Done when: every blocking finding has a test that failed first.
+
+- [ ] Give the reviewer the whole of `tools/website.py`, `tools/readme.py` and `tools/drift.py` with this repository's promises from `README.md`. Done when: each finding is recorded as true or false with its evidence. Cheaper substitute: a review of the last diff alone.
+- [ ] Do the same for `site/` in a browser at 390 and 1280 pixels, light and dark, with `tools/common/browser/check.mjs`. Done when: the pictures of all pages are looked at and each visible fault is a finding. Cheaper substitute: the check alone, without looking.
+- [ ] Break each promise of `family.json` on purpose in a scratch clone: a changed copy, a deleted one, an old README and an old page. Done when: `tools/drift.py` names each and repairs what it may. Cheaper substitute: reading the code.
+- [ ] Prove the workflows of `.github/workflows/` on GitHub: a red test holds the site back, and a planted drift is repaired by `drift.yml`. Done when: the runs are named in the record with their links. Cheaper substitute: a run on this computer.
+- [ ] Commit: `review: faults of the first version repaired`
+
+**Test checkpoint:** `python3 -m unittest discover -s tests` exits 0, and the new tests fail when their production change is reverted.
+
+## 2. Releases with a version and checksums
+
+Who installs or imports the wallpapers by hand needs one file with a version. A release on GitHub holds the archives, `SHA256SUMS` and the notes; the website offers the newest one. Importers go on naming a commit.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Build the archives with `tools/release.py`. Done when: two builds give the same bytes.
+2. Publish with `.github/workflows/release.yml` on a version tag. Done when: the release and the website offer the same files.
+
+- [ ] Write `tools/release.py --out build/release`: one archive of all originals, one for each design with every size, each with the licences, and `SHA256SUMS` over all. Done when: two builds of one commit are equal byte by byte and every archive opens on Windows, Mac and Linux. Cheaper substitute: an archive GitHub makes of the whole repository.
+- [ ] Keep the version in `family.json` and the notes in `CHANGELOG.md`; refuse a tag that differs from it in `tools/release.py --check`. Done when: a wrong tag stops the release in a test. Cheaper substitute: a version typed by hand in three places.
+- [ ] Publish from `.github/workflows/release.yml` on a tag, after the tests, and read every file back. Done when: the digests of the published files equal `SHA256SUMS`. Cheaper substitute: an upload that is not read back.
+- [ ] Show version, date and downloads on the front page and in `README.md` through `tools/readme.py`. Done when: the page and the README name the newest release and a stale one is a fault of `tools/drift.py`. Cheaper substitute: a link to the list of releases.
+- [ ] Publish 1.0.0. Done when: it can be downloaded and `sha256sum -c SHA256SUMS` passes on it. Cheaper substitute: a draft.
+- [ ] Commit: `release: archives with a version and checksums`
+
+**Test checkpoint:** `python3 -m unittest tests.test_release` exits 0 and fails when one byte of an archive is changed.
+
+## 3. Views of a desktop, measured for every design
+
+Impossible Brand proved the first five designs with the drawing code of Impossible OS. Here the proof is made again without that code, so that every new design gets it on every push.
+
+**Phase:** 1
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+
+**Build order:**
+
+1. Draw the seven views with `tools/views.py`. Done when: each design has its views in `build/views`.
+2. Measure the ground under the labels. Done when: `docs/quality.md` holds the numbers.
+
+- [ ] Write `tools/views.py`: whole, Full HD, filled, stretched, fitted, centred and tiled, at 1024 x 768, 1920 x 1080 and 3840 x 2160. Done when: the sizes and offsets agree with the table of the old report in the history of `docs/quality/wallpapers.md`. Cheaper substitute: the browser as the judge.
+- [ ] Measure the contrast of white and of dark labels in the icon column of each view. Done when: Silk by night passes 4.5:1 with white labels in every view, as it did before, and a planted bright patch fails. Cheaper substitute: a look by eye.
+- [ ] Find steps in soft gradients, 8-pixel blocks and seams in `tools/views.py --surface`. Done when: a picture saved at quality 30 is refused in a test and all masters pass. Cheaper substitute: file size as the measure.
+- [ ] Write the table of `docs/quality.md` with `tools/readme.py`, and each design's label colour into `manifest.json`. Done when: an importer reads which label colour belongs to each picture. Cheaper substitute: a table typed by hand.
+- [ ] Commit: `views: every design measured under a desktop`
+
+**Test checkpoint:** `python3 tools/views.py --check` exits 0 and fails on a planted bright patch under the icon column.
+
+## 4. Originals at 4K for the first five designs
+
+The first five originals are 2560 x 1440, and a 4K monitor enlarges them. Each is made again at 3840 x 2160 with the same composition; the file names and the smaller sizes stay, so importers notice nothing but sharper pictures.
+
+**Phase:** 2
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+
+**Build order:**
+
+1. Make the ten pictures at 3840 x 2160. Done when: scaled to 2560 x 1440 they agree with today's.
+2. Renew the cuts and the manifest. Done when: all sizes come from the new originals.
+
+- [ ] Make Silk again at 3840 x 2160 in both lights, `wallpapers/silk-light.jpg` and `wallpapers/silk-dark.jpg`. Done when: scaled down it differs from today's by less than the limit that `tools/views.py --same` sets, and it has detail that enlarging cannot give. Cheaper substitute: an enlarged file.
+- [ ] Make Vesper and Tideglass again the same way. Done when: the same holds for all four pictures. Cheaper substitute: an enlarged file.
+- [ ] Make Faultline and Strata again the same way. Done when: the same holds for all four pictures. Cheaper substitute: an enlarged file.
+- [ ] Keep the 2560 x 1440 size as a cut of its own in `manifest.json`. Done when: an importer that names today's size still finds it. Cheaper substitute: a size that disappears.
+- [ ] Tell each importer with `helio ask` that sharper files are ready. Done when: each request is answered with a commit. Cheaper substitute: waiting until they notice.
+- [ ] Commit: `wallpapers: the first five at 4K`
+
+**Test checkpoint:** `python3 tools/cuts.py` exits 0 with a master of 3840 x 2160, and `python3 tools/views.py --same` fails on a mirrored picture.
+
+## 5. Phone pictures for the first five designs
+
+A phone shows a quarter of a wide picture. Each design gets a tall composition of its own.
+
+**Phase:** 2
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+
+**Build order:**
+
+1. Make ten pictures at 1440 x 3120. Done when: the main shape is whole in each.
+2. Offer them on the website. Done when: the phone on the page shows them.
+
+- [ ] Make the phone pictures of Silk, Vesper and Tideglass in `wallpapers/phone/`. Done when: the clock of iOS and of Android stands on a quiet region in both lights. Cheaper substitute: a cut of the wide picture.
+- [ ] Make the phone pictures of Faultline and Strata. Done when: the same holds. Cheaper substitute: a cut of the wide picture.
+- [ ] Add the kind `phone` to `manifest.json` and `tools/cuts.py`, with its size. Done when: a missing or changed phone picture is a fault in a test. Cheaper substitute: a folder that no check reads.
+- [ ] Show and offer them on the website and in `docs/sizes.md`. Done when: the phone on the front page shows the tall picture and its download is the file shown. Cheaper substitute: the tablet picture in a phone frame.
+- [ ] Commit: `wallpapers: tall pictures for phones`
+
+**Test checkpoint:** `python3 tools/cuts.py` exits 0 and names a missing phone picture as a fault.
+
+## 6. Aurora, light over a dark horizon
+
+A curtain of light over a low horizon: cold green and violet by night, a pale morning by day. The operator sees it on the page "Impossible Wallpapers progress" as soon as it is finished, and says so if it has to go.
+
+**Phase:** 2
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+
+**Build order:**
+
+1. Make the day and the night picture at 3840 x 2160 and the phone cut of both. Done when: they pass `docs/quality.md`.
+2. Put it into `manifest.json` with its cuts. Done when: the website shows it.
+
+- [ ] Write the idea, the light and the quiet region of Aurora in `docs/designs.md` before the picture is made. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
+- [ ] Make `wallpapers/aurora-light.jpg` and `wallpapers/aurora-dark.jpg` at 3840 x 2160 with one composition. Done when: laid over each other the main edges of both agree, and no seam, block or step is seen at full size. Cheaper substitute: the day picture made darker.
+- [ ] Make the phone pictures of Aurora as a composition of their own at 1440 x 3120. Done when: the main shape is whole and the clock of a phone stands on a quiet region. Cheaper substitute: a narrow cut that loses the shape.
+- [ ] Add it to `manifest.json` and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0 and the website offers it. Cheaper substitute: files without a row.
+- [ ] Look at it in `tools/views.py` in all seven views with white and dark labels. Done when: `docs/quality.md` holds the result for both lights. Cheaper substitute: the whole picture alone.
+- [ ] Commit: `wallpapers: Aurora, for the day and for the night`
+
+**Test checkpoint:** `python3 tools/cuts.py` exits 0 and `python3 -m unittest tests.test_wallpapers` fails when one of the new files is changed.
+
+## 7. Origami, folded planes of one sheet
+
+One sheet of paper folded into large planes, warm white by day and graphite by night: the calmest design, for people who want no picture at all. The operator sees it on the page "Impossible Wallpapers progress" as soon as it is finished, and says so if it has to go.
+
+**Phase:** 2
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+
+**Build order:**
+
+1. Make the day and the night picture at 3840 x 2160 and the phone cut of both. Done when: they pass `docs/quality.md`.
+2. Put it into `manifest.json` with its cuts. Done when: the website shows it.
+
+- [ ] Write the idea, the light and the quiet region of Origami in `docs/designs.md` before the picture is made. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
+- [ ] Make `wallpapers/origami-light.jpg` and `wallpapers/origami-dark.jpg` at 3840 x 2160 with one composition. Done when: laid over each other the main edges of both agree, and no seam, block or step is seen at full size. Cheaper substitute: the day picture made darker.
+- [ ] Make the phone pictures of Origami as a composition of their own at 1440 x 3120. Done when: the main shape is whole and the clock of a phone stands on a quiet region. Cheaper substitute: a narrow cut that loses the shape.
+- [ ] Add it to `manifest.json` and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0 and the website offers it. Cheaper substitute: files without a row.
+- [ ] Look at it in `tools/views.py` in all seven views with white and dark labels. Done when: `docs/quality.md` holds the result for both lights. Cheaper substitute: the whole picture alone.
+- [ ] Commit: `wallpapers: Origami, for the day and for the night`
+
+**Test checkpoint:** `python3 tools/cuts.py` exits 0 and `python3 -m unittest tests.test_wallpapers` fails when one of the new files is changed.
+
+## 8. Lumen, the impossible logo as light
+
+The impossible shape of the family's logo, bent from one ribbon of light in an empty room, by the drawing rules of Impossible Brand: the design that says whose desktop it is. The operator sees it on the page "Impossible Wallpapers progress" as soon as it is finished, and says so if it has to go.
+
+**Phase:** 2
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+
+**Build order:**
+
+1. Make the day and the night picture at 3840 x 2160 and the phone cut of both. Done when: they pass `docs/quality.md`.
+2. Put it into `manifest.json` with its cuts. Done when: the website shows it.
+
+- [ ] Write the idea, the light and the quiet region of Lumen in `docs/designs.md` before the picture is made. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
+- [ ] Make `wallpapers/lumen-light.jpg` and `wallpapers/lumen-dark.jpg` at 3840 x 2160 with one composition. Done when: laid over each other the main edges of both agree, and no seam, block or step is seen at full size. Cheaper substitute: the day picture made darker.
+- [ ] Make the phone pictures of Lumen as a composition of their own at 1440 x 3120. Done when: the main shape is whole and the clock of a phone stands on a quiet region. Cheaper substitute: a narrow cut that loses the shape.
+- [ ] Add it to `manifest.json` and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0 and the website offers it. Cheaper substitute: files without a row.
+- [ ] Look at it in `tools/views.py` in all seven views with white and dark labels. Done when: `docs/quality.md` holds the result for both lights. Cheaper substitute: the whole picture alone.
+- [ ] Commit: `wallpapers: Lumen, for the day and for the night`
+
+**Test checkpoint:** `python3 tools/cuts.py` exits 0 and `python3 -m unittest tests.test_wallpapers` fails when one of the new files is changed.
+
+## 9. Pictures that follow the day
+
+A pair is made to change with the time of day, and only GNOME does it by itself. Each system gets the pair in the form it takes.
+
+**Phase:** 3
+**Needs:** none
+**Surface:** no
+**Threat model:** Windows 11 with PowerShell, macOS 14 or newer, GNOME 45 or newer; no administrator rights. The wallpaper the user has now is remembered and can come back.
+
+**Build order:**
+
+1. Make the files with `tools/packs.py`. Done when: each opens on its system.
+2. Write the steps into `docs/use.md`. Done when: each was followed once as written.
+
+- [ ] Write a GNOME background file with light and dark in `tools/packs.py`. Done when: GNOME lists the design by its name in a container and changes it with the appearance. Cheaper substitute: two commands to type.
+- [ ] Make a `.heic` for macOS with the `apr` appearance tag in `tools/packs.py`. Done when: the metadata read back names the light and the dark picture. Cheaper substitute: two files to change by hand.
+- [ ] Make a Windows `.themepack` for each light, and `install/windows.ps1` that changes them when the app colour changes. Done when: the operator's own wallpaper comes back exactly with `-Remove` in a test on a registry branch of its own. Cheaper substitute: a task that runs every minute.
+- [ ] Put the packs into the release and on each design's row of the website. Done when: each download is read back after publishing. Cheaper substitute: files that only the repository has.
+- [ ] Commit: `packs: pictures that follow the day on every system`
+
+**Test checkpoint:** `python3 -m unittest tests.test_packs` exits 0 and fails when a pack names a picture that is not in it.
+
+## 10. Page of its own for every design
+
+A design needs an address that can be shared and found, with its own title, picture and downloads.
+
+**Phase:** 3
+**Needs:** none
+**Surface:** yes
+**Fidelity:** `design/SPEC.md`
+**Job:** see one design whole, understand it, and take it for the device at hand.
+**Treatment:** the picture first, controls quiet below it, light and dark ground
+**Chrome:** family header, desktop with the day and night line, design tiles, screens, downloads
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Draw the page in `design/SPEC.md`. Done when: both widths and lights are there.
+2. Build it in `tools/website.py`. Done when: the browser check passes.
+
+- [ ] Build `/<design>/` in `tools/website.py` with the desktop, the story, the colours, the phone picture and every download. Done when: each has its own title, description and shared picture, and stands in the sitemap. Cheaper substitute: an anchor on the first page.
+- [ ] Offer first the file that fits the visitor's screen in `site/walls.js`. Done when: at 1920 x 1080, 2560 x 1440, 3840 x 2160 and on a phone the browser check gets the right file, and all others stay reachable. Cheaper substitute: the largest file for all.
+- [ ] Let the keys left and right go to the neighbouring design. Done when: the browser check goes round once and Back returns step by step. Cheaper substitute: the mouse alone.
+- [ ] Lead the old addresses `/#<design>` and `/#try-<design>` on. Done when: both still open the design in the browser check. Cheaper substitute: dead addresses.
+- [ ] Commit: `site: every design has its page`
+
+**Test checkpoint:** `node tools/common/browser/check.mjs build/site --all` exits 0 and fails when a design loses its page.
+
+## 11. Rows of the family list and proof of every importer
+
+Impossible SDK keeps the list of what every repository of the family takes from the others (`tools/family_sync.py`, `site/family.json`). This repository has its rows there, and here the website says who uses it and at which commit. It waits until Impossible OS and the programs have switched their imports from Impossible Brand to this repository.
+
+**Phase:** 1
+**Needs:** third-party
+**Surface:** no
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Read the rows of this repository in Impossible SDK's `site/family.json`. Done when: each row is answered here.
+2. Show the importers on the website. Done when: the page names each with its commit.
+
+- [ ] Compare the rows of `../SDK/site/family.json` about this repository with `family.json` here. Done when: a row that names a file which is not here is a fault of `tools/drift.py`. Cheaper substitute: a list kept twice by hand.
+- [ ] Read in each importer which commit of the wallpapers it has, and compare its files with that commit in `tools/drift.py`. Done when: a changed copy in an importer is found in a test and sent to its owner with `helio ask`. Cheaper substitute: trusting the commit it names.
+- [ ] Write the page `docs/who-uses-them.md` with the importers, made by `tools/readme.py`. Done when: each stands there with its commit and how far it is behind. Cheaper substitute: a list written once.
+- [ ] Ask Impossible Brand with `helio ask impossible/brand` whether its old copy is gone. Done when: the wallpapers are in one place only and `docs/who-uses-them.md` says so. Cheaper substitute: two places that may differ.
+- [ ] Commit: `family: every importer named and proven`
+
+**Test checkpoint:** `python3 tools/drift.py` exits 0 and names each importer; a planted change in a copy makes it fail.
+
+## 12. Picture for shared links on GitHub
+
+GitHub has no way for a program to set the picture that is shown when somebody shares the repository. The operator uploads it once.
+
+**Phase:** 99
+**Needs:** operator
+**Surface:** no
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Open Settings, General, Social preview of the repository on GitHub and upload `identity/social-preview.png`. Done when: a shared link shows it.
+
+- [ ] Upload `identity/social-preview.png` under Settings, General, Social preview. Done when: `https://github.com/rizonesoft/ImpossibleWallpapers` shows it as `og:image`.
+- [ ] Commit: `notes: picture for shared links set`
+
+**Test checkpoint:** `curl -s https://github.com/rizonesoft/ImpossibleWallpapers | grep -c 'repository-images'` prints 1 or more.
+
+## Verification
+
+- Every design of `manifest.json` can be seen and taken on the live website in every size.
+- The live website equals a build of `main`, file by file (`python3 tools/drift.py --built build/site --live-only`).
+- `python3 scripts/todo-graph.py validate` and `python3 scripts/todo-graph.py plan --check` pass.
