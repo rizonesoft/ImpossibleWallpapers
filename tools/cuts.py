@@ -62,6 +62,8 @@ def faults(listed):
                     found.append(f"{path} differs from the manifest")
                 elif size(there.read_bytes()) != (listed["master"] if name == "master" else listed["cuts"][name]["size"]):
                     found.append(f"{path} has another size")
+                elif name != "master" and (row.get("size"), row.get("focus")) != (listed["cuts"][name]["size"], pair["focus"]):
+                    found.append(f"{path} was cut for another size or around another focus")
                 elif name != "master" and row["of"] != files["master"]["sha256"]:
                     found.append(f"{path} was cut from an older master")
     have = {str(p.relative_to(ROOT)) for folder in ("wallpapers", "web") for p in (ROOT / folder).iterdir()}

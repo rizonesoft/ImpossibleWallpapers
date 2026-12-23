@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """wallpapers.impossibleos.co, built whole from wallpapers/, web/, manifest.json, docs/ and site/: python3 tools/website.py --out build/site"""
 import json
+import re
 import sys
 from html import escape
 
-from common.shell import Refused, archive, digest, main
+from common.shell import Refused, archive, digest, embed, inside, main, slug
 
 DESK = (("computer", "Computer"), ("folder_documents", "Documents"), ("recycle_bin_empty", "Recycle Bin"))
 TASK = ("start", "file_explorer", "browser", "mail", "photos", "calculator", "terminal", "settings")
@@ -23,9 +24,12 @@ def build(site):
     listed = json.loads((root / "manifest.json").read_bytes())
     licence, pairs, originals = (root / "LICENSE").read_bytes(), listed["pairs"], {}
     for pair in pairs:
+        slug(pair["id"])
+        if not all(re.fullmatch(r"#[0-9A-Fa-f]{6}", c) for c in pair["colours"]) or not all(type(v) in (int, float) and 0 <= v <= 100 for v in pair["focus"]):
+            raise Refused(f"{pair['id']}: a colour is not #RRGGBB, or its focus is not two numbers from 0 to 100")
         for mode in ("light", "dark"):
             for name, row in pair[mode].items():
-                picture = (root / row["path"]).read_bytes()
+                picture = inside(root, row["path"], "wallpapers" if name == "master" else "web").read_bytes()
                 if digest(picture) != row["sha256"]:
                     raise Refused(f"{row['path']} is not the picture of manifest.json")
                 site.add(row["path"], picture)
@@ -64,7 +68,7 @@ def build(site):
     if "{{" in main_:
         raise Refused("site/index.html asks for something that is not made")
     data = {p["id"]: {"title": p["title"], "line": p["line"], "focus": "{}% {}%".format(*p["focus"])} | {mode: {k: r["path"] for k, r in p[mode].items()} for mode in ("light", "dark")} for p in pairs}
-    main_ += f'<script type="application/json" id="walls">{json.dumps(data).replace("<", chr(92) + "u003c")}</script>\n<script src="{site.stamp("walls.js")}"></script>\n'
+    main_ += f'<script type="application/json" id="walls">{embed(data)}</script>\n<script src="{site.stamp("walls.js")}"></script>\n'
     site.page("", "Impossible Wallpapers: desktop backgrounds in pairs, for day and night",
               f"{NUMBER[len(pairs)]} original desktop wallpapers, each for the day and for the night. Try them on a desktop, see them on a phone and download them free.",
               main_, head=f'<link rel="stylesheet" href="{site.stamp("walls.css")}">\n', here="/")

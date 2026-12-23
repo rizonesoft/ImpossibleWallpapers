@@ -50,6 +50,9 @@ class Wallpapers(unittest.TestCase):
             listed["pairs"][0]["dark"]["master"] |= {"sha256": cuts.digest(master), "bytes": master.stat().st_size}
             (root / "manifest.json").write_text(json.dumps(listed))
             self.assertIn("web/silk-dark-1920.jpg was cut from an older master", run(root, "tools/cuts.py").stderr)
+            listed["pairs"][0]["focus"] = [1, 1]
+            (root / "manifest.json").write_text(json.dumps(listed))
+            self.assertIn(f"web/{listed['pairs'][0]['id']}-light-tablet.jpg was cut for another size or around another focus", run(root, "tools/cuts.py").stderr)
 
 
 if __name__ == "__main__":
