@@ -1,0 +1,754 @@
+{
+  "schema_version": 1,
+  "licence": "CC-BY-4.0",
+  "default": {
+    "pair": "silk",
+    "mode": "dark"
+  },
+  "master": [
+    2560,
+    1440
+  ],
+  "cuts": {
+    "1920": {
+      "size": [
+        1920,
+        1080
+      ],
+      "for": "Full HD, 16:9"
+    },
+    "laptop": {
+      "size": [
+        2304,
+        1440
+      ],
+      "for": "Laptops, 16:10"
+    },
+    "tablet": {
+      "size": [
+        1920,
+        1440
+      ],
+      "for": "Tablets, 4:3"
+    },
+    "640": {
+      "size": [
+        640,
+        360
+      ],
+      "for": "Previews"
+    }
+  },
+  "pairs": [
+    {
+      "id": "silk",
+      "title": "Silk",
+      "line": "Two ribbons of light that cross on a quiet field.",
+      "about": "The default. The upper half stays empty, so icons and names are easy to read.",
+      "focus": [
+        50,
+        60
+      ],
+      "approved": "2026-12-10",
+      "colours": [
+        "#aebdf2",
+        "#3f8de0",
+        "#02103c"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/silk-light.jpg",
+          "sha256": "858d9a67c9eee876a19085d0ac74381c9263adff132a3f1477100f7dbae02f69",
+          "bytes": 542880
+        },
+        "1920": {
+          "path": "web/silk-light-1920.jpg",
+          "sha256": "4f0c98cd7dd2b4febaed3c9c11925ac4374dae8b962bea1abb76fcebd367991a",
+          "bytes": 179872,
+          "of": "858d9a67c9eee876a19085d0ac74381c9263adff132a3f1477100f7dbae02f69",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        },
+        "laptop": {
+          "path": "web/silk-light-laptop.jpg",
+          "sha256": "da3e7e8397050cc5a56fbf3fb7b5b80be95b0c506ff3a9101bf68c4417a38f74",
+          "bytes": 326715,
+          "of": "858d9a67c9eee876a19085d0ac74381c9263adff132a3f1477100f7dbae02f69",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        },
+        "tablet": {
+          "path": "web/silk-light-tablet.jpg",
+          "sha256": "9d43120470747ef14c3f9f023a42026f55f6fc09fb3d934d64f88de91b86d3d6",
+          "bytes": 271288,
+          "of": "858d9a67c9eee876a19085d0ac74381c9263adff132a3f1477100f7dbae02f69",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        },
+        "640": {
+          "path": "web/silk-light-640.jpg",
+          "sha256": "9b49d36a5c80fc48be19b1e3af8ad63566cbbfc4875bfe4ca40cab5e72d26b6b",
+          "bytes": 12279,
+          "of": "858d9a67c9eee876a19085d0ac74381c9263adff132a3f1477100f7dbae02f69",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/silk-dark.jpg",
+          "sha256": "af8261bf3658fd7cec01a1eb12abe57061b743cd83ad265cb5481cbd75b54c77",
+          "bytes": 584268
+        },
+        "1920": {
+          "path": "web/silk-dark-1920.jpg",
+          "sha256": "dec0f4231d3eb26b0d72be56eb87a1f081ee955386a858437ea266c71a9481e5",
+          "bytes": 196735,
+          "of": "af8261bf3658fd7cec01a1eb12abe57061b743cd83ad265cb5481cbd75b54c77",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        },
+        "laptop": {
+          "path": "web/silk-dark-laptop.jpg",
+          "sha256": "0257a91f8fa5987721da3a3c1f866fbe67740971dc30b7090b512f6f7b53c039",
+          "bytes": 355847,
+          "of": "af8261bf3658fd7cec01a1eb12abe57061b743cd83ad265cb5481cbd75b54c77",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        },
+        "tablet": {
+          "path": "web/silk-dark-tablet.jpg",
+          "sha256": "404e1f15fc3fdc656a53df915ab008b4707b47198d4c3e2917e9e1130caa2f42",
+          "bytes": 299238,
+          "of": "af8261bf3658fd7cec01a1eb12abe57061b743cd83ad265cb5481cbd75b54c77",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        },
+        "640": {
+          "path": "web/silk-dark-640.jpg",
+          "sha256": "080bd85abdea5b95fad1c3c41aa1fc81f1ba963cfc0fa2abdf9913cb43745093",
+          "bytes": 13843,
+          "of": "af8261bf3658fd7cec01a1eb12abe57061b743cd83ad265cb5481cbd75b54c77",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            50,
+            60
+          ]
+        }
+      }
+    },
+    {
+      "id": "vesper",
+      "title": "Vesper",
+      "line": "Smoke in pink and violet that rises on the right.",
+      "about": "The left side is almost one colour, with room for icons.",
+      "focus": [
+        78,
+        50
+      ],
+      "approved": "2026-12-10",
+      "colours": [
+        "#e9d5f5",
+        "#ef7fb5",
+        "#2a0638"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/vesper-light.jpg",
+          "sha256": "d6591e931f8d8e78dad37ec75ede3dc654d495e8f242633e45aab914698f31f7",
+          "bytes": 912447
+        },
+        "1920": {
+          "path": "web/vesper-light-1920.jpg",
+          "sha256": "b2c6c98c3f1d70eae83eafba13a633d41a7bb9e3d8560706ef9b154725896ca1",
+          "bytes": 296735,
+          "of": "d6591e931f8d8e78dad37ec75ede3dc654d495e8f242633e45aab914698f31f7",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/vesper-light-laptop.jpg",
+          "sha256": "4699ae53889edb52dea6f6a36f6badc2182656efed63815e1c8a466dff8dc1fa",
+          "bytes": 460306,
+          "of": "d6591e931f8d8e78dad37ec75ede3dc654d495e8f242633e45aab914698f31f7",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/vesper-light-tablet.jpg",
+          "sha256": "3fd567ecf6066e522da8085e7d999aa396c873a099603da05c4388698abbce35",
+          "bytes": 407808,
+          "of": "d6591e931f8d8e78dad37ec75ede3dc654d495e8f242633e45aab914698f31f7",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/vesper-light-640.jpg",
+          "sha256": "6855347e9dda5eb8d62926cbdb871407c25c637732c4631c5f27cbae2a205e40",
+          "bytes": 24235,
+          "of": "d6591e931f8d8e78dad37ec75ede3dc654d495e8f242633e45aab914698f31f7",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/vesper-dark.jpg",
+          "sha256": "dd9096cc8a51b51f5cd340956c80b80a49ea888936c32ef79b4ac31a836a38d4",
+          "bytes": 823750
+        },
+        "1920": {
+          "path": "web/vesper-dark-1920.jpg",
+          "sha256": "3d4db5e428d5b63b706b42c282c3b5e755db8a973ee86e36fd52d0baf05fb523",
+          "bytes": 250653,
+          "of": "dd9096cc8a51b51f5cd340956c80b80a49ea888936c32ef79b4ac31a836a38d4",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/vesper-dark-laptop.jpg",
+          "sha256": "c19660ea1a76f051c27190c24d4036b91e5da7d3cedcc574f5e9cde689e950bd",
+          "bytes": 399794,
+          "of": "dd9096cc8a51b51f5cd340956c80b80a49ea888936c32ef79b4ac31a836a38d4",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/vesper-dark-tablet.jpg",
+          "sha256": "ae13fbe6f24bd2fe0ed1e3d68ef8e08d6e4832da595257258dec4ae1095d14e2",
+          "bytes": 349726,
+          "of": "dd9096cc8a51b51f5cd340956c80b80a49ea888936c32ef79b4ac31a836a38d4",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/vesper-dark-640.jpg",
+          "sha256": "bfa9f1c3492f26410209c3d45ed93fdf149e773be6824017679d7a4e1359d7ce",
+          "bytes": 21129,
+          "of": "dd9096cc8a51b51f5cd340956c80b80a49ea888936c32ef79b4ac31a836a38d4",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            78,
+            50
+          ]
+        }
+      }
+    },
+    {
+      "id": "tideglass",
+      "title": "Tideglass",
+      "line": "A wave of glass with light playing under it.",
+      "about": "A thin gold edge lies over the water, and the crest stands on the right.",
+      "focus": [
+        82,
+        50
+      ],
+      "approved": "2026-12-10",
+      "colours": [
+        "#c9dcdc",
+        "#1fb7c2",
+        "#02161a"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/tideglass-light.jpg",
+          "sha256": "005b296881b527dbff9c1171ad1d629e2574f15aa83be523d35f342eb00db7aa",
+          "bytes": 757302
+        },
+        "1920": {
+          "path": "web/tideglass-light-1920.jpg",
+          "sha256": "7b0c11621f6b9b0e5768cd295d52ee2c7737f6ea449a3fd121efa6ee749e455b",
+          "bytes": 230342,
+          "of": "005b296881b527dbff9c1171ad1d629e2574f15aa83be523d35f342eb00db7aa",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/tideglass-light-laptop.jpg",
+          "sha256": "52a68a4f6ea6ba33e33e5e55defdcdf032a7ebe49fc3c4e5191a602fd405c2e1",
+          "bytes": 346123,
+          "of": "005b296881b527dbff9c1171ad1d629e2574f15aa83be523d35f342eb00db7aa",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/tideglass-light-tablet.jpg",
+          "sha256": "51b1a01c6e03c99279ebc3520b5d7dc83d6e99d15115d43c5d867fb42a6feff4",
+          "bytes": 302654,
+          "of": "005b296881b527dbff9c1171ad1d629e2574f15aa83be523d35f342eb00db7aa",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/tideglass-light-640.jpg",
+          "sha256": "6256bfbaf7ccc38fa76ea3bea9c55188b5f39bf619bf9d10990c3474f0c4ffb1",
+          "bytes": 19404,
+          "of": "005b296881b527dbff9c1171ad1d629e2574f15aa83be523d35f342eb00db7aa",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/tideglass-dark.jpg",
+          "sha256": "6686c37553112631d28ab90ecdf99a8dcfa3048aa63c31d879a555c874b9a387",
+          "bytes": 823569
+        },
+        "1920": {
+          "path": "web/tideglass-dark-1920.jpg",
+          "sha256": "90434436d59d413a6b40dea3ff27884fd9898ddc6379894004e7c8c8170a963b",
+          "bytes": 266631,
+          "of": "6686c37553112631d28ab90ecdf99a8dcfa3048aa63c31d879a555c874b9a387",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/tideglass-dark-laptop.jpg",
+          "sha256": "518613ec30cf7c303d0367cffa51f3873cb3e0ac0ab013d80e511d3a3c442b00",
+          "bytes": 396335,
+          "of": "6686c37553112631d28ab90ecdf99a8dcfa3048aa63c31d879a555c874b9a387",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/tideglass-dark-tablet.jpg",
+          "sha256": "5a07d2e154fe99e1f4edb60a832db1340138e6b9f023e09ac5110a7b8a0c18de",
+          "bytes": 355323,
+          "of": "6686c37553112631d28ab90ecdf99a8dcfa3048aa63c31d879a555c874b9a387",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/tideglass-dark-640.jpg",
+          "sha256": "de54d19e78a143f5510220ae567bde312d694edd5387e394587a795e70b0389f",
+          "bytes": 24328,
+          "of": "6686c37553112631d28ab90ecdf99a8dcfa3048aa63c31d879a555c874b9a387",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            82,
+            50
+          ]
+        }
+      }
+    },
+    {
+      "id": "faultline",
+      "title": "Faultline",
+      "line": "Stone, split by a vein of copper.",
+      "about": "The only one with a rough surface. The copper crosses from the lower middle to the upper right.",
+      "focus": [
+        74,
+        50
+      ],
+      "approved": "2026-12-10",
+      "colours": [
+        "#dccbb4",
+        "#b4643c",
+        "#1f1f1f"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/faultline-light.jpg",
+          "sha256": "cd3bd52479a04c564573280a70d9168447aa3d1979ec7b85a8d4eec012931f0b",
+          "bytes": 1682929
+        },
+        "1920": {
+          "path": "web/faultline-light-1920.jpg",
+          "sha256": "b7af714ce14e5d8380b9aeb486e4fe4db0fa671bd72e8307b3b150fd3b09a560",
+          "bytes": 645863,
+          "of": "cd3bd52479a04c564573280a70d9168447aa3d1979ec7b85a8d4eec012931f0b",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/faultline-light-laptop.jpg",
+          "sha256": "d71a3806f63d57123dfb1db6c84538fb2765835d834e0b6a0d4315f1ff69f2f9",
+          "bytes": 926752,
+          "of": "cd3bd52479a04c564573280a70d9168447aa3d1979ec7b85a8d4eec012931f0b",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/faultline-light-tablet.jpg",
+          "sha256": "a5b733e0bc6fbc5298f4ece047dd39f8188be2c59c64c5c1ef653a73e7d45ee1",
+          "bytes": 794193,
+          "of": "cd3bd52479a04c564573280a70d9168447aa3d1979ec7b85a8d4eec012931f0b",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/faultline-light-640.jpg",
+          "sha256": "bb386dcaafaf69d4bdaa7f6f830b7d252dcd34f572058d95b3228df90500c446",
+          "bytes": 43233,
+          "of": "cd3bd52479a04c564573280a70d9168447aa3d1979ec7b85a8d4eec012931f0b",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/faultline-dark.jpg",
+          "sha256": "a01c570953f27ab014c1bbfc5a7aa990f3898b46ea184bbc890202f8565cf5d7",
+          "bytes": 1373921
+        },
+        "1920": {
+          "path": "web/faultline-dark-1920.jpg",
+          "sha256": "c2b39b47e61c481a6d3e35c0725a7a555093cb34eef441866415a4827a28eec0",
+          "bytes": 478776,
+          "of": "a01c570953f27ab014c1bbfc5a7aa990f3898b46ea184bbc890202f8565cf5d7",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/faultline-dark-laptop.jpg",
+          "sha256": "bef4db8df6a12fed9d33f729b4605cb269f5bdc83e34e44ad6ebe9fb9a57b6fc",
+          "bytes": 728002,
+          "of": "a01c570953f27ab014c1bbfc5a7aa990f3898b46ea184bbc890202f8565cf5d7",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/faultline-dark-tablet.jpg",
+          "sha256": "adcfa272de84805c81ac0b901686da680396c6031ce8af14e92010e3741b75c7",
+          "bytes": 636518,
+          "of": "a01c570953f27ab014c1bbfc5a7aa990f3898b46ea184bbc890202f8565cf5d7",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/faultline-dark-640.jpg",
+          "sha256": "6ce5e209e2b96342fc8cf211ef812dac00ab1d92bea0c9775c5285900fca65bc",
+          "bytes": 31547,
+          "of": "a01c570953f27ab014c1bbfc5a7aa990f3898b46ea184bbc890202f8565cf5d7",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        }
+      }
+    },
+    {
+      "id": "strata",
+      "title": "Strata",
+      "line": "Hills of folded paper, one behind the other.",
+      "about": "Six layers in green, each with a fine gold rim. The sky is empty.",
+      "focus": [
+        76,
+        55
+      ],
+      "approved": "2026-12-12",
+      "colours": [
+        "#d9ecdc",
+        "#5fa576",
+        "#04180f"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/strata-light.jpg",
+          "sha256": "4d4f190405a4d2d0f47ac474c1ba190e44975b6c75f6e8fbbc1c8852121ae937",
+          "bytes": 789002
+        },
+        "1920": {
+          "path": "web/strata-light-1920.jpg",
+          "sha256": "b946a30be51ed6052c58aeb9062b28be09d3f0c943d709ad50a4ade459d2fb07",
+          "bytes": 224356,
+          "of": "4d4f190405a4d2d0f47ac474c1ba190e44975b6c75f6e8fbbc1c8852121ae937",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        },
+        "laptop": {
+          "path": "web/strata-light-laptop.jpg",
+          "sha256": "ed2b435863ec137da95710c3ee68b98c0807774b0872920534385fde776dc466",
+          "bytes": 354263,
+          "of": "4d4f190405a4d2d0f47ac474c1ba190e44975b6c75f6e8fbbc1c8852121ae937",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        },
+        "tablet": {
+          "path": "web/strata-light-tablet.jpg",
+          "sha256": "2e053d8e8cd8690646e5b569b155d0c0ee6ccc0a2bac1d933296ae7565caf0b2",
+          "bytes": 306561,
+          "of": "4d4f190405a4d2d0f47ac474c1ba190e44975b6c75f6e8fbbc1c8852121ae937",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        },
+        "640": {
+          "path": "web/strata-light-640.jpg",
+          "sha256": "7ce6903b982bbc0914ec72f1f1e41bff4a40590ccf31b5c8ce5172d180d27291",
+          "bytes": 15192,
+          "of": "4d4f190405a4d2d0f47ac474c1ba190e44975b6c75f6e8fbbc1c8852121ae937",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/strata-dark.jpg",
+          "sha256": "05e15cafd1a6aeec7b802488ffc2125e9ffcfd2885f6f2b5f2f1bd819f8c1b47",
+          "bytes": 872144
+        },
+        "1920": {
+          "path": "web/strata-dark-1920.jpg",
+          "sha256": "47b87b061f5d9dda670ebb5cfc90dd1ba04f04c4faa7b436d88dd87ccebd8f8a",
+          "bytes": 252628,
+          "of": "05e15cafd1a6aeec7b802488ffc2125e9ffcfd2885f6f2b5f2f1bd819f8c1b47",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        },
+        "laptop": {
+          "path": "web/strata-dark-laptop.jpg",
+          "sha256": "8e6d282658e5d8c1cb378ca85ae8ffa40cc75aadd89f81efe56b83294ca69609",
+          "bytes": 400997,
+          "of": "05e15cafd1a6aeec7b802488ffc2125e9ffcfd2885f6f2b5f2f1bd819f8c1b47",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        },
+        "tablet": {
+          "path": "web/strata-dark-tablet.jpg",
+          "sha256": "00cf0c0fc6f2f70283c6c9bcca30732734251baa8e9e79dd17058685c0b82b69",
+          "bytes": 354140,
+          "of": "05e15cafd1a6aeec7b802488ffc2125e9ffcfd2885f6f2b5f2f1bd819f8c1b47",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        },
+        "640": {
+          "path": "web/strata-dark-640.jpg",
+          "sha256": "ec4084a28e91e5a4912d1d5c19b01eb605f65973f2d22369de88b7b66f42aa2a",
+          "bytes": 17790,
+          "of": "05e15cafd1a6aeec7b802488ffc2125e9ffcfd2885f6f2b5f2f1bd819f8c1b47",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            76,
+            55
+          ]
+        }
+      }
+    }
+  ]
+}

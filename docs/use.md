@@ -1,0 +1,43 @@
+# Use the wallpapers
+
+Download a picture on [the website](https://wallpapers.impossibleos.co/), or take it from [`wallpapers/`](../wallpapers/) and [`web/`](../web/). Keep it in a folder that stays where it is, such as Pictures.
+
+## How do I set one in Windows 11?
+
+1. Right-click the picture and choose "Set as desktop background".
+2. Open Settings, Personalization, Background, and choose Fill under "Choose a fit for your desktop image".
+
+## How do I set one on a Mac?
+
+1. Open System Settings, Wallpaper.
+2. Press "Add Photo" and choose the picture.
+3. Choose "Fill Screen".
+
+## How do I set one on Linux?
+
+GNOME holds one picture for light and one for dark, which is what a pair is made for:
+
+```
+gsettings set org.gnome.desktop.background picture-uri "file://$HOME/Pictures/vesper-light.jpg"
+gsettings set org.gnome.desktop.background picture-uri-dark "file://$HOME/Pictures/vesper-dark.jpg"
+```
+
+In KDE Plasma, right-click the desktop, choose "Configure Desktop and Wallpaper" and add the picture.
+
+## How do I change it with the time of day?
+
+GNOME does it with the two lines above when the appearance changes. Windows has no setting for it. A scheduled task that runs this in PowerShell at a time you choose sets a picture:
+
+```
+$path = "$env:USERPROFILE\Pictures\vesper-dark.jpg"
+Add-Type -Name Desk -Namespace Wall -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d);'
+[Wall.Desk]::SystemParametersInfo(20, 0, $path, 3)
+```
+
+## How does a program find them?
+
+[`manifest.json`](../manifest.json) names the default, every design, and every file with its size and SHA-256. Name the commit you took, and compare the digests after a copy.
+
+## What do I owe you?
+
+A credit: "Wallpaper: Impossible Wallpapers, CC BY 4.0". You may crop, colour and print them, also in something you sell.

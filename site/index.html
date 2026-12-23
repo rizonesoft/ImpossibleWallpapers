@@ -1,0 +1,20 @@
+<main id="main" tabindex="-1" class="walls">
+<section class="stage" id="stage" aria-label="Try a wallpaper on a desktop">
+<div class="wrap head"><h1>Desktops for the day and for the night</h1><p class="lead">{{count}} designs, each made twice. Choose one, drag the line between day and night, and take the size you need.</p></div>
+<div class="wrap">
+<div class="monitor"><div class="glass" id="glass" style="--at:50%">
+<img class="night" id="night" src="/{{first_dark}}" alt="" width="1920" height="1080"><img class="day" id="day" src="/{{first_light}}" alt="" width="1920" height="1080">
+<div class="desk day-desk" aria-hidden="true">{{desk}}</div><div class="desk night-desk" aria-hidden="true">{{desk}}</div>
+<div class="line" aria-hidden="true"><i></i></div>
+<label class="sr" for="at">How much of the desktop shows the day</label><input type="range" id="at" min="0" max="100" value="50" aria-valuetext="Half day, half night">
+</div></div>
+<fieldset class="pick"><legend class="sr">Design</legend>{{pick}}</fieldset>
+<div class="bar"><div class="told" role="status"><b id="title">{{first_title}}</b><span id="line">{{first_line}}</span></div>
+<label class="btn check"><input type="checkbox" id="desk" checked> Show the desktop</label><button class="btn" id="full" type="button">Full screen</button><a class="btn main" id="get" href="#{{first}}">Download {{first_title}}</a></div>
+</div></section>
+<section class="band"><div class="wrap"><h2>On every screen</h2><p>A wide monitor shows all of it. A laptop, a tablet and a phone lose the sides, so each design keeps its best part in view.</p>
+<div class="screens">{{screens}}</div></div></section>
+<section class="band all"><div class="wrap"><h2>All designs</h2><p>Every file is a JPEG. The largest is the original at {{master}}; the others are cut from it and never enlarged.</p>{{cards}}
+<p class="whole"><a href="/download/impossible-wallpapers.zip" download>All {{files}} originals in one ZIP</a> ({{zip}} MB), free to use with a credit to Impossible Wallpapers. <a href="/docs/use/">How to set them on Windows, Mac and Linux</a>.</p></div></section>
+</main>
+<dialog id="show" aria-label="Wallpaper over the whole screen"><button class="btn" id="close" type="button" autofocus>Close</button></dialog>

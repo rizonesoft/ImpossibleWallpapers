@@ -1,0 +1,250 @@
+{
+  "name": "Impossible Wallpapers",
+  "repository": "rizonesoft/ImpossibleWallpapers",
+  "line": "Five designs, each made twice: one for the day and one for the night.",
+  "licence": "CC BY 4.0",
+  "about": {
+    "description": "The desktop backgrounds of Impossible OS: original designs in pairs, for the day and for the night.",
+    "homepage": "https://wallpapers.impossibleos.co",
+    "topics": [
+      "backgrounds",
+      "dark-mode",
+      "desktop",
+      "desktop-backgrounds",
+      "impossible-os",
+      "wallpaper",
+      "wallpapers"
+    ]
+  },
+  "menu": [
+    [
+      "Try them",
+      "/"
+    ],
+    [
+      "Guides",
+      "/docs/"
+    ]
+  ],
+  "guides_line": "How to set a wallpaper, which size to take, and what a new design has to pass.",
+  "guides": [
+    {
+      "file": "docs/use.md",
+      "title": "Use the wallpapers",
+      "about": "Set one on Windows, Mac, Linux or a phone, and let it change with the time of day."
+    },
+    {
+      "file": "docs/designs.md",
+      "title": "The designs",
+      "about": "What each design shows, and which one leaves room for your icons."
+    },
+    {
+      "file": "docs/sizes.md",
+      "title": "Sizes and cuts",
+      "about": "Which file fits which screen, and what is cut off."
+    },
+    {
+      "file": "docs/quality.md",
+      "title": "What a wallpaper has to pass",
+      "about": "Size, noise, seams and readable labels, checked on every push."
+    }
+  ],
+  "links": [
+    {
+      "name": "Impossible OS",
+      "short": "OS",
+      "header": true,
+      "kind": "family",
+      "line": "A 64-bit operating system built from scratch, with a native Win32 API",
+      "site": "https://impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/impossible-os"
+    },
+    {
+      "name": "Impossible SDK",
+      "short": "SDK",
+      "header": true,
+      "kind": "family",
+      "line": "The small C kit that the programs are built with",
+      "site": "https://sdk.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleSDK"
+    },
+    {
+      "name": "Impossible Brand",
+      "short": "Brand",
+      "header": true,
+      "kind": "family",
+      "line": "The icons, cursors, logo, banners and wallpapers",
+      "site": "https://brand.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleBrand"
+    },
+    {
+      "name": "Impossible Fonts",
+      "short": "Fonts",
+      "header": true,
+      "kind": "family",
+      "line": "The system fonts, with the widths that documents expect",
+      "site": "https://fonts.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleFonts"
+    },
+    {
+      "name": "Impossible Iodine",
+      "short": "Iodine",
+      "header": false,
+      "kind": "family",
+      "line": "Every interface symbol, to search and to export",
+      "site": "https://iodine.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/Iodine"
+    },
+    {
+      "name": "Impossible Icons",
+      "short": "Icons",
+      "header": false,
+      "kind": "family",
+      "line": "The colour icons, drawn for every size from 16 to 256 pixels",
+      "site": "https://icons.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleIcons"
+    },
+    {
+      "name": "Impossible Cursors",
+      "short": "Cursors",
+      "header": false,
+      "kind": "family",
+      "line": "Pointers for Windows, Mac and Linux, sharp at every size",
+      "site": "https://cursors.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleCursors"
+    },
+    {
+      "name": "Impossible Wallpapers",
+      "short": "Wallpapers",
+      "header": false,
+      "kind": "family",
+      "line": "Desktop backgrounds in pairs, for the day and for the night",
+      "site": "https://wallpapers.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleWallpapers"
+    },
+    {
+      "name": "Impossible Sounds",
+      "short": "Sounds",
+      "header": false,
+      "kind": "family",
+      "line": "Three sets of system sounds, to hear and to download",
+      "site": "https://sounds.impossibleos.co/",
+      "repository": "https://github.com/rizonesoft/ImpossibleSounds"
+    },
+    {
+      "name": "Calculator",
+      "short": "Calculator",
+      "header": false,
+      "kind": "program",
+      "line": "A calculator",
+      "site": null,
+      "repository": "https://github.com/rizonesoft/Calculator"
+    },
+    {
+      "name": "Minesweeper",
+      "short": "Minesweeper",
+      "header": false,
+      "kind": "program",
+      "line": "A mine-finding puzzle whose boards never need a guess",
+      "site": null,
+      "repository": "https://github.com/rizonesoft/Minesweeper"
+    },
+    {
+      "name": "Sudoku",
+      "short": "Sudoku",
+      "header": false,
+      "kind": "program",
+      "line": "Sudoku with a generator, a solver and hints that explain themselves",
+      "site": null,
+      "repository": "https://github.com/rizonesoft/Sudoku"
+    },
+    {
+      "name": "Screensavers",
+      "short": "Screensavers",
+      "header": false,
+      "kind": "program",
+      "line": "Original screensavers in one program",
+      "site": null,
+      "repository": "https://github.com/rizonesoft/Screensavers"
+    }
+  ],
+  "rows": [
+    {
+      "name": "identity",
+      "kind": "copy",
+      "owner": "rizonesoft/ImpossibleBrand",
+      "folders": {
+        "identity": "identity/programs/wallpapers"
+      }
+    },
+    {
+      "name": "icons of the preview",
+      "kind": "copy",
+      "owner": "rizonesoft/ImpossibleIcons",
+      "files": {
+        "site/icons/browser.png": "icons/color/96/browser.png",
+        "site/icons/calculator.png": "icons/color/96/calculator.png",
+        "site/icons/computer.png": "icons/color/96/computer.png",
+        "site/icons/file_explorer.png": "icons/color/96/file_explorer.png",
+        "site/icons/folder_documents.png": "icons/color/96/folder_documents.png",
+        "site/icons/mail.png": "icons/color/96/mail.png",
+        "site/icons/photos.png": "icons/color/96/photos.png",
+        "site/icons/recycle_bin_empty.png": "icons/color/96/recycle_bin_empty.png",
+        "site/icons/settings.png": "icons/color/96/settings.png",
+        "site/icons/start.png": "icons/color/96/start.png",
+        "site/icons/terminal.png": "icons/color/96/terminal.png"
+      }
+    },
+    {
+      "name": "site kit",
+      "kind": "copy",
+      "owner": "rizonesoft/ImpossibleIcons",
+      "folders": {
+        "tools/common": "tools/common"
+      }
+    },
+    {
+      "name": "readme",
+      "kind": "made",
+      "here": [
+        "README.md"
+      ],
+      "check": [
+        "python3",
+        "tools/readme.py"
+      ],
+      "make": [
+        "python3",
+        "tools/readme.py",
+        "--write"
+      ]
+    },
+    {
+      "name": "pictures",
+      "kind": "made",
+      "here": [
+        "manifest.json"
+      ],
+      "check": [
+        "python3",
+        "tools/cuts.py"
+      ]
+    },
+    {
+      "name": "website",
+      "kind": "live"
+    },
+    {
+      "name": "about",
+      "kind": "about"
+    },
+    {
+      "name": "family",
+      "kind": "family"
+    },
+    {
+      "name": "links",
+      "kind": "links"
+    }
+  ]
+}
