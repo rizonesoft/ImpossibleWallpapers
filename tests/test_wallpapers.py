@@ -220,7 +220,11 @@ class Downloads(unittest.TestCase):
         self.assertIn("cropped", lines[1])
 
     def test_any_number_of_designs_has_a_word_or_digits(self):
-        self.assertEqual([website.number(n) for n in (1, 10, 11, 40)], ["One", "Ten", "11", "40"])
+        try:
+            words = [website.number(n) for n in (1, 10, 11, 40)]
+        except IndexError as error:
+            self.fail(f"an eleventh design ends the build: {error}")
+        self.assertEqual(words, ["One", "Ten", "11", "40"])
 
     def test_every_link_leads_to_the_picture_it_names(self):
         listed = json.loads((ROOT / "manifest.json").read_bytes())

@@ -71,6 +71,7 @@ class Repairs(unittest.TestCase):
 
     def test_the_job_that_writes_asks_before_it_commits(self):
         text = (ROOT / ".github/workflows/drift.yml").read_text()
+        self.assertIn("python3 tools/repairs.py", text)
         self.assertLess(text.index("python3 tools/repairs.py"), text.index("git commit"))
 
 

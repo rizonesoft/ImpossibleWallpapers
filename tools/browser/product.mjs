@@ -1,5 +1,8 @@
 /* What only this website does: a design is chosen, the line moves, the address keeps it, and it fills the screen. */
-export default async function ({browser, engine, address, say}) {
+import {controls} from './controls.mjs';
+
+export default async function ({browser, engine, address, say, note}) {
+  await controls({browser, engine, address, say, note});
   const page = await browser.newPage({viewport: {width: 1280, height: 900}});
   page.on('pageerror', e => say(`${engine}: ${e.message}`));
   await page.goto(address, {waitUntil: 'load'});
@@ -44,6 +47,7 @@ export default async function ({browser, engine, address, say}) {
   await ended('the picture does not close');
   if (await page.evaluate(() => document.activeElement.id) !== 'full') say(`${engine}: the focus does not come back`);
   await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
+  if (await page.locator('.two a').count() !== 10) return say(`${engine}: a picture of the list is no link`);
   await page.locator('#strata .two a').nth(1).click();
   await page.waitForFunction(() => document.getElementById('show').open && document.getElementById('big').src.endsWith('/strata-dark.jpg') && document.getElementById('big').naturalWidth, null, {timeout: 8000}).catch(() => say(`${engine}: a picture of the list does not open where full screen is refused`));
   await page.keyboard.press('Escape');
