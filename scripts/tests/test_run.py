@@ -4356,6 +4356,34 @@ class StopCheckoutScope(unittest.TestCase):
                 self.assertEqual(sessions_boot["demo-run"]["env"][run.ROOT_ENV], expected_b,
                                  "startup rollback must not kill replacement server's session $0")
 
+    def test_a_session_whose_server_exits_under_the_question_is_absent(self):
+        run = load_run_module()
+        replies = [subprocess.CompletedProcess(["tmux"], 1, "", said)
+                   for said in ("server exited unexpectedly\n", "no server running on /tmp/tmux-1000/default\n")]
+        with unittest.mock.patch.object(run.lib.time, "sleep"), \
+                unittest.mock.patch.object(run.lib.subprocess, "run", side_effect=replies):
+            self.assertEqual(run._inspect_session("demo-run"), ("absent", None, None))
+
+    @unittest.skipUnless(shutil.which("tmux") is not None and sys.platform != "win32", "live tmux test requires POSIX tmux")
+    def test_a_session_that_ends_while_it_is_inspected_is_absent(self):
+        """Red on GitHub 2026-12-24 (run 51614101031): the heartbeat ended between the two questions, and stop refused."""
+        run = load_run_module()
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(os.environ, {"TMUX_TMPDIR": tmp}):
+            real = run.tmux
+            try:
+                for name in ("demo-first", "demo-other"):
+                    self.assertEqual(real("new-session", "-d", "-s", name, "sleep 60").returncode, 0)
+
+                def ends_between(*args, **more):
+                    if args[0] == "show-environment":
+                        self.assertEqual(real("kill-session", "-t", "=demo-first").returncode, 0)
+                    return real(*args, **more)
+
+                with unittest.mock.patch.object(run, "tmux", ends_between):
+                    self.assertEqual(run._inspect_session("demo-first"), ("absent", None, None))
+            finally:
+                real("kill-server")
+
     @unittest.skipUnless(shutil.which("tmux") is not None and sys.platform != "win32", "live tmux test requires POSIX tmux")
     def test_stop_checkout_live_tmux_production_launch_and_trailing_space_and_refusal(self):
         run = load_run_module()

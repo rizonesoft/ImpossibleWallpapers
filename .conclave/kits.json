@@ -422,7 +422,7 @@
     },
     "scripts/lib/unattended.py": {
       "kit": "unattended",
-      "sha256": "a24c5300ced093541cef2a545cae9ab1c9829f1fe5d54a3dbb83db90cae5f171"
+      "sha256": "9a75b3c9eaa12dd35dac5bb047f39824252383fd04d33848dea4bdb77c161f9f"
     },
     "scripts/merge_prs.py": {
       "kit": "todo",
@@ -506,7 +506,7 @@
     },
     "scripts/tests/test_run.py": {
       "kit": "unattended",
-      "sha256": "e44c87f74966d28f219851c37e190b6bf5c81d98acdccef372e39601662547aa"
+      "sha256": "bc2377a82c5a841e7c7b13fcb7bb592883d00496a6b1907560ea50d68dad5f31"
     },
     "scripts/tests/test_run_kit_tests.py": {
       "kit": "todo",
@@ -522,7 +522,7 @@
     },
     "scripts/tests/test_unattended.py": {
       "kit": "unattended",
-      "sha256": "24b7c345488e7b5b7bbebc765e49d4cadae3749b753bb1cf8823c451f15b3ee4"
+      "sha256": "50c9fb33c3dd7191eed977e7e3c6ccb9d0d0cd809e1ed5183256baf0a8865a44"
     },
     "scripts/tests/test_writer_model.py": {
       "kit": "unattended",
@@ -542,7 +542,7 @@
     },
     "scripts/unattended-run.py": {
       "kit": "unattended",
-      "sha256": "197ac54896b7d5f393dec74466ea2185a7842d612e95fef31bf8396e2fe36043"
+      "sha256": "238aab29f192540bc1a86db05ace79e949bbaf63a954d810a83a4463c1c46415"
     },
     "scripts/unattended-shortcut.ps1": {
       "kit": "unattended",
@@ -621,7 +621,7 @@
         "codex"
       ],
       "host": null,
-      "sdk_commit": "19a48176923f66a2ca0b1e923fd9f6028a8d8847"
+      "sdk_commit": "c581ff312efb27ae5d97b294f0351d995ac59503"
     }
   },
   "schema_version": 1
