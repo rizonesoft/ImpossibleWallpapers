@@ -496,13 +496,24 @@ class Newest(Folder):
                     with hub([[said("v1.0.0"), entry]]), self.subTest(at=at, key=key, value=value):
                         self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         good = sums("v8.0.0")
-        for content in (b"", good[:-1], good + b"\n", good.replace(b"silk", b"milk"), b"\xff" * len(good), good.replace(b"\n", b"\r\n")):
+        for content in (b"", good[:-1], good + b"\n", good.replace(b"silk", b"milk"), b"\xff" * len(good), good.replace(b"\n", b"\r\n"), good.replace(b"\n", b"\x0b"), good.replace(b"  ", b" *")):
             with hub([[said("v1.0.0"), said("v8.0.0")]], content), self.subTest(content=content):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         entry = said("v8.0.0")     # the list and the checksums agree with each other, and not with the digest of SHA256SUMS
         entry["assets"] = [f | {"name": f["name"].replace("silk", "milk")} for f in entry["assets"]]
         with hub([[entry]], good.replace(b"silk", b"milk")):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        for at in range(4):     # the right digest without its prefix, or in another form
+            for form in (lambda d: d[7:], str.upper, lambda d: d + "\n", lambda d: "sha512:" + d[7:]):
+                entry = said("v8.0.0")
+                entry["assets"][at] |= {"digest": form(entry["assets"][at]["digest"])}
+                with hub([[said("v1.0.0"), entry]]), self.subTest(at=at, digest=entry["assets"][at]["digest"]):
+                    self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        for separator in ("\x0b", "\x0c", "\r\n", "\r", "\x85", "\u2028"):     # Python ends a line at each, and sha256sum does not
+            entry, content = said("v8.0.0"), good.decode().replace("\n", separator).encode()
+            entry["assets"][3] |= {"size": len(content), "digest": "sha256:" + digest(content)}
+            with hub([[said("v1.0.0"), entry]], content), self.subTest(separator=separator):
+                self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         for old, new in ((digest(b"impossible-wallpapers-silk-8.0.0.zip"), "bad"), (digest(b"impossible-wallpapers-silk-8.0.0.zip"), "G" * 64), (digest(b"impossible-wallpapers-silk-8.0.0.zip"), "A" * 64),
                          ("wallpapers-silk-8.0.0", "wallpapers-silk-7.0.0"), ("wallpapers-silk-8.0.0.zip", "wallpapers-../8.0.0.zip"), ("wallpapers-silk-8.0.0.zip", "wallpapers-silk-8.0.0.exe")):
             entry, content = said("v8.0.0"), good.decode().replace(old, new).encode()     # everything GitHub says agrees, and is of no use

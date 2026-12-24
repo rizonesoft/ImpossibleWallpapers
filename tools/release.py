@@ -267,16 +267,17 @@ def newest(repository, tries=4):
             return {}
         date = datetime.datetime.strptime(best["published_at"], "%Y-%m-%dT%H:%M:%SZ").date().isoformat()
         version, tag = best["tag_name"][1:], best["tag_name"]
-        there = {a["name"]: a for a in best["assets"] if a["state"] == "uploaded"}
-        size, sums = there[f"impossible-wallpapers-{version}.zip"]["size"], there.pop(SUMS)
-        address = sums["url"]
-        content = ask(address, take="application/octet-stream")
-        said = content.decode("ascii").splitlines()
-        # Only a release that has exactly the archives of its SHA256SUMS, each with its digest and none empty, is named.
-        if any(type(a["size"]) is not int or a["size"] < 1 for a in best["assets"]) or (len(content), "sha256:" + digest(content)) != (sums["size"], sums["digest"]):
+        # Only a release that is whole is named: from the list of its files the very bytes of SHA256SUMS are made as contents() writes them, and they have to be the ones that are there.
+        archive_, whole = re.compile(rf"impossible-wallpapers-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?{re.escape(version)}\.zip"), re.compile("sha256:([0-9a-f]{64})")
+        if any(a["state"] != "uploaded" or type(a["size"]) is not int or a["size"] < 1 or not whole.fullmatch(a["digest"]) for a in best["assets"]):
             raise ValueError
-        line = re.compile(rf"[0-9a-f]{{64}}  impossible-wallpapers-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?{re.escape(version)}\.zip")     # as sha256sum reads it
-        if not all(map(line.fullmatch, said)) or len(said) < 2 or len(best["assets"]) != len(there) + 1 or sorted(said) != sorted(f"{a['digest'].removeprefix('sha256:')}  {name}" for name, a in there.items()):
+        (sums,), archives = [a for a in best["assets"] if a["name"] == SUMS], sorted((a for a in best["assets"] if a["name"] != SUMS), key=lambda a: a["name"])
+        size, = [a["size"] for a in archives if a["name"] == f"impossible-wallpapers-{version}.zip"]
+        lines = "".join(f"{whole.fullmatch(a['digest'])[1]}  {a['name']}\n" for a in archives).encode()
+        if len(archives) < 2 or not all(archive_.fullmatch(a["name"]) for a in archives) or (sums["size"], sums["digest"]) != (len(lines), "sha256:" + digest(lines)):
+            raise ValueError
+        address = sums["url"]
+        if ask(address, take="application/octet-stream") != lines:
             raise ValueError
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, Refused) as error:
         raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
