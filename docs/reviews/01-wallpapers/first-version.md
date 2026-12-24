@@ -1,6 +1,6 @@
 # The first version, read and used
 
-Read by the pinned reviewer (astra, `gpt-6.3-astra` through `scripts/review-dispatch.py`) and used in browsers by the author of the repairs on 2026-12-24, at commit `bdc493f`. The code is the same as at `d25012c`, the version that was online; only the family list in `family.json` had grown. The repairs are commit `214c1c6`, and what the review of those repairs found is repaired in the commit after it (`D01-T01-s1.md`, Round 1).
+Read by the pinned reviewer (astra, `gpt-6.3-astra` through `scripts/review-dispatch.py`) and used in browsers by the author of the repairs on 2026-12-24, at commit `bdc493f`. The code is the same as at `d25012c`, the version that was online; only the family list in `family.json` had grown. The repairs are commit `214c1c6`, and what the review of those repairs found is repaired in the commit after it (`D01-T01-s1.md`, Round 1). Every picture, control, test and run by itself: [`first-version-evidence.md`](first-version-evidence.md).
 
 ## What was read
 
@@ -10,7 +10,7 @@ Read by the pinned reviewer (astra, `gpt-6.3-astra` through `scripts/review-disp
 
 ## Repaired here
 
-Each is true. The test named fails on `bdc493f` and passes on `214c1c6`: `tests.test_wallpapers` there ends with 4 failures and 15 errors, and with OK here; `product.mjs` there says `the browser is not in full screen` and finds no link on a picture of the list.
+Each is true. Each P1 and P2 has a test whose own words appear when only its repair is taken back; `first-version-evidence.md` quotes them one by one.
 
 1. **B1, S9, S21 (P1), `site/walls.js:19`:** full screen never worked. Seen on `/`, 1280, light, by a press on Full screen: Chromium `TypeError: Dialog elements are invalid`, Firefox `Fullscreen request denied`, and the script hid it. The part inside the dialog now fills the screen. Test: `product.mjs`, `document.fullscreenElement`, its close, Escape, the focus afterwards, and a refused request.
 2. **B2, S3, S20, T23 (P1), `site/walls.js:10-15`:** a picture that did not come took the place of the working one. Now the old pair, its name, download and address stay, the status line says so, and a second choice asks again. Test: `product.mjs`, a request broken off and then let through, and an answer that comes late.
@@ -26,13 +26,13 @@ Each is true. The test named fails on `bdc493f` and passes on `214c1c6`: `tests.
 12. **S11, T28 (P2), `site/walls.js:9`:** a design named `3d` broke the choice. The value is quoted.
 13. **S12 (P2), `docs/use.md:43`:** the credit named no licence address and no change. Both are there.
 14. **S13, T25 (P2), `tools/website.py:57`:** ten buttons did nothing without scripts. They are links to the originals. Test: `product.mjs` with scripts off: 40 downloads, 10 pictures, no idle control.
-15. **S14 (P2), `tools/website.py:59`:** a screen reader could not get the colours. They are a list with their values.
+15. **S14 (P2), `tools/website.py:59`:** a screen reader could not get the colours. They are a list with their values. Test: `Downloads`.
 16. **S15 (P2), `site/walls.js:28`:** with the line in the middle, full screen showed the day although the default is the night. `manifest.json` decides now.
 17. **S23 (P2), `tools/browser/product.mjs:12`:** arrow keys, dragging and touch had no test. They have.
 18. **S28 (P2), `site/walls.js:10`:** a choice that was overtaken still changed the small screens. Now nothing on the page changes until all six pictures of the newest choice can be drawn. The six are still loaded for an overtaken choice; most come from the cache.
 19. **T17, T18 (P2), `tools/windows_host.py:12`:** the desktop of another session counted, and an answer in another code page broke off. Found besides: without the `PATH` of Windows the probe always said no. Test: `Windows`.
 20. **T29 (P2), `tools/website.py:61`:** an eleventh design ended the build. Its number is written in digits.
-21. **B4, T26, T38, S16, S18, S19, S29, T31, T40 (P3):** texts that promised checks nobody makes, a contradiction about labels, fixed numbers and a fixed default in tests, a copy of the whole repository in one test, rows of the README over 120 characters, and an original decoded four times. Repaired.
+21. **B4, T26, T38, S16, S18, S19, S29, T31, T40 (P3):** texts that promised checks nobody makes, a contradiction about labels on `/docs/designs/` (B4), fixed numbers and a fixed default in tests, a copy of the whole repository in one test, rows of the README over 120 characters, and an original decoded four times. Repaired.
 
 22. **B7 (P2), `site/index.html:12`:** Firefox kept the pressed tile and the place of the line over a reload, while the page showed the default. Found by the new test. The page no longer lets it.
 
@@ -85,4 +85,4 @@ In a clone, with `python3 tools/drift.py` and `--repair`. For the last two rows 
 
 ## A difference is repaired, tested, published and read back
 
-[Run 51646317915](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51646317915) found an old `family.json`, made commit `38bd39a`, and its nine jobs (look, propose, tests, land, which, build, deploy, proven, issue) ended well. Since then `drift.yml` and `pages.yml` changed (4 and 5 above); `tests.yml` and `tools/common/` did not.
+[Run 51646317915](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51646317915) found an old `family.json`, made commit `38bd39a`, and its nine jobs (look, propose, tests, land, which, build, deploy, proven, issue) ended well. Since then `drift.yml` and `pages.yml` changed (4 and 5 above); `tests.yml` and `tools/common/` did not. The first runs after the change are in `first-version-evidence.md`.

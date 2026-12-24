@@ -7,6 +7,12 @@ export default async function ({browser, engine, address, say}) {
   // Another part after # alone would not load the page again, so an empty page comes between.
   const open = async part => { await page.goto('about:blank'); await page.goto(`${address}/#${part}`, {waitUntil: 'load'}); };
   const shows = id => page.waitForFunction(want => document.getElementById('glass').dataset.shows === want && document.getElementById('day').currentSrc.includes(`/${want}-light-`) && document.getElementById('night').currentSrc.includes(`/${want}-dark-`) && ['day', 'night'].every(i => document.getElementById(i).naturalWidth === 1920), id, {timeout: 8000}).catch(() => say(`${engine}: ${id} is not shown`));
+  // The line stands in the middle, so full screen shows the light that the manifest names.
+  const id = await page.getAttribute('input[name=design][checked]', 'value'), light = await page.getAttribute('#glass', 'data-mode');
+  await page.click('#full');
+  if (!await page.evaluate(end => document.getElementById('big').src.endsWith(end), `/${id}-${light}.jpg`)) say(`${engine}: full screen does not begin with the default`);
+  await page.click('#close');
+  await page.waitForFunction(() => !document.getElementById('show').open && !document.fullscreenElement);
   await page.click('.pick label:has([value=vesper])');
   await shows('vesper');
   if (!page.url().endsWith('#try-vesper')) say(`${engine}: the address does not keep the design`);
@@ -20,6 +26,7 @@ export default async function ({browser, engine, address, say}) {
   if (await page.getAttribute('#at', 'aria-valuetext') !== 'Day') say(`${engine}: the line does not reach the day`);
   await page.focus('#at'); await page.keyboard.press('ArrowLeft');
   if (await page.inputValue('#at') !== '99') say(`${engine}: an arrow key does not move the line`);
+  await page.locator('#at').scrollIntoViewIfNeeded();     // a mouse reaches only what is on the screen
   const line = await page.locator('#at').boundingBox();
   await page.mouse.move(line.x + line.width * .99, line.y + line.height / 2); await page.mouse.down();
   await page.mouse.move(line.x + line.width * .3, line.y + line.height / 2, {steps: 5}); await page.mouse.up();
@@ -45,6 +52,18 @@ export default async function ({browser, engine, address, say}) {
   await shows('strata');
   await page.reload();
   await shows('strata');
+  // Without a design in the address a reload shows the default again: the pressed tile and the line with it.
+  await page.focus('#at'); await page.keyboard.press('Home');
+  await page.evaluate(() => history.replaceState(null, '', '/'));
+  await page.reload();
+  await shows(id);
+  const again = await page.evaluate(() => [document.querySelector('input[name=design]:checked').value, document.getElementById('at').value].join());
+  if (again !== `${id},50`) say(`${engine}: a reload keeps ${again}`);
+  // A design may be named with a number first.
+  await page.route(address + '/', async route => { const got = await route.fetch(); await route.fulfill({response: got, body: (await got.text()).replace('value="vesper"', 'value="3d"').replace('"vesper":', '"3d":')}); });
+  await open(''); await page.click('.pick label:has([value="3d"])');
+  await page.waitForFunction(() => document.getElementById('glass').dataset.shows === '3d', null, {timeout: 8000}).catch(() => say(`${engine}: a design named 3d is not shown`));
+  await page.unroute(address + '/');
   await open('try-%3Cimg%3E');
   if (await page.textContent('#title') !== first) say(`${engine}: an unknown design is not ignored`);
   for (const name of ['constructor', 'toString', '__proto__']) {
@@ -91,10 +110,27 @@ export default async function ({browser, engine, address, say}) {
   await small.goto(address, {waitUntil: 'load'});
   await small.tap('.pick label:has([value=vesper])');
   await small.waitForFunction(() => document.getElementById('glass').dataset.shows === 'vesper', null, {timeout: 8000}).catch(() => say(`${engine}: a touch does not choose a design`));
+  const held = await small.locator('#at').boundingBox();
+  await small.touchscreen.tap(held.x + held.width * .2, held.y + held.height / 2);
+  if (Math.abs(await small.inputValue('#at') - 20) > 5) say(`${engine}: a touch does not move the line`);
+  await small.tap('label:has(#desk)');
+  if (await small.locator('.desk:visible').count()) say(`${engine}: a touch does not take the desktop away`);
   await small.tap('#full');
   await small.waitForFunction(() => document.getElementById('show').open, null, {timeout: 5000}).catch(() => say(`${engine}: a touch does not open the picture`));
   await small.tap('#close');
   await small.waitForFunction(() => !document.getElementById('show').open, null, {timeout: 5000}).catch(() => say(`${engine}: a touch does not close the picture`));
+  // The family header by keyboard: what each control is called, what it says, and where the focus stays.
+  const says = () => small.evaluate(() => { const e = document.activeElement; return [e.id, e.getAttribute('aria-label') || e.textContent.trim(), e.getAttribute('aria-expanded')].join(); });
+  await small.focus('#menu'); await small.keyboard.press('Enter');
+  const opened = await says();
+  if (!/^menu,.+,true$/.test(opened) || !await small.locator('#tools a').first().isVisible()) say(`${engine}: the menu opens as ${opened}`);
+  await small.focus('#theme'); await small.keyboard.press('Enter');
+  const turned = await says();
+  if (!/^theme,.+,$/.test(turned) || await small.evaluate(() => document.documentElement.dataset.theme) !== 'dark') say(`${engine}: light and dark turn as ${turned}`);
+  await small.focus('#menu'); await small.keyboard.press('Enter');
+  if (!/^menu,.+,false$/.test(await says())) say(`${engine}: the menu does not close`);
+  await small.goto(address + '/docs/use/', {waitUntil: 'load'});
+  if (await small.evaluate(() => document.documentElement.dataset.theme) !== 'dark') say(`${engine}: a guide forgets the dark`);
   await phone.close();
   // Without scripts every picture and every download is a link, and nothing is offered that cannot work.
   const plain = await browser.newContext({javaScriptEnabled: false});
@@ -103,5 +139,10 @@ export default async function ({browser, engine, address, say}) {
   if (await still.locator('.sizes a[download]:visible').count() !== 40 || await still.locator('.two a[href$=".jpg"]:visible').count() !== 10) say(`${engine}: a download is missing without scripts`);
   const idle = await still.locator('main button:visible, main input:visible').count();
   if (idle) say(`${engine}: ${idle} controls do nothing without scripts`);
+  for (const path of ['/', '/docs/', '/docs/use/', '/docs/designs/', '/docs/sizes/', '/docs/quality/', '/404.html']) {
+    await still.goto(address + path, {waitUntil: 'load'});
+    const there = await still.evaluate(() => [!!document.querySelector('h1')?.offsetHeight, [...document.querySelectorAll('header a')].filter(a => a.offsetHeight).length > 2, [...document.querySelectorAll('header button')].filter(b => b.offsetHeight).length].join());
+    if (there !== 'true,true,0') say(`${engine}: ${path} without scripts has ${there}`);
+  }
   await plain.close();
 }

@@ -18,6 +18,10 @@ def desk():
             f'<div class="task">{"".join(map(icon, TASK))}<time>10:10</time></div>')
 
 
+def number(count):
+    return NUMBER[count] if count < len(NUMBER) else str(count)
+
+
 def build(site):
     root = site.root
     listed = cuts.read(root)
@@ -54,7 +58,7 @@ def build(site):
                       for mode, day in (("light", "day"), ("dark", "night")))
         dots = "".join(f'<li style="background:{c}" title="{c}"><span class="sr">{c}</span></li>' for c in p["colours"])
         cards.append(f'<article class="design" id="{p["id"]}"><div class="two">{two}</div><div><h3>{escape(p["title"])}</h3><p>{escape(p["line"])} {escape(p["about"])}</p><ul class="dots" aria-label="Colours">{dots}</ul><div class="sizes">{rows}</div></div></article>')
-    count = NUMBER[len(pairs)] if len(pairs) < len(NUMBER) else len(pairs)
+    count = number(len(pairs))
     values = dict(count=count, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
                   first_light=first["light"]["1920"]["path"], desk=desk(), pick=pick, cards="".join(cards), files=len(originals), master="{} x {}".format(*listed["master"]),
                   zip=f'{len(site.files["download/impossible-wallpapers.zip"]) / 1e6:.0f}',

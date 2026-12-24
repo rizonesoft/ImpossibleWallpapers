@@ -13,6 +13,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import cuts
+import website
 from PIL import Image
 from common.shell import Refused
 
@@ -163,7 +164,7 @@ class Broken(unittest.TestCase):
     def test_a_cut_of_another_picture_is_refused_although_its_digest_is_right(self):
         shutil.copy(self.root / self.listed["pairs"][0]["dark"]["1920"]["path"], self.root / self.last["dark"]["1920"]["path"])
         self.renew("dark", "1920")
-        self.refused("is not the cut of", ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])
+        self.refused("is not the cut of")
 
     def test_damage_inside_a_cut_is_refused_although_its_digest_is_right(self):
         path = self.root / self.last["dark"]["1920"]["path"]
@@ -172,7 +173,7 @@ class Broken(unittest.TestCase):
             path.write_bytes(whole[:at] + bytes(512) + whole[at + 512:])
             self.renew("dark", "1920")
             self.assertTrue(cuts.faults(self.listed, self.root), at)
-        self.refused(self.last["dark"]["1920"]["path"], ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])
+        self.refused(self.last["dark"]["1920"]["path"])
 
     def test_the_readme_names_a_broken_manifest(self):
         del self.listed["default"]
@@ -213,13 +214,25 @@ class Broken(unittest.TestCase):
 
 
 class Downloads(unittest.TestCase):
+    def test_the_credit_names_the_pictures_the_licence_and_a_change(self):
+        lines = re.findall(r"(?m)^Wallpaper: .*$", (ROOT / "docs/use.md").read_text())
+        self.assertEqual([all(w in line for w in ("https://wallpapers.impossibleos.co", "https://creativecommons.org/licenses/by/4.0/")) for line in lines], [True, True])
+        self.assertIn("cropped", lines[1])
+
+    def test_any_number_of_designs_has_a_word_or_digits(self):
+        self.assertEqual([website.number(n) for n in (1, 10, 11, 40)], ["One", "Ten", "11", "40"])
+
     def test_every_link_leads_to_the_picture_it_names(self):
         listed = json.loads((ROOT / "manifest.json").read_bytes())
         with tempfile.TemporaryDirectory() as place:
             done = run(ROOT, "tools/website.py", "--out", place + "/site")
             self.assertEqual(done.returncode, 0, done.stderr)
             site = Path(place) / "site"
-            links = re.findall(r'<a href="([^"]+)" download aria-label="([^"]+)">', (site / "index.html").read_text())
+            page = (site / "index.html").read_text()
+            for pair in listed["pairs"]:
+                for colour in pair["colours"]:
+                    self.assertIn(f'<span class="sr">{colour}</span>', page)     # a screen reader gets the colours
+            links = re.findall(r'<a href="([^"]+)" download aria-label="([^"]+)">', page)
             want = {}
             for pair in listed["pairs"]:
                 for mode, day in (("light", "day"), ("dark", "night")):

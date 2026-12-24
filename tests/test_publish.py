@@ -80,6 +80,10 @@ class Windows(unittest.TestCase):
             with mock.patch.object(windows_host.shutil, "which", return_value=None), mock.patch.object(windows_host.subprocess, "run", return_value=mock.Mock(returncode=0, stdout=said)) as run:
                 self.assertIs(windows_host.met("desktop"), met)
                 self.assertEqual(run.call_args.args[0][0], windows_host.WSL)
+                self.assertNotIn("text", run.call_args.kwargs)
+
+    def test_only_the_desktop_of_this_session_counts(self):
+        self.assertIn("SessionId -eq $mine", windows_host.CHECKS["desktop"])
 
 
 if __name__ == "__main__":
