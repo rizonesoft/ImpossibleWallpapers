@@ -402,7 +402,8 @@ class Calls(unittest.TestCase):
 def said(tag, date="2026-12-24T10:00:00Z", **more):
     names = [f"impossible-wallpapers-{kind}{str(tag)[1:]}.zip" for kind in ("", "silk-", "vesper-")]
     files = [{"name": n, "size": 29_100_000, "state": "uploaded", "digest": "sha256:" + digest(n.encode())} for n in names]
-    files += [{"name": "SHA256SUMS", "size": 300, "state": "uploaded", "digest": "sha256:" + "0" * 64, "url": f"https://api.github.com/sums/{tag}"}]
+    lines = "".join(f"{a['digest'][7:]}  {a['name']}\n" for a in files).encode()
+    files += [{"name": "SHA256SUMS", "size": len(lines), "state": "uploaded", "digest": "sha256:" + digest(lines), "url": f"https://api.github.com/sums/{tag}"}]
     return {"tag_name": tag, "draft": False, "prerelease": False, "published_at": date, "assets": files} | more
 
 
@@ -484,6 +485,26 @@ class Newest(Folder):
             entry = said(more.pop("tag", "v8.0.0"), more.pop("date", "2026-12-24T10:00:00Z"), **more)
             with hub([[said("v1.0.0"), entry]]), self.subTest(entry):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+
+    def test_each_file_of_the_newest_release_has_to_be_whole(self):
+        """One value of one file is wrong at a time, for every file and every value that is read."""
+        for at in range(4):
+            for key, values in (("size", (0, -1, None, "300", 1.5, True)), ("digest", ("", None, "sha256:" + "1" * 64, "1" * 64)), ("name", ("", None, "x")), ("state", ("starter", None))):
+                for value in values if key != "size" or at != 3 else (*values, 299):
+                    entry = said("v8.0.0")
+                    entry["assets"][at] = entry["assets"][at] | {key: value}
+                    with hub([[said("v1.0.0"), entry]]), self.subTest(at=at, key=key, value=value):
+                        self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        good = sums("v8.0.0")
+        for content in (b"", good[:-1], good + b"\n", good.replace(b"silk", b"milk"), b"\xff" * len(good), good.replace(b"\n", b"\r\n")):
+            with hub([[said("v1.0.0"), said("v8.0.0")]], content), self.subTest(content=content):
+                self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        entry = said("v8.0.0")     # the list and the checksums agree with each other, and not with the digest of SHA256SUMS
+        entry["assets"] = [f | {"name": f["name"].replace("silk", "milk")} for f in entry["assets"]]
+        with hub([[entry]], good.replace(b"silk", b"milk")):
+            self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        with hub([[said("v1.0.0"), said("v8.0.0")]]):
+            self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers")["version"], "8.0.0")
 
     def test_the_row_of_family_json(self):
         """The real tools/drift.py on a copy, with an answer of GitHub that stands in a file."""

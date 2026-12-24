@@ -270,9 +270,12 @@ def newest(repository, tries=4):
         there = {a["name"]: a for a in best["assets"] if a["state"] == "uploaded"}
         size, sums = there[f"impossible-wallpapers-{version}.zip"]["size"], there.pop(SUMS)
         address = sums["url"]
-        said = ask(address, take="application/octet-stream").decode("ascii").splitlines()
-        # Only a release that has exactly the archives of its SHA256SUMS, each with its digest, is named.
-        if type(size) is not int or size < 1 or len(said) < 2 or len(best["assets"]) != len(there) + 1 or sorted(said) != sorted(f"{a['digest'].removeprefix('sha256:')}  {name}" for name, a in there.items()):
+        content = ask(address, take="application/octet-stream")
+        said = content.decode("ascii").splitlines()
+        # Only a release that has exactly the archives of its SHA256SUMS, each with its digest and none empty, is named.
+        if any(type(a["size"]) is not int or a["size"] < 1 for a in best["assets"]) or (len(content), "sha256:" + digest(content)) != (sums["size"], sums["digest"]):
+            raise ValueError
+        if len(said) < 2 or len(best["assets"]) != len(there) + 1 or sorted(said) != sorted(f"{a['digest'].removeprefix('sha256:')}  {name}" for name, a in there.items()):
             raise ValueError
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, Refused) as error:
         raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
