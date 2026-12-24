@@ -1,6 +1,6 @@
 # The first version, read and used
 
-Read by the pinned reviewer (astra, `gpt-6.3-astra` through `scripts/review-dispatch.py`) and used in browsers by the author of the repairs on 2026-12-24, at commit `bdc493f`. The code is the same as at `d25012c`, the version that was online. The repairs are commit `214c1c6`.
+Read by the pinned reviewer (astra, `gpt-6.3-astra` through `scripts/review-dispatch.py`) and used in browsers by the author of the repairs on 2026-12-24, at commit `bdc493f`. The code is the same as at `d25012c`, the version that was online; only the family list in `family.json` had grown. The repairs are commit `214c1c6`.
 
 ## What was read
 
