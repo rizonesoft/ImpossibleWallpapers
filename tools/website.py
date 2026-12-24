@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """wallpapers.impossibleos.co, built whole from wallpapers/, web/, manifest.json, docs/ and site/: python3 tools/website.py --out build/site"""
+import json
 import sys
 from html import escape
 
@@ -59,7 +60,10 @@ def build(site):
         dots = "".join(f'<li style="background:{c}" title="{c}"><span class="sr">{c}</span></li>' for c in p["colours"])
         cards.append(f'<article class="design" id="{p["id"]}"><div class="two">{two}</div><div><h3>{escape(p["title"])}</h3><p>{escape(p["line"])} {escape(p["about"])}</p><ul class="dots" aria-label="Colours">{dots}</ul><div class="sizes">{rows}</div></div></article>')
     count = number(len(pairs))
-    values = dict(count=count, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
+    now = json.loads((root / "release.json").read_bytes())     # {} before the first release
+    release = (f'<p id="release"><a href="{escape(now["archive"])}">Version {escape(now["version"])} of all originals</a> ({now["size"] / 1e6:.0f} MB, <time>{escape(now["date"])}</time>) never changes: '
+               f'<a href="{escape(now["sums"])}">its checksums</a>, and <a href="{escape(now["address"])}">an archive for each design</a>.</p>') if now else ""
+    values = dict(release=release, count=count, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
                   first_light=first["light"]["1920"]["path"], desk=desk(), pick=pick, cards="".join(cards), files=len(originals), master="{} x {}".format(*listed["master"]),
                   zip=f'{len(site.files["download/impossible-wallpapers.zip"]) / 1e6:.0f}',
                   screens=screen("wide", "1920", "Monitor, 16:9") + screen("lap", "laptop", "Laptop, 16:10") + screen("tab", "tablet", "Tablet, 4:3") + screen("pho", "tablet", "Phone"))

@@ -1,6 +1,7 @@
 {
   "name": "Impossible Wallpapers",
   "repository": "rizonesoft/ImpossibleWallpapers",
+  "version": "1.0.0",
   "line": "Five designs, each made twice: one for the day and one for the night.",
   "licence": "CC BY 4.0",
   "about": {
@@ -211,6 +212,24 @@
       "folders": {
         "tools/common": "tools/common"
       }
+    },
+    {
+      "name": "release",
+      "kind": "made",
+      "here": [
+        "release.json"
+      ],
+      "check": [
+        "python3",
+        "tools/release.py",
+        "--newest"
+      ],
+      "make": [
+        "python3",
+        "tools/release.py",
+        "--newest",
+        "--write"
+      ]
     },
     {
       "name": "readme",

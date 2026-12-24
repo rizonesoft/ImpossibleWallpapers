@@ -42,6 +42,10 @@
 **5 designs, 10 pictures.** Every original is 2560 x 1440 pixels. The default is Silk, dark.
 <!-- /made:counts -->
 
+<!-- made:release -->
+
+<!-- /made:release -->
+
 <!-- made:designs -->
 | Design | Day | Night |
 | --- | --- | --- |

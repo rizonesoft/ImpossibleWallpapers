@@ -118,6 +118,17 @@ export default async function ({browser, engine, address, say, note}) {
   await shows('faultline'); await late;
   await page.evaluate(() => Promise.all(['light', 'dark'].map(m => Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`}).decode())));
   await page.waitForTimeout(100); await shows('faultline');
+  // The newest release, when there is one: on a phone each link of it is reached by the Tab key from the link before it, and in sight.
+  if (await page.locator('#release').count()) {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.locator('.whole a').last().focus();
+    for (const want of await page.locator('#release a').evaluateAll(all => all.map(a => a.href))) {
+      await page.keyboard.press('Tab');
+      const at = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return {href: a.href, seen: r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight}; });
+      if (at.href !== want || !at.seen || !/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/(download|tag)\/v/.test(want)) say(`${engine}: a link of the release, ${want}: the Tab key came to ${at.href}, ${at.seen ? 'in sight' : 'not in sight'}`);
+    }
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) say(`${engine}: the release makes the page wider than a phone`);
+  }
   await page.close();
   // A phone: everything by touch, and the menu and the theme of the family header with it. Firefox has no phone to act as.
   const phone = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: engine !== 'firefox', colorScheme: 'light'});
