@@ -2,6 +2,7 @@
 import datetime
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ from common import drift
 from common.shell import Refused, digest
 
 LISTED = json.loads((ROOT / "manifest.json").read_bytes())
+SOME = json.loads((ROOT / "manifest.json").read_bytes())["pairs"][0]["id"]     # a design that is there
 HERE, OTHER, ADDRESS = "a" * 40, "b" * 40, "https://github.com/rizonesoft/ImpossibleWallpapers/releases/tag/v1.0.0"
 NOTES = "## 1.10.0 (2027-01-31)\n\nMore.\n\n## 1.9.0 (2027-01-30)\n\nLess.\n\n## 1.0.0 (2026-12-24)\n\nFirst.\n"
 
@@ -104,6 +106,13 @@ class Archives(Folder):
             one.write(bytes([byte[0] ^ 1]))
         self.assertRegex(check().stdout, r"impossible-wallpapers-[\d.]+zip: FAILED")
 
+    def test_the_command_makes_a_folder_only_under_build(self):
+        for place in ("../release", "/tmp/release-of-a-slip", "build/../release", "release", "wallpapers/release"):
+            with mock.patch.object(sys, "argv", ["release.py", "--out", place]), mock.patch.object(release, "build") as made, mock.patch("sys.stderr", io.StringIO()) as said:
+                self.assertEqual(release.main(), 1, place)
+                self.assertIn("is not a file of build/", said.getvalue())
+                made.assert_not_called()
+
     def test_a_folder_is_whole_or_not_there(self):
         out, usual = self.root / "out", Path.write_bytes
 
@@ -126,9 +135,9 @@ class Archives(Folder):
     def test_pictures_that_are_not_the_ones_of_the_manifest_are_not_packed(self):
         for name in ("wallpapers", "web", "requirements.txt", "manifest.json", "LICENSE", "family.json", "CHANGELOG.md"):
             (shutil.copytree if (ROOT / name).is_dir() else shutil.copy)(ROOT / name, self.root / name)
-        with open(self.root / "web/silk-dark-tablet.jpg", "ab") as picture:
+        with open(self.root / f"web/{SOME}-dark-tablet.jpg", "ab") as picture:
             picture.write(b"\1")
-        self.assertRaisesRegex(Refused, "web/silk-dark-tablet.jpg differs from the manifest", release.build, self.root, self.root / "out")
+        self.assertRaisesRegex(Refused, f"web/{SOME}-dark-tablet.jpg differs from the manifest", release.build, self.root, self.root / "out")
         self.assertFalse((self.root / "out").exists())
 
 
@@ -211,6 +220,39 @@ class Publish(Folder):
             self.go(hub)
             self.assertEqual((len(self.public(hub)), hub.opened, len(hub.all)), (1, 1, 1), fault)
 
+    def test_another_release_than_the_one_asked_for_is_not_made_public(self):
+        class Other(Hub):
+            def draft(self, tag, title, notes):
+                made = super().draft(tag, title, notes)
+                made.update(self.other)
+                return made
+        for other, what in (({"tag_name": "v0.9.0"}, "the tag came back changed"), ({"draft": None}, "is still a draft")):
+            hub = Other()
+            hub.other = other
+            hub.fault = "ignored" if "draft" in other else None
+            self.assertRaisesRegex(Refused, what, self.go, hub)
+            self.assertEqual(hub.opened, 0)
+
+        class Wrong(Hub):
+            def read(self, made):
+                now, files = super().read(made)
+                return now | {"id": 99}, files
+        self.assertRaisesRegex(Refused, "the number came back changed", self.go, Wrong())
+
+    def test_nothing_is_deleted_when_nobody_knows_whether_it_is_public(self):
+        for said in ("false", "true", None, 1):
+            hub = Hub()
+            hub.draft(self.tag, "Old", "Old")["draft"] = said
+            self.assertRaisesRegex(Refused, "does not say whether", self.go, hub)
+            self.assertEqual(len(hub.all), 1)
+
+    def test_a_tag_that_moves_while_a_public_release_is_read_is_no_success(self):
+        hub = Hub()
+        self.go(hub)
+        hub.tags = [HERE, OTHER]
+        self.assertRaisesRegex(Refused, f"names {OTHER}", self.go, hub)
+        self.assertEqual((len(hub.all), hub.opened), (1, 1))
+
     def test_a_lost_answer_leaves_one_release(self):
         hub = Hub("lost")
         self.assertRaises(OSError, self.go, hub)
@@ -230,7 +272,7 @@ class Publish(Folder):
 
     def test_a_good_folder_of_another_commit_is_refused(self):
         """Its checksums fit its archives, and its names, notes and version are the same."""
-        folder, name = self.root / "folder", f"impossible-wallpapers-silk-{self.version}.zip"
+        folder, name = self.root / "folder", f"impossible-wallpapers-{SOME}-{self.version}.zip"
         shutil.copytree(self.built, folder)
         with zipfile.ZipFile(folder / name, "a") as more:
             more.writestr("other.jpg", b"other")
@@ -272,7 +314,7 @@ class Publish(Folder):
         self.assertEqual(json.dumps(hub.all, default=repr), before)
 
     def test_a_folder_that_is_not_the_build_is_refused(self):
-        for name, change in (("SHA256SUMS", bytes.upper), ("notes.md", lambda b: b + b"x"), (f"impossible-wallpapers-silk-{self.version}.zip", lambda b: b[:-1]), ("SHA256SUMS", None), ("extra.zip", lambda b: b"")):
+        for name, change in (("SHA256SUMS", bytes.upper), ("notes.md", lambda b: b + b"x"), (f"impossible-wallpapers-{SOME}-{self.version}.zip", lambda b: b[:-1]), ("SHA256SUMS", None), ("extra.zip", lambda b: b"")):
             folder = self.root / "folder"
             shutil.copytree(self.built, folder)
             (folder / name).unlink() if change is None else (folder / name).write_bytes(change((folder / name).read_bytes() if (folder / name).exists() else b""))
@@ -335,7 +377,8 @@ class Calls(unittest.TestCase):
 
 
 def said(tag, date="2026-12-24T10:00:00Z", **more):
-    files = [{"name": n, "size": 29_100_000, "state": "uploaded"} for n in (f"impossible-wallpapers-{str(tag)[1:]}.zip", "SHA256SUMS")]
+    names = [f"impossible-wallpapers-{kind}{str(tag)[1:]}.zip" for kind in ("", "silk-", "vesper-")]
+    files = [{"name": n, "size": 29_100_000, "state": "uploaded"} for n in names] + [{"name": "SHA256SUMS", "size": sum(len(f"{'0' * 64}  {n}\n") for n in names), "state": "uploaded"}]
     return {"tag_name": tag, "draft": False, "prerelease": False, "published_at": date, "assets": files} | more
 
 
@@ -346,7 +389,7 @@ class Newest(Folder):
     def test_the_highest_public_version_is_the_newest(self):
         many = [said("v1.0.0"), said("v0.9.0", "2027-01-01T00:00:00Z"), said("v2.0.0", None, draft=True), said("v3.0.0", prerelease=True), said("nightly")]
         for answer, want in ((many, self.ONE), ([], {}), ([said("v1.9.0"), said("v1.10.0")], None)):
-            with mock.patch.object(drift, "get", return_value=json.dumps(answer).encode()):
+            with mock.patch.object(release.GitHub, "ask", return_value=answer):
                 got = release.newest("rizonesoft/ImpossibleWallpapers")
             self.assertEqual(got if want is not None else got["version"], want if want is not None else "1.10.0")
 
@@ -365,18 +408,40 @@ class Newest(Folder):
             self.assertEqual(links, [now[k] for k in ("archive", "sums", "address")] if now else [])
             self.assertEqual('id="release"' in page, bool(now))
 
+    def test_a_busy_server_is_asked_again_and_the_token_goes_nowhere_else(self):
+        calls, answers = [], [500, b"<html>", json.dumps([said("v1.0.0")]).encode()]
+
+        def ask(call, timeout):
+            calls.append(call)
+            answer = answers[len(calls) - 1]
+            if answer == 500:
+                raise urllib.error.HTTPError(call.full_url, answer, "", {}, io.BytesIO())
+            return io.BytesIO(answer)
+        with mock.patch("urllib.request.urlopen", ask), mock.patch("time.sleep"), mock.patch.dict(os.environ, GH_TOKEN="token"):
+            self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers"), self.ONE)
+            self.assertEqual({c.full_url for c in calls}, {"https://api.github.com/repos/rizonesoft/ImpossibleWallpapers/releases?per_page=100&page=1"})
+            for call in calls:
+                self.assertEqual((call.get_header("Authorization"), call.unredirected_hdrs["Authorization"]), ("Bearer token", "Bearer token"))
+                on = urllib.request.HTTPRedirectHandler().redirect_request(call, None, 302, "", {}, "https://example.org/")
+                self.assertFalse(on.has_header("Authorization"))
+            answers[:] = [500] * 9
+            calls.clear()
+            self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+            self.assertEqual(len(calls), 4)
+
     def test_a_long_list_is_read_to_its_end(self):
         pages = [[said(f"v2.0.{n}", prerelease=True) for n in range(100)], [said("v1.0.0")]]
-        with mock.patch.object(drift, "get", side_effect=lambda url: json.dumps(pages[int(url.rpartition("=")[2]) - 1]).encode()):
+        with mock.patch.object(release.GitHub, "ask", side_effect=lambda url: pages[int(url.rpartition("=")[2]) - 1]):
             self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers"), self.ONE)
-        with mock.patch.object(drift, "get", side_effect=[json.dumps(pages[0]).encode(), None]):
+        with mock.patch.object(release.GitHub, "ask", side_effect=[pages[0], None]):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
 
     def test_a_broken_entry_is_no_answer(self):
         for more in ({"draft": None}, {"draft": "false"}, {"prerelease": 0}, {"date": "2026-12-24garbage"}, {"date": "2026-12-24"}, {"date": None}, {"tag": None}, {"assets": []}, {"assets": None}, {"assets": said("v8.0.0")["assets"][:1]}, {"assets": said("v8.0.0")["assets"][1:]},
+                     {"assets": said("v8.0.0")["assets"][::3]}, {"assets": said("v8.0.0")["assets"][:2] + said("v8.0.0")["assets"][3:]}, {"assets": said("v8.0.0")["assets"][:3] + [{"name": "SHA256SUMS", "size": 0, "state": "uploaded"}]},
                      {"assets": [f | {"state": "starter"} for f in said("v8.0.0")["assets"]]}, {"assets": [f | {"size": "1"} for f in said("v8.0.0")["assets"]]}):
             entry = said(more.pop("tag", "v8.0.0"), more.pop("date", "2026-12-24T10:00:00Z"), **more)
-            with mock.patch.object(drift, "get", return_value=json.dumps([said("v1.0.0"), entry]).encode()):
+            with mock.patch.object(release.GitHub, "ask", return_value=[said("v1.0.0"), entry]), self.subTest(entry):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
 
     def test_the_row_of_family_json(self):
@@ -387,10 +452,12 @@ class Newest(Folder):
         family["rows"] = [r for r in family["rows"] if r["name"] in ("release", "readme")]
         self.assertEqual([r["name"] for r in family["rows"]], ["release", "readme"])     # the README is made from release.json
         (self.root / "family.json").write_text(json.dumps(family))
-        with open(self.root / "tools/common/drift.py", "r+") as code:
-            text = code.read().replace("class Unreachable(Exception):\n    pass\n", "class Unreachable(Exception):\n    pass\n\n\ndef given(url, *more, **other):\n    from pathlib import Path\n    if not Path('answer').exists():\n        raise Unreachable(url + ': no answer')\n    return Path('answer').read_bytes()\n")
-            code.seek(0)
-            code.write(text.replace("\ndef blob(data):", "\nget = given\n\n\ndef blob(data):"))
+        code = self.root / "tools/release.py"
+        text = code.read_text()
+        for old, new in (("urllib.request.urlopen(call, timeout=120)", "open('answer', 'rb')"), ("2 * 3 ** turn", "0")):
+            self.assertEqual(text.count(old), 1)
+            text = text.replace(old, new)
+        code.write_text(text)
         (self.root / "release.json").write_text("{}\n")
         subprocess.run([sys.executable, "tools/readme.py", "--write"], cwd=self.root, check=True)
 
@@ -443,7 +510,13 @@ class Workflow(unittest.TestCase):
         self.assertIn("os: [ubuntu-latest, windows-latest, macos-latest]", jobs["open"])
         self.assertIn("merge-base --is-ancestor HEAD origin/main", jobs["check"])
         self.assertIn('--check "$TAG"', jobs["check"])
-        self.assertLess(jobs["publish"].index("--out build/release"), jobs["publish"].index('--publish "$TAG" --from build/release'))
+        files = "          name: release\n          path: build/release\n"
+        self.assertIn("actions/upload-artifact@v7\n        with:\n" + files, jobs["build"])
+        self.assertLess(jobs["build"].index("--out build/release"), jobs["build"].index("upload-artifact"))
+        for name, then in (("open", "tests/open_release.py build/release"), ("publish", '--publish "$TAG" --from build/release')):     # the same files are opened and published
+            self.assertIn("actions/download-artifact@v8\n        with:\n" + files, jobs[name])
+            self.assertLess(jobs[name].index("download-artifact"), jobs[name].index(then))
+            self.assertNotIn("--out", jobs[name])
         others = {name: (ROOT / f".github/workflows/{name}.yml").read_text() for name in ("drift", "tests", "pages")}
         self.assertIn("  workflow_run:     # a release: release.json, the README and the page name it\n    workflows: [Release]\n    types: [completed]\n", others["drift"])
         self.assertIn("(inputs.commit || github.event_name != 'workflow_run' ||", others["pages"])     # what drift.yml tested is published after any release
@@ -455,8 +528,9 @@ class Opened(Folder):
         import open_release
         release.build(ROOT, self.root / "out")
         way = lambda zip_, to: [sys.executable, "-m", "zipfile", "-e", zip_, to]
-        self.assertIn("6 archives, 60 pictures", open_release.look(self.root / "out", way))
-        one = next((self.root / "out").glob("*-silk-*.zip"))
+        pairs = json.loads((ROOT / "manifest.json").read_bytes())["pairs"]
+        self.assertIn(f"{len(pairs) + 1} archives, {sum(len(p[mode]) + 1 for p in pairs for mode in ('light', 'dark'))} pictures", open_release.look(self.root / "out", way))
+        one = next((self.root / "out").glob(f"*-{SOME}-*.zip"))
         with zipfile.ZipFile(one, "a") as more:
             more.writestr("other.jpg", b"other")
         self.assertRaisesRegex(AssertionError, "has another digest", open_release.look, self.root / "out", way)
@@ -464,12 +538,12 @@ class Opened(Folder):
         sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("*.zip"))))
         self.assertRaisesRegex(AssertionError, "does not hold what the manifest says: .*other.jpg", open_release.look, self.root / "out", way)
         with zipfile.ZipFile(one) as old:     # a picture that is in another archive too is missed here
-            kept = {n: old.read(n) for n in old.namelist() if n not in ("other.jpg", "silk-dark.jpg")}
+            kept = {n: old.read(n) for n in old.namelist() if n not in ("other.jpg", f"{SOME}-dark.jpg")}
         with zipfile.ZipFile(one, "w") as new:
             for name, content in kept.items():
                 new.writestr(name, content)
         sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("*.zip"))))
-        self.assertRaisesRegex(AssertionError, "does not hold what the manifest says: .*silk-dark.jpg", open_release.look, self.root / "out", way)
+        self.assertRaisesRegex(AssertionError, f"does not hold what the manifest says: .*{SOME}-dark.jpg", open_release.look, self.root / "out", way)
 
 
 if __name__ == "__main__":

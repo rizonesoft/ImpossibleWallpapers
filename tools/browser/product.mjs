@@ -1,5 +1,8 @@
 /* What only this website does: a design is chosen, the line moves, the address keeps it, and it fills the screen. */
+import {readFileSync} from 'node:fs';
 import {controls} from './controls.mjs';
+
+const now = JSON.parse(readFileSync(new URL('../../release.json', import.meta.url)));     // {} before the first release
 
 export default async function ({browser, engine, address, say, note}) {
   await controls({browser, engine, address, say, note});
@@ -118,14 +121,17 @@ export default async function ({browser, engine, address, say, note}) {
   await shows('faultline'); await late;
   await page.evaluate(() => Promise.all(['light', 'dark'].map(m => Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`}).decode())));
   await page.waitForTimeout(100); await shows('faultline');
-  // The newest release, when there is one: on a phone each link of it is reached by the Tab key from the link before it, and in sight.
-  if (await page.locator('#release').count()) {
+  // The newest release, when release.json has one: on a phone each link of it is reached by the Tab key from the link before it, and in sight.
+  const links = now.version ? [now.archive, now.sums, now.address] : [];
+  const there = await page.locator('#release a').evaluateAll(all => all.map(a => a.href));
+  if (there.join() !== links.join() || await page.locator('#release').count() !== (links.length ? 1 : 0)) say(`${engine}: the page offers the release as ${there.join(', ') || 'nothing'}, and release.json has ${links.join(', ') || 'none'}`);
+  else if (links.length) {
     await page.setViewportSize({width: 390, height: 844});
     await page.locator('.whole a').last().focus();
-    for (const want of await page.locator('#release a').evaluateAll(all => all.map(a => a.href))) {
+    for (const want of links) {
       await page.keyboard.press('Tab');
       const at = await page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return {href: a.href, seen: r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight}; });
-      if (at.href !== want || !at.seen || !/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/(download|tag)\/v/.test(want)) say(`${engine}: a link of the release, ${want}: the Tab key came to ${at.href}, ${at.seen ? 'in sight' : 'not in sight'}`);
+      if (at.href !== want || !at.seen) say(`${engine}: a link of the release, ${want}: the Tab key came to ${at.href}, ${at.seen ? 'in sight' : 'not in sight'}`);
     }
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) say(`${engine}: the release makes the page wider than a phone`);
   }

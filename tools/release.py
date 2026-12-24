@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -123,7 +124,8 @@ class GitHub:
             raise Refused(f"GitHub sends to {address}, which does not get the token")
         call = urllib.request.Request(address, data=data, method=method,
                                       headers={"User-Agent": "impossible-release", "Accept": take, "Content-Type": kind})
-        call.add_unredirected_header("Authorization", "Bearer " + self.token)     # a file comes from another host, which must not see it
+        if self.token:
+            call.add_unredirected_header("Authorization", "Bearer " + self.token)     # a file comes from another host, which must not see it
         with urllib.request.urlopen(call, timeout=120) as answer:
             content = answer.read()
         return json.loads(content) if content and take != "application/octet-stream" else content
@@ -175,14 +177,14 @@ class GitHub:
         self.ask(f"/releases/{release['id']}", "PATCH", json.dumps({"draft": False, "make_latest": "legacy"}).encode())
 
 
-def same(hub, release, title, notes, wanted):
+def same(hub, release, tag, title, notes, wanted):
     """Refuses unless GitHub gives back what was built; the release as GitHub has it."""
     now, files = hub.read(release)
     got = dict(files)
     faults = [f"{n} is missing" for n in sorted(wanted.keys() - got.keys())] + [f"{n} is not a file of this release" for n in sorted(got.keys() - wanted.keys())]
     faults += [f"{n} is there twice" for n in sorted(got) if sum(name == n for name, _ in files) > 1]
     faults += [f"{n} came back changed" for n in sorted(wanted.keys() & got.keys()) if got[n] != wanted[n]]
-    faults += [f"the {what} came back changed" for what, a, b in (("title", now["name"], title), ("text", (now["body"] or "").replace("\r\n", "\n").strip(), notes.strip())) if a != b]
+    faults += [f"the {what} came back changed" for what, a, b in (("tag", now["tag_name"], tag), ("number", now["id"], release["id"]), ("title", now["name"], title), ("text", (now["body"] or "").replace("\r\n", "\n").strip(), notes.strip())) if a != b]
     if faults:
         raise Refused("; ".join(faults))
     return now
@@ -203,9 +205,12 @@ def publish(root, tag, folder, hub, commit):
 
     still()
     there = hub.releases(tag)
+    if any(type(r["draft"]) is not bool for r in there):
+        raise Refused(f"GitHub does not say whether {tag} is public")     # a draft is deleted below, a public release never
     public, drafts = [r for r in there if not r["draft"]], [r for r in there if r["draft"]]
     if public:
-        same(hub, public[0], title, notes, built)
+        same(hub, public[0], tag, title, notes, built)
+        still()
         return f"{title} is public already, and is what was built: {public[0]['html_url']}"
     strange = [r["author"]["login"] for r in drafts if r["author"]["login"] != US]
     if strange:
@@ -215,11 +220,11 @@ def publish(root, tag, folder, hub, commit):
     new = hub.draft(tag, title, notes)
     for name in sorted(built):
         hub.add(new, name, built[name])
-    same(hub, new, title, notes, built)
+    same(hub, new, tag, title, notes, built)
     still()
     hub.open(new)
-    now = same(hub, new, title, notes, built)
-    if now["draft"]:
+    now = same(hub, new, tag, title, notes, built)
+    if now["draft"] is not False:
         raise Refused(f"{title} is still a draft")
     still()     # moved in this very moment: the release is public, and the run says so in red
     return f"{title} is public: {now['html_url']}"
@@ -233,13 +238,26 @@ def here(root):
     return commit_of(root)
 
 
-def newest(repository):
+def newest(repository, tries=4):
     """What release.json has to say: {} before the first release. Raises Unreachable when nobody can say."""
+    hub = GitHub(repository, os.environ.get("GH_TOKEN"))
+
+    def ask(address):
+        for turn in range(tries):
+            try:
+                return hub.ask(address)
+            except (OSError, ValueError) as error:
+                why = error
+                if isinstance(error, urllib.error.HTTPError):
+                    error.close()
+            time.sleep(2 * 3 ** turn if turn < tries - 1 else 0)
+        raise drift.Unreachable(f"{address}: {why}")
+
     found, page, more = [], 1, True
     try:
         while more:
-            address = f"https://api.github.com/repos/{repository}/releases?per_page=100&page={page}"
-            said = json.loads(drift.get(address) or b"")
+            address = f"/releases?per_page=100&page={page}"
+            said = ask(address)
             if not isinstance(said, list) or any(type(r[key]) is not bool for r in said for key in ("draft", "prerelease")):
                 raise ValueError
             found += [r for r in said if not r["draft"] and not r["prerelease"] and r["tag_name"][:1] == "v" and VERSION.fullmatch(r["tag_name"][1:])]
@@ -250,8 +268,9 @@ def newest(repository):
         date = datetime.datetime.strptime(best["published_at"], "%Y-%m-%dT%H:%M:%SZ").date().isoformat()
         version, tag = best["tag_name"][1:], best["tag_name"]
         there = {a["name"]: a["size"] for a in best["assets"] if a["state"] == "uploaded"}
-        size = there[f"impossible-wallpapers-{version}.zip"]     # a release without its files is not named
-        if type(size) is not int or size < 1 or SUMS not in there:
+        size, lines = there[f"impossible-wallpapers-{version}.zip"], there.pop(SUMS)     # a release without its files is not named
+        # A line of SHA256SUMS is a digest, two spaces, a name and an end, so its size says whether every archive is there.
+        if any(type(n) is not int or n < 1 for n in there.values()) or len(there) < 2 or lines != sum(67 + len(name) for name in there):
             raise ValueError
     except (ValueError, TypeError, KeyError, IndexError) as error:
         raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
@@ -291,6 +310,7 @@ def main():
         if asked.newest:
             return renew(ROOT, asked.write)
         if asked.out:
+            inside(ROOT, str(asked.out), "build")     # a slip of the pen makes no folder elsewhere
             version, files = build(ROOT, asked.out)
             print(f"{version}: {len(files)} files in {asked.out}")
         elif asked.publish:

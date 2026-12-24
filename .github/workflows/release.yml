@@ -63,6 +63,7 @@ jobs:
           name: release
           path: build/release
           if-no-files-found: error
+          overwrite: true     # the run is started again
 
   # Each archive is opened with what the system itself has, and every picture in it is one of the manifest.
   open:
@@ -101,7 +102,11 @@ jobs:
         with:
           python-version: "3.13"
       - run: python3 -m pip install --quiet -r requirements.txt
-      - run: python3 tools/release.py --out build/release
+      # The very files that were opened on each system. --publish refuses them when this commit does not make the same.
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build/release
       - name: A draft, read back, then public
         env:
           GH_TOKEN: ${{ github.token }}
