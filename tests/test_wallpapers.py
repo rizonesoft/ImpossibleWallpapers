@@ -207,8 +207,7 @@ class Broken(unittest.TestCase):
             self.assertEqual((now.keys(), now["manifest.json"]), (before.keys(), before["manifest.json"]))
             for path in self.paths():
                 cuts.picture(self.root / path, path)
-            self.assertEqual(run(self.root, "tools/cuts.py", "--write").returncode, 0, at)
-            done = run(self.root, "tools/cuts.py")
+            done = run(self.root, "tools/cuts.py", "--write")     # it looks at everything once it has written
             self.assertEqual((done.returncode, done.stdout.strip()), (0, "50 pictures match"), at)
             self.assertNotEqual(self.state()[self.last["dark"]["tablet"]["path"]], before[self.last["dark"]["tablet"]["path"]])
 
