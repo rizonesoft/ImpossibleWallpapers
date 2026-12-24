@@ -48,10 +48,10 @@ class Version(Folder):
     def test_what_does_not_fit_is_named(self):
         for version in (None, 1, "1.0", "1.0.0-rc1", "01.0.0", "1.0.0\n", "../1.0.0", "1.0.0.0", "\u0661.0.0"):
             self.say(version)
-            self.assertRaisesRegex(Refused, "is not three numbers", release.current, self.root)
+            self.refused("is not three numbers")
         for tag in ("1.10.0", "v1.9.0", "v1.10.0 ", "V1.10.0", "v1.10"):
             self.say()
-            self.assertRaisesRegex(Refused, "the tag .* is not v1.10.0", release.current, self.root, tag)
+            self.refused("the tag .* is not v1.10.0", tag)
         cases = (("# Nothing\n", "has no entry"), (NOTES.replace("1.10.0", "1.11.0"), "the newest entry of CHANGELOG.md is 1.11.0"),
                  (NOTES.replace("First.", ""), "1.0.0 says nothing"), (NOTES.replace("2026-12-24", "2026-02-30"), "1.0.0 has no real date"),
                  (NOTES.replace("1.0.0 (", "1.0 ("), "is not of the form"), (NOTES.replace("(2026-12-24)", "2026-12-24"), "is not of the form"),
@@ -60,7 +60,14 @@ class Version(Folder):
                  (NOTES.replace("1.0.0", "1.9.0"), "1.9.0 stands below 1.9.0"), (NOTES.replace("1.0.0", "1.9.1"), "1.9.1 stands below 1.9.0"))
         for notes, what in cases:
             self.say(notes=notes)
-            self.assertRaisesRegex(Refused, what, release.current, self.root)
+            self.refused(what)
+            self.refused(what, "v1.10.0")
+
+    def refused(self, what, *tag):
+        """The command itself ends with 1 and one line that names the fault."""
+        with mock.patch.object(release, "ROOT", self.root), mock.patch.object(sys, "argv", ["release.py", "--check", *tag]), mock.patch("sys.stderr", io.StringIO()) as said, mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual((release.main(), out.getvalue()), (1, ""))
+        self.assertRegex(said.getvalue(), rf"(?s)\Arelease: .*{what}")
 
     def test_the_command_ends_with_a_sentence(self):
         for name, content in (("family.json", "{"), ("family.json", "[]"), ("CHANGELOG.md", None)):
@@ -112,6 +119,22 @@ class Archives(Folder):
                 self.assertEqual(release.main(), 1, place)
                 self.assertIn("is not a file of build/", said.getvalue())
                 made.assert_not_called()
+
+    def test_the_words_of_the_guide_check_a_download(self):
+        """The commands for Mac and Linux in docs/use.md. The one for Windows was run by hand on Windows 11."""
+        text = (ROOT / "docs/use.md").read_text().partition("## How do I check a download?")[2].partition("\n## ")[0]
+        commands = [c for c in re.findall(r"(?m)^(?:shasum|sha256sum) .+$", text) if shutil.which(c.split()[0])]
+        self.assertTrue(commands)
+        version, _ = release.build(ROOT, self.root / "out")
+        one = self.root / "out" / f"impossible-wallpapers-{version}.zip"
+        for archive in (self.root / "out").glob("*.zip"):
+            archive == one or archive.unlink()
+        for command in commands:
+            look = lambda: subprocess.run(command.split(), cwd=self.root / "out", capture_output=True, text=True)
+            self.assertEqual((look().returncode, look().stdout), (0, f"{one.name}: OK\n"))
+        one.write_bytes(one.read_bytes()[:-1])
+        for command in commands:
+            self.assertEqual((look().returncode, look().stdout), (1, f"{one.name}: FAILED\n"))
 
     def test_a_folder_is_whole_or_not_there(self):
         out, usual = self.root / "out", Path.write_bytes
@@ -378,8 +401,23 @@ class Calls(unittest.TestCase):
 
 def said(tag, date="2026-12-24T10:00:00Z", **more):
     names = [f"impossible-wallpapers-{kind}{str(tag)[1:]}.zip" for kind in ("", "silk-", "vesper-")]
-    files = [{"name": n, "size": 29_100_000, "state": "uploaded"} for n in names] + [{"name": "SHA256SUMS", "size": sum(len(f"{'0' * 64}  {n}\n") for n in names), "state": "uploaded"}]
+    files = [{"name": n, "size": 29_100_000, "state": "uploaded", "digest": "sha256:" + digest(n.encode())} for n in names]
+    files += [{"name": "SHA256SUMS", "size": 300, "state": "uploaded", "digest": "sha256:" + "0" * 64, "url": f"https://api.github.com/sums/{tag}"}]
     return {"tag_name": tag, "draft": False, "prerelease": False, "published_at": date, "assets": files} | more
+
+
+def sums(tag):
+    """SHA256SUMS of said(tag), as it was published."""
+    return "".join(f"{a['digest'][7:]}  {a['name']}\n" for a in said(tag)["assets"][:3]).encode()
+
+
+def hub(pages, more=None):
+    """GitHub.ask, with these pages of releases."""
+    def ask(address, take=None):
+        if take:
+            return sums(address.rpartition("/")[2]) if more is None else more
+        return pages[int(address.rpartition("=")[2]) - 1]
+    return mock.patch.object(release.GitHub, "ask", side_effect=ask)
 
 
 class Newest(Folder):
@@ -389,7 +427,7 @@ class Newest(Folder):
     def test_the_highest_public_version_is_the_newest(self):
         many = [said("v1.0.0"), said("v0.9.0", "2027-01-01T00:00:00Z"), said("v2.0.0", None, draft=True), said("v3.0.0", prerelease=True), said("nightly")]
         for answer, want in ((many, self.ONE), ([], {}), ([said("v1.9.0"), said("v1.10.0")], None)):
-            with mock.patch.object(release.GitHub, "ask", return_value=answer):
+            with hub([answer]):
                 got = release.newest("rizonesoft/ImpossibleWallpapers")
             self.assertEqual(got if want is not None else got["version"], want if want is not None else "1.10.0")
 
@@ -405,11 +443,11 @@ class Newest(Folder):
             website.build(site)
             page = site.files["index.html"].decode()
             links = re.findall(r'href="([^"]+)"', re.search(r'<p id="release">.*?</p>', page)[0]) if now else []
-            self.assertEqual(links, [now[k] for k in ("archive", "sums", "address")] if now else [])
+            self.assertEqual(links, [now["archive"], now["sums"], "/docs/use/#how-do-i-check-a-download", now["address"]] if now else [])
             self.assertEqual('id="release"' in page, bool(now))
 
     def test_a_busy_server_is_asked_again_and_the_token_goes_nowhere_else(self):
-        calls, answers = [], [500, b"<html>", json.dumps([said("v1.0.0")]).encode()]
+        calls, answers = [], [500, b"<html>", json.dumps([said("v1.0.0")]).encode(), 500, sums("v1.0.0")]
 
         def ask(call, timeout):
             calls.append(call)
@@ -419,7 +457,7 @@ class Newest(Folder):
             return io.BytesIO(answer)
         with mock.patch("urllib.request.urlopen", ask), mock.patch("time.sleep"), mock.patch.dict(os.environ, GH_TOKEN="token"):
             self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers"), self.ONE)
-            self.assertEqual({c.full_url for c in calls}, {"https://api.github.com/repos/rizonesoft/ImpossibleWallpapers/releases?per_page=100&page=1"})
+            self.assertEqual({c.full_url for c in calls}, {"https://api.github.com/repos/rizonesoft/ImpossibleWallpapers/releases?per_page=100&page=1", "https://api.github.com/sums/v1.0.0"})
             for call in calls:
                 self.assertEqual((call.get_header("Authorization"), call.unredirected_hdrs["Authorization"]), ("Bearer token", "Bearer token"))
                 on = urllib.request.HTTPRedirectHandler().redirect_request(call, None, 302, "", {}, "https://example.org/")
@@ -431,17 +469,20 @@ class Newest(Folder):
 
     def test_a_long_list_is_read_to_its_end(self):
         pages = [[said(f"v2.0.{n}", prerelease=True) for n in range(100)], [said("v1.0.0")]]
-        with mock.patch.object(release.GitHub, "ask", side_effect=lambda url: pages[int(url.rpartition("=")[2]) - 1]):
+        with hub(pages):
             self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers"), self.ONE)
-        with mock.patch.object(release.GitHub, "ask", side_effect=[pages[0], None]):
+        with hub([pages[0], None]):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
 
     def test_a_broken_entry_is_no_answer(self):
         for more in ({"draft": None}, {"draft": "false"}, {"prerelease": 0}, {"date": "2026-12-24garbage"}, {"date": "2026-12-24"}, {"date": None}, {"tag": None}, {"assets": []}, {"assets": None}, {"assets": said("v8.0.0")["assets"][:1]}, {"assets": said("v8.0.0")["assets"][1:]},
-                     {"assets": said("v8.0.0")["assets"][::3]}, {"assets": said("v8.0.0")["assets"][:2] + said("v8.0.0")["assets"][3:]}, {"assets": said("v8.0.0")["assets"][:3] + [{"name": "SHA256SUMS", "size": 0, "state": "uploaded"}]},
+                     {"assets": said("v8.0.0")["assets"][::3]}, {"assets": said("v8.0.0")["assets"][:2] + said("v8.0.0")["assets"][3:]}, {"assets": said("v8.0.0")["assets"][:3] + [{"name": "SHA256SUMS", "state": "uploaded"}]},
+                     {"assets": [f | {"name": f["name"].replace("silk", "milk")} for f in said("v8.0.0")["assets"]]}, {"assets": [f | {"digest": None} for f in said("v8.0.0")["assets"]]},
+                     {"assets": [f | {"digest": "sha256:" + "1" * 64} for f in said("v8.0.0")["assets"]]}, {"assets": said("v8.0.0")["assets"][:1] + said("v8.0.0")["assets"]},
+                     {"assets": said("v8.0.0")["assets"] + [said("v8.0.0")["assets"][0] | {"name": "more.zip"}]},
                      {"assets": [f | {"state": "starter"} for f in said("v8.0.0")["assets"]]}, {"assets": [f | {"size": "1"} for f in said("v8.0.0")["assets"]]}):
             entry = said(more.pop("tag", "v8.0.0"), more.pop("date", "2026-12-24T10:00:00Z"), **more)
-            with mock.patch.object(release.GitHub, "ask", return_value=[said("v1.0.0"), entry]), self.subTest(entry):
+            with hub([[said("v1.0.0"), entry]]), self.subTest(entry):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
 
     def test_the_row_of_family_json(self):
@@ -454,7 +495,7 @@ class Newest(Folder):
         (self.root / "family.json").write_text(json.dumps(family))
         code = self.root / "tools/release.py"
         text = code.read_text()
-        for old, new in (("urllib.request.urlopen(call, timeout=120)", "open('answer', 'rb')"), ("2 * 3 ** turn", "0")):
+        for old, new in (("urllib.request.urlopen(call, timeout=120)", "open('answer' if 'per_page' in call.full_url else 'sums', 'rb')"), ("2 * 3 ** turn", "0")):
             self.assertEqual(text.count(old), 1)
             text = text.replace(old, new)
         code.write_text(text)
@@ -471,6 +512,8 @@ class Newest(Folder):
             self.assertEqual((self.root / "release.json").read_text(), "{}\n", answer)
         self.assertNotIn("Newest release", (self.root / "README.md").read_text())
         (self.root / "answer").write_text(json.dumps([said("v1.0.0")]))
+        self.assertEqual(look("--repair"), (0, still))     # nobody has its checksums yet
+        (self.root / "sums").write_bytes(sums("v1.0.0"))
         self.assertEqual(look(), (1, {"release": "changed", "readme": "in step"}))
         self.assertEqual(look("--repair"), (0, {"release": "changed", "readme": "changed"}))
         self.assertEqual(json.loads((self.root / "release.json").read_text()), self.ONE)

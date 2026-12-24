@@ -17,7 +17,7 @@ def own():
     links = "\n".join(f'[{n}]: {home}#{p["id"]}\n[{n}d]: {p["light"]["640"]["path"]}\n[{n}n]: {p["dark"]["640"]["path"]}' for n, p in enumerate(pairs, 1))
     return {"badges": [["Designs", len(pairs), home], ["Pictures", len(pairs) * 2, home], ["Originals", size, "docs/quality.md"]],
             "counts": f"**{len(pairs)} designs, {len(pairs) * 2} pictures.** Every original is {size} pixels. The default is {title}, {m['default']['mode']}.",
-            "release": f"**Newest release:** [{now['version']}]({now['archive']}) of {now['date']}, all originals in one ZIP ({now['size'] / 1e6:.0f} MB), with [checksums]({now['sums']}) and [an archive for each design]({now['address']}). [What changed](CHANGELOG.md)" if now else "",
+            "release": f"**Newest release:** [{now['version']}]({now['archive']}) of {now['date']}, all originals in one ZIP ({now['size'] / 1e6:.0f} MB), with [checksums]({now['sums']}) ([how to check](docs/use.md#how-do-i-check-a-download)) and [an archive for each design]({now['address']}). [What changed](CHANGELOG.md)" if now else "",
             "designs": f"| Design | Day | Night |\n| --- | --- | --- |\n{rows}\n\n{links}"}
 
 

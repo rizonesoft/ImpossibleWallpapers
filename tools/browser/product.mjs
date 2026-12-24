@@ -122,7 +122,7 @@ export default async function ({browser, engine, address, say, note}) {
   await page.evaluate(() => Promise.all(['light', 'dark'].map(m => Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`}).decode())));
   await page.waitForTimeout(100); await shows('faultline');
   // The newest release, when release.json has one: on a phone each link of it is reached by the Tab key from the link before it, and in sight.
-  const links = newest.version ? [newest.archive, newest.sums, newest.address] : [];
+  const links = newest.version ? [newest.archive, newest.sums, `${address}/docs/use/#how-do-i-check-a-download`, newest.address] : [];
   const there = await page.locator('#release a').evaluateAll(all => all.map(a => a.href));
   if (there.join() !== links.join() || await page.locator('#release').count() !== (links.length ? 1 : 0)) say(`${engine}: the page offers the release as ${there.join(', ') || 'nothing'}, and release.json has ${links.join(', ') || 'none'}`);
   else if (links.length) {

@@ -62,7 +62,7 @@ def build(site):
     count = number(len(pairs))
     now = json.loads((root / "release.json").read_bytes())     # {} before the first release
     release = (f'<p id="release"><a href="{escape(now["archive"])}">Version {escape(now["version"])} of all originals</a> ({now["size"] / 1e6:.0f} MB, <time>{escape(now["date"])}</time>) never changes: '
-               f'<a href="{escape(now["sums"])}">its checksums</a>, and <a href="{escape(now["address"])}">an archive for each design</a>.</p>') if now else ""
+               f'<a href="{escape(now["sums"])}">its checksums</a> (<a href="/docs/use/#how-do-i-check-a-download">how to check</a>), and <a href="{escape(now["address"])}">an archive for each design</a>.</p>') if now else ""
     values = dict(release=release, count=count, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
                   first_light=first["light"]["1920"]["path"], desk=desk(), pick=pick, cards="".join(cards), files=len(originals), master="{} x {}".format(*listed["master"]),
                   zip=f'{len(site.files["download/impossible-wallpapers.zip"]) / 1e6:.0f}',

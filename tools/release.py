@@ -242,10 +242,10 @@ def newest(repository, tries=4):
     """What release.json has to say: {} before the first release. Raises Unreachable when nobody can say."""
     hub = GitHub(repository, os.environ.get("GH_TOKEN"))
 
-    def ask(address):
+    def ask(address, **more):
         for turn in range(tries):
             try:
-                return hub.ask(address)
+                return hub.ask(address, **more)
             except (OSError, ValueError) as error:
                 why = error
                 if isinstance(error, urllib.error.HTTPError):
@@ -267,12 +267,14 @@ def newest(repository, tries=4):
             return {}
         date = datetime.datetime.strptime(best["published_at"], "%Y-%m-%dT%H:%M:%SZ").date().isoformat()
         version, tag = best["tag_name"][1:], best["tag_name"]
-        there = {a["name"]: a["size"] for a in best["assets"] if a["state"] == "uploaded"}
-        size, lines = there[f"impossible-wallpapers-{version}.zip"], there.pop(SUMS)     # a release without its files is not named
-        # A line of SHA256SUMS is a digest, two spaces, a name and an end, so its size says whether every archive is there.
-        if any(type(n) is not int or n < 1 for n in there.values()) or len(there) < 2 or lines != sum(67 + len(name) for name in there):
+        there = {a["name"]: a for a in best["assets"] if a["state"] == "uploaded"}
+        size, sums = there[f"impossible-wallpapers-{version}.zip"]["size"], there.pop(SUMS)
+        address = sums["url"]
+        said = ask(address, take="application/octet-stream").decode("ascii").splitlines()
+        # Only a release that has exactly the archives of its SHA256SUMS, each with its digest, is named.
+        if type(size) is not int or size < 1 or len(said) < 2 or len(best["assets"]) != len(there) + 1 or sorted(said) != sorted(f"{a['digest'].removeprefix('sha256:')}  {name}" for name, a in there.items()):
             raise ValueError
-    except (ValueError, TypeError, KeyError, IndexError) as error:
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, Refused) as error:
         raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
     home = f"https://github.com/{repository}/releases"
     return {"version": version, "date": date, "address": f"{home}/tag/{tag}", "archive": f"{home}/download/{tag}/impossible-wallpapers-{version}.zip", "size": size, "sums": f"{home}/download/{tag}/{SUMS}"}

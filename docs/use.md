@@ -2,6 +2,33 @@
 
 Download a picture on [the website](https://wallpapers.impossibleos.co/), or take it from [`wallpapers/`](../wallpapers/) and [`web/`](../web/). Keep it in a folder that stays where it is, such as Pictures.
 
+## How do I check a download?
+
+A release has a file `SHA256SUMS` beside its archives. Put it into the folder of the archive, here Downloads, and run one of these. Each archive that is there gets a line, and `OK` says that it is what was published.
+
+Windows, in PowerShell:
+
+```
+cd ~\Downloads
+Get-Content SHA256SUMS | ForEach-Object { $sum, $name = $_ -split '  '; if (Test-Path $name) { if ((Get-FileHash $name).Hash -eq $sum) { "${name}: OK" } else { "${name}: FAILED" } } }
+```
+
+Mac, in Terminal:
+
+```
+cd ~/Downloads
+shasum -a 256 -c --ignore-missing SHA256SUMS
+```
+
+Linux:
+
+```
+cd ~/Downloads
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+`FAILED` mostly means a download that broke off, or a `SHA256SUMS` of another version: take both files again from [the same release](https://github.com/rizonesoft/ImpossibleWallpapers/releases). When it still says so, do not open the archive, and [tell us](https://github.com/rizonesoft/ImpossibleWallpapers/issues).
+
 ## How do I set one in Windows 11?
 
 1. Right-click the picture and choose "Set as desktop background".
