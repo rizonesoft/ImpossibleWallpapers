@@ -45,11 +45,27 @@
 <!-- made:designs -->
 | Design | Day | Night |
 | --- | --- | --- |
-| **[Silk](https://wallpapers.impossibleos.co/#silk)**<br>Two ribbons of light that cross on a quiet field. | <img src="web/silk-light-640.jpg" width="320" alt="Silk, light"> | <img src="web/silk-dark-640.jpg" width="320" alt="Silk, dark"> |
-| **[Vesper](https://wallpapers.impossibleos.co/#vesper)**<br>Smoke in pink and violet that rises on the right. | <img src="web/vesper-light-640.jpg" width="320" alt="Vesper, light"> | <img src="web/vesper-dark-640.jpg" width="320" alt="Vesper, dark"> |
-| **[Tideglass](https://wallpapers.impossibleos.co/#tideglass)**<br>A wave of glass with light playing under it. | <img src="web/tideglass-light-640.jpg" width="320" alt="Tideglass, light"> | <img src="web/tideglass-dark-640.jpg" width="320" alt="Tideglass, dark"> |
-| **[Faultline](https://wallpapers.impossibleos.co/#faultline)**<br>Stone, split by a vein of copper. | <img src="web/faultline-light-640.jpg" width="320" alt="Faultline, light"> | <img src="web/faultline-dark-640.jpg" width="320" alt="Faultline, dark"> |
-| **[Strata](https://wallpapers.impossibleos.co/#strata)**<br>Hills of folded paper, one behind the other. | <img src="web/strata-light-640.jpg" width="320" alt="Strata, light"> | <img src="web/strata-dark-640.jpg" width="320" alt="Strata, dark"> |
+| [Silk][1]<br>Two ribbons of light that cross on a quiet field. | ![Silk, day][1d] | ![Silk, night][1n] |
+| [Vesper][2]<br>Smoke in pink and violet that rises on the right. | ![Vesper, day][2d] | ![Vesper, night][2n] |
+| [Tideglass][3]<br>A wave of glass with light playing under it. | ![Tideglass, day][3d] | ![Tideglass, night][3n] |
+| [Faultline][4]<br>Stone, split by a vein of copper. | ![Faultline, day][4d] | ![Faultline, night][4n] |
+| [Strata][5]<br>Hills of folded paper, one behind the other. | ![Strata, day][5d] | ![Strata, night][5n] |
+
+[1]: https://wallpapers.impossibleos.co/#silk
+[1d]: web/silk-light-640.jpg
+[1n]: web/silk-dark-640.jpg
+[2]: https://wallpapers.impossibleos.co/#vesper
+[2d]: web/vesper-light-640.jpg
+[2n]: web/vesper-dark-640.jpg
+[3]: https://wallpapers.impossibleos.co/#tideglass
+[3d]: web/tideglass-light-640.jpg
+[3n]: web/tideglass-dark-640.jpg
+[4]: https://wallpapers.impossibleos.co/#faultline
+[4d]: web/faultline-light-640.jpg
+[4n]: web/faultline-dark-640.jpg
+[5]: https://wallpapers.impossibleos.co/#strata
+[5d]: web/strata-light-640.jpg
+[5n]: web/strata-dark-640.jpg
 <!-- /made:designs -->
 
 ## How do I use one?
@@ -63,7 +79,7 @@
 - **Made in pairs.** Day and night share one composition, so a desktop that turns dark in the evening stays the same place.
 - **Room for icons.** Every design is quiet on the left, where icons stand.
 - **Never enlarged.** Each size is cut from the original around the part that matters.
-- **The same everywhere.** Impossible OS, the websites and the banners of the family take these files, and [a check every six hours](docs/quality.md) finds one that differs.
+- **The same everywhere.** Impossible OS, the websites and the banners of the family take these files, and [`manifest.json`](manifest.json) has the digest of each, so a copy that differs is found.
 
 ## What is in this repository?
 

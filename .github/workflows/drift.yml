@@ -63,7 +63,7 @@ jobs:
           path: build/drift
           if-no-files-found: ignore
 
-  # Only git runs here. The repair waits on a branch of its own until its tests pass.
+  # Only git and one program of the commit this run started from run here. The repair waits on a branch until its tests pass.
   propose:
     needs: look
     if: needs.look.outputs.repaired
@@ -83,7 +83,9 @@ jobs:
           path: ${{ runner.temp }}/drift
       - id: commit
         run: |
-          git apply --index "$RUNNER_TEMP/drift/repair.patch"
+          git apply --cached "$RUNNER_TEMP/drift/repair.patch"     # the files stay as they are, so what checks it is not what it brings
+          git diff --cached --raw -z --no-renames > "$RUNNER_TEMP/raw"
+          python3 tools/repairs.py < "$RUNNER_TEMP/raw"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qm "drift: what is taken or made here is what its source says again"
@@ -106,23 +108,34 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+    outputs:
+      landed: ${{ steps.land.outputs.landed }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.propose.outputs.commit }}
           fetch-depth: 0
-      # Never forced: when main went on meanwhile, the next look in six hours repairs the newer one.
-      - env:
+      # Never forced: when main went on meanwhile, the next look in six hours repairs the newer one. Any other refusal is a fault.
+      - id: land
+        env:
           COMMIT: ${{ needs.propose.outputs.commit }}
         run: |
-          git push origin "$COMMIT:refs/heads/main"
-          git push origin --delete drift-repair || echo "the branch drift-repair stays until the next repair writes over it"
+          if git push origin "$COMMIT:refs/heads/main"; then
+            echo "landed=yes" >> "$GITHUB_OUTPUT"
+            git push origin --delete drift-repair || echo "the branch drift-repair stays until the next repair writes over it"
+          else
+            git fetch --quiet origin main
+            test "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse "$COMMIT^")"
+            echo "landed=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::main went on while the repair was tested, so it is not put there; the next look repairs the newer one"
+          fi
 
   site:
     needs: [look, propose, tests, land]
-    if: ${{ !failure() && !cancelled() && needs.tests.result == 'success' }}
+    if: ${{ !failure() && !cancelled() && needs.tests.result == 'success' && needs.land.outputs.landed != 'no' }}
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml

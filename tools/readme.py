@@ -11,11 +11,12 @@ def own():
     m = json.loads((ROOT / "manifest.json").read_bytes())
     pairs, size, home = m["pairs"], "{} x {}".format(*m["master"]), "https://wallpapers.impossibleos.co/"
     title = next(p["title"] for p in pairs if p["id"] == m["default"]["pair"])
-    picture = lambda p, mode: f'<img src="{p[mode]["640"]["path"]}" width="320" alt="{p["title"]}, {mode}">'
-    rows = "\n".join(f'| **[{p["title"]}]({home}#{p["id"]})**<br>{p["line"]} | {picture(p, "light")} | {picture(p, "dark")} |' for p in pairs)
+    # Links by number keep a row of the table short enough to read in the file.
+    rows = "\n".join(f'| [{p["title"]}][{n}]<br>{p["line"]} | ![{p["title"]}, day][{n}d] | ![{p["title"]}, night][{n}n] |' for n, p in enumerate(pairs, 1))
+    links = "\n".join(f'[{n}]: {home}#{p["id"]}\n[{n}d]: {p["light"]["640"]["path"]}\n[{n}n]: {p["dark"]["640"]["path"]}' for n, p in enumerate(pairs, 1))
     return {"badges": [["Designs", len(pairs), home], ["Pictures", len(pairs) * 2, home], ["Originals", size, "docs/quality.md"]],
             "counts": f"**{len(pairs)} designs, {len(pairs) * 2} pictures.** Every original is {size} pixels. The default is {title}, {m['default']['mode']}.",
-            "designs": f"| Design | Day | Night |\n| --- | --- | --- |\n{rows}"}
+            "designs": f"| Design | Day | Night |\n| --- | --- | --- |\n{rows}\n\n{links}"}
 
 
 if __name__ == "__main__":

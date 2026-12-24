@@ -6,20 +6,23 @@
 
 todo/plan.json names them as probes. The kit's own checks see Windows only when Python runs on it.
 """
+import shutil
 import subprocess
 import sys
 
 CHECKS = {"windows": "Test-Path (Join-Path $env:windir 'System32\\kernel32.dll')",
-          "desktop": "[Environment]::UserInteractive -and [bool](Get-Process explorer -ErrorAction SilentlyContinue)"}
+          "desktop": "$mine = (Get-Process -Id $PID).SessionId; [Environment]::UserInteractive -and [bool](Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $mine)"}
+
+WSL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"     # a service or tmux starts without the PATH of Windows
 
 
 def met(name):
     try:
-        done = subprocess.run(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", CHECKS[name]],
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=8)
+        done = subprocess.run([shutil.which("powershell.exe") or WSL, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", CHECKS[name]],
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=8)
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return done.returncode == 0 and done.stdout.strip() == "True"
+    return done.returncode == 0 and done.stdout.strip() == b"True"     # bytes: what else Windows says may be in any code page
 
 
 if __name__ == "__main__":

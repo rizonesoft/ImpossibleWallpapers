@@ -46,7 +46,7 @@
     {
       "file": "docs/quality.md",
       "title": "What a wallpaper has to pass",
-      "about": "Size, noise, seams and readable labels, checked on every push."
+      "about": "Size, surface, edges and readable labels: the rules, and how each is checked."
     }
   ],
   "links": [

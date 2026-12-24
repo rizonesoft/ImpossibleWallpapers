@@ -1,14 +1,20 @@
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
+from io import BytesIO
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import cuts
+from PIL import Image
+from common.shell import Refused
 
 
 def run(root, *words):
@@ -21,7 +27,7 @@ class Wallpapers(unittest.TestCase):
 
     def test_every_file_is_the_one_the_manifest_names(self):
         done = run(ROOT, "tools/cuts.py")
-        self.assertEqual((done.returncode, done.stdout.strip()), (0, "50 pictures match"))
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, f"{len(self.listed['pairs']) * 2 * (1 + len(self.listed['cuts']))} pictures match"))
 
     def test_every_design_is_a_pair_and_the_default_is_one(self):
         for pair in self.listed["pairs"]:
@@ -37,7 +43,9 @@ class Wallpapers(unittest.TestCase):
     def test_a_changed_a_lost_and_an_unknown_picture_are_found(self):
         with tempfile.TemporaryDirectory() as place:
             root = Path(place) / "copy"
-            shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(".git", "build", "node_modules", "identity"))
+            for name in ("tools", "wallpapers", "web"):
+                shutil.copytree(ROOT / name, root / name, ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
+            shutil.copy(ROOT / "manifest.json", root)
             master = root / "wallpapers/silk-dark.jpg"
             master.write_bytes(master.read_bytes() + b"\0")
             (root / "web/vesper-light-1920.jpg").unlink()
@@ -53,6 +61,158 @@ class Wallpapers(unittest.TestCase):
             listed["pairs"][0]["focus"] = [1, 1]
             (root / "manifest.json").write_text(json.dumps(listed))
             self.assertIn(f"web/{listed['pairs'][0]['id']}-light-tablet.jpg was cut for another size or around another focus", run(root, "tools/cuts.py").stderr)
+
+
+
+class Broken(unittest.TestCase):
+    """Two designs in a folder of their own, broken in every way a hand or a full disk can break them."""
+    def setUp(self):
+        place = tempfile.TemporaryDirectory()
+        self.addCleanup(place.cleanup)
+        self.root = Path(place.name) / "copy"
+        skip = shutil.ignore_patterns(".git", ".private", "build", "node_modules", "todo", "reviews", "phase-runs", "*.jpg")
+        shutil.copytree(ROOT, self.root, ignore=skip)
+        self.listed = json.loads((ROOT / "manifest.json").read_bytes())
+        self.listed["pairs"] = self.listed["pairs"][:2]
+        self.last = self.listed["pairs"][-1]
+        for path in self.paths():
+            (self.root / path).parent.mkdir(exist_ok=True)
+            shutil.copy(ROOT / path, self.root / path)
+        self.save()
+        for words in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x"]):     # the website names its commit
+            subprocess.run(["git", *words], cwd=self.root, check=True)
+
+    def paths(self):
+        return [row["path"] for pair in self.listed["pairs"] for mode in ("light", "dark") for row in pair[mode].values()]
+
+    def save(self):
+        (self.root / "manifest.json").write_text(json.dumps(self.listed, indent=2) + "\n")
+
+    def state(self):
+        return {str(p.relative_to(self.root)): cuts.digest(p) for f in ("wallpapers", "web", "manifest.json") for p in ([self.root / f] if f.endswith("json") else (self.root / f).iterdir())}
+
+    def refused(self, name, *commands):
+        """Each command names the fault, without a traceback, and leaves every file as it was."""
+        before = self.state()
+        for words in commands or (["tools/cuts.py"], ["tools/cuts.py", "--write"], ["tools/website.py", "--out", "build/site"]):
+            done = run(self.root, *words)
+            self.assertIn(done.returncode, (1, 2), (name, words, done.stdout))
+            self.assertIn(name, done.stderr, words)
+            self.assertNotIn("Traceback", done.stderr, words)
+        self.assertEqual(self.state(), before)
+        self.assertFalse((self.root / "build/site").exists())
+
+    def renew(self, mode, name):
+        """The manifest takes a changed picture for the right one, as a careless edit would."""
+        path = self.root / self.last[mode][name]["path"]
+        self.last[mode][name] |= {"sha256": cuts.digest(path), "bytes": path.stat().st_size}
+        if name == "master":
+            for cut in self.listed["cuts"]:
+                self.last[mode][cut]["of"] = cuts.digest(path)
+        self.save()
+
+    def test_a_manifest_that_is_no_json(self):
+        (self.root / "manifest.json").write_text("{")
+        self.refused("manifest.json is no JSON")
+
+    def test_a_manifest_with_a_fault_in_its_last_design(self):
+        del self.last["title"]
+        self.save()
+        self.refused(f"{self.last['id']} has no right 'title'")
+
+    def test_every_other_fault_of_a_manifest_is_named(self):
+        def spoil(change):
+            listed = json.loads(json.dumps(self.listed))
+            change(listed, listed["pairs"][-1])
+            (self.root / "manifest.json").write_text(json.dumps(listed))
+            with self.assertRaises(Refused) as raised:
+                cuts.read(self.root)
+            return str(raised.exception)
+        for named, change in {
+            "'pairs'": lambda m, p: m.update(pairs={}), "'licence'": lambda m, p: m.pop("licence"), "'schema_version'": lambda m, p: m.update(schema_version=2),
+            "'master'": lambda m, p: m.update(master=[1920, 1080]), "is there twice": lambda m, p: p.update(id=m["pairs"][0]["id"]),
+            "'pair'": lambda m, p: m["default"].update(pair="none"), "'mode'": lambda m, p: m["default"].update(mode="oops"),
+            "'focus'": lambda m, p: p.update(focus=[50]), "'light'": lambda m, p: p.update(light=[]), "'colours'": lambda m, p: p.update(colours=["red"]),
+            "larger than its master": lambda m, p: m["cuts"]["1920"].update(size=[3840, 2160]), "a design": lambda m, p: p.update(id=5)}.items():
+            with self.subTest(named):
+                self.assertIn(named, spoil(change))
+        self.assertTrue(spoil(lambda m, p: p.update(id="../x")))
+        (self.root / "manifest.json").write_text("[]")
+        self.assertRaises(Refused, cuts.read, self.root)
+
+    def test_a_row_that_no_size_asks_for(self):
+        self.last["light"]["obsolete"] = {}
+        self.save()
+        self.assertIn(f"manifest.json: {self.last['id']} has a row 'obsolete' by light that is no size", cuts.faults(self.listed, self.root))
+
+    def test_a_damaged_master_is_refused_although_its_digest_is_right(self):
+        path = self.root / self.last["dark"]["master"]["path"]
+        whole, tagged = path.read_bytes(), BytesIO()
+        Image.new("RGB", (2560, 1440)).save(png := BytesIO(), "PNG")
+        with Image.open(BytesIO(whole)) as image:
+            image.save(tagged, "JPEG", exif=b"Exif\0\0MM\0*\0\0\0\x08\0\0\0\0\0\0")
+        for data, why in ((whole[:1024], "is no whole JPEG"), (whole[:len(whole) // 2], "is no whole JPEG"), (png.getvalue(), "is no whole JPEG"), (tagged.getvalue(), "carries exif")):
+            path.write_bytes(data)
+            self.renew("dark", "master")
+            self.refused(f"{self.last['dark']['master']['path']} {why}", *([] if data == whole[:1024] else [["tools/cuts.py", "--write"]]))
+
+    def test_a_cut_of_another_picture_is_refused_although_its_digest_is_right(self):
+        shutil.copy(self.root / self.listed["pairs"][0]["dark"]["1920"]["path"], self.root / self.last["dark"]["1920"]["path"])
+        self.renew("dark", "1920")
+        self.refused("does not show its part of", ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])
+
+    def test_a_write_that_breaks_off_leaves_every_file_whole(self):
+        self.last["focus"] = [20, 50]
+        self.save()
+        before, count = self.state(), 2 * len(self.listed["cuts"])
+        real, asked = Path.replace, []
+        for at in (1, count, count + 1):     # a cut, the last cut, the manifest
+            for path in self.paths():
+                shutil.copy(ROOT / path, self.root / path)
+            self.save()
+            asked.clear()
+
+            def replace(new, out):
+                asked.append(out.name)
+                if len(asked) == at:
+                    raise OSError(28, "No space left on device")
+                return real(new, out)
+            with mock.patch.object(Path, "replace", replace), self.assertRaises(OSError):
+                cuts.write(cuts.read(self.root), self.root)
+            self.assertEqual((len(asked), asked[-1] == "manifest.json"), (at, at == count + 1))
+            now = self.state()
+            self.assertEqual((now.keys(), now["manifest.json"]), (before.keys(), before["manifest.json"]))
+            for path in self.paths():
+                cuts.picture(self.root / path, path)
+        self.assertEqual(run(self.root, "tools/cuts.py", "--write").returncode, 0)
+        done = run(self.root, "tools/cuts.py")
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "20 pictures match"))
+        self.assertNotEqual(self.state()[self.last["dark"]["tablet"]["path"]], before[self.last["dark"]["tablet"]["path"]])
+
+
+class Downloads(unittest.TestCase):
+    def test_every_link_leads_to_the_picture_it_names(self):
+        listed = json.loads((ROOT / "manifest.json").read_bytes())
+        with tempfile.TemporaryDirectory() as place:
+            done = run(ROOT, "tools/website.py", "--out", place + "/site")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            site = Path(place) / "site"
+            links = re.findall(r'<a href="([^"]+)" download aria-label="([^"]+)">', (site / "index.html").read_text())
+            want = {}
+            for pair in listed["pairs"]:
+                for mode, day in (("light", "day"), ("dark", "night")):
+                    for name in ("master", "1920", "laptop", "tablet"):
+                        size = listed["master"] if name == "master" else listed["cuts"][name]["size"]
+                        want[f"{pair['title']} for the {day}, {size[0]} x {size[1]}"] = pair[mode][name]["sha256"]
+            self.assertEqual((len(links), len(want)), (40, 40))
+            self.assertEqual({label: cuts.digest(site / path[1:]) for path, label in links}, want)
+            with zipfile.ZipFile(site / "download/impossible-wallpapers.zip") as archive:
+                names = archive.namelist()
+                self.assertEqual(sorted(names), sorted(["LICENSE.txt", *(f"{p['id']}-{m}.jpg" for p in listed["pairs"] for m in ("light", "dark"))]))
+                self.assertEqual(archive.read("LICENSE.txt"), (ROOT / "LICENSE").read_bytes())
+                for pair in listed["pairs"]:
+                    for mode in ("light", "dark"):
+                        self.assertEqual(cuts.sha256(archive.read(f"{pair['id']}-{mode}.jpg")).hexdigest(), pair[mode]["master"]["sha256"])
 
 
 if __name__ == "__main__":

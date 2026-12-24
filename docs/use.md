@@ -40,4 +40,9 @@ Add-Type -Name Desk -Namespace Wall -MemberDefinition '[DllImport("user32.dll", 
 
 ## What do I owe you?
 
-A credit: "Wallpaper: Impossible Wallpapers, CC BY 4.0". You may crop, colour and print them, also in something you sell.
+A credit with a link to the pictures and to the licence. You may crop, colour and print them, also in something you sell; then say that you changed them.
+
+```text
+Wallpaper: Impossible Wallpapers (https://wallpapers.impossibleos.co), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Wallpaper: Impossible Wallpapers (https://wallpapers.impossibleos.co), cropped, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+```

@@ -10,7 +10,7 @@
 | Labels | A quiet region at the left, where icons stand |
 | Origin | Made for Impossible OS; no photograph or picture of anybody else |
 
-`python3 tools/cuts.py` proves every file against [`manifest.json`](../manifest.json). The surface, the edge and the quiet region are looked at by a person at full size.
+`python3 tools/cuts.py` decodes every picture, compares it with [`manifest.json`](../manifest.json) and every cut with its part of the original. The surface, the edge and the quiet region are looked at by a person at full size.
 
 ## What did the first look find?
 

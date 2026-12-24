@@ -1,7 +1,7 @@
 name: Site
 
 # The website is built from a commit whose tests passed, tested in three browsers, published and read back. It is never
-# kept in git. By hand (workflow_dispatch) it publishes the newest commit without waiting for its tests.
+# kept in git. By hand (workflow_dispatch) it publishes the newest commit whose tests passed.
 on:
   workflow_run:
     workflows: [Tests]
@@ -23,24 +23,31 @@ concurrency:
   queue: max
 
 jobs:
-  # One commit for the whole run, and only the newest: a run started again never brings an old site back.
+  # One commit for the whole run. tools/publish.py says which, and why.
   which:
     if: >-
       github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       commit: ${{ steps.which.outputs.commit }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
       - id: which
         env:
-          COMMIT: ${{ inputs.commit || github.event.workflow_run.head_sha || github.sha }}
-        run: |
-          newest=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
-          test -n "$newest"
-          if [ "$COMMIT" = "$newest" ]; then echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"; else echo "$COMMIT is no longer the newest: $newest publishes itself"; fi
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit || github.event.workflow_run.head_sha }}
+        run: python3 tools/publish.py "$COMMIT"
 
   build:
     needs: which

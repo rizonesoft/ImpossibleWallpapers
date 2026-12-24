@@ -19,7 +19,7 @@ Not yet. Nothing here is enlarged: a picture is either drawn at a size or cut fr
 ## How are the cuts made?
 
 ```
-python3 -m pip install pillow
+python3 -m pip install -r requirements.txt
 python3 tools/cuts.py --write
 ```
 
