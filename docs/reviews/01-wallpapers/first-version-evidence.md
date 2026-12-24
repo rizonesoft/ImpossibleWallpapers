@@ -4,7 +4,7 @@ The evidence behind [`first-version.md`](first-version.md), one result per line.
 
 ## Each repair taken back alone
 
-In a copy of the repository one repair at a time was taken back, and its test was run. The first word after the name says to what: `original` is the text of `bdc493f`, and `part of the repair out` is a condition of a new tool that no old text has. All 39 fail by an assertion about that fault, quoted here. With the repairs in place the same tests pass. `Round 1` counts the findings of that round in `D01-T01-s1.md`.
+In a copy of the repository one repair at a time was taken back, and its test was run. The first word after the name says to what: `original` is the text of `bdc493f`, and `part of the repair out` is a condition of a new tool that no old text has. All 40 fail by an assertion about that fault, quoted here. With the repairs in place the same tests pass. `Round 1` counts the findings of that round in `D01-T01-s1.md`.
 
 - **B1 S9 S21** (original), `site/walls.js`, `product.mjs in Chromium`: `chromium: the browser is not in full screen`
 - **B2 S3 S20 T23** (original), `site/walls.js`, `product.mjs in Chromium`: `chromium: nothing says that a picture did not come`
@@ -45,6 +45,7 @@ In a copy of the repository one repair at a time was taken back, and its test wa
 - **Round 1, 6** (as at 9140717), `site/walls.js`, `product.mjs in Chromium`: `chromium: tideglass is not shown`
 - **Round 1, 7** (as at 9140717), `tools/readme.py`, `Broken.test_the_readme_names_a_broken_manifest`: `AssertionError: "manifest.json: it has no right 'default'" not found in 'Traceback (most recent call last):\n  File "tools/readme.py", line 24, in ...`
 - **B8** (original), `site/walls.js`, the step of `product.mjs` that closes one picture and opens the next at once, in Chromium: `a picture opened right after another is lost: true, false`
+- **B9** (original), `site/walls.js`, `controls.mjs in Chromium`, keyboard: `waited in vain after the first design of all fails`
 
 ## Each picture that was looked at
 

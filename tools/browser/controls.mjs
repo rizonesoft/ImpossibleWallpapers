@@ -1,13 +1,21 @@
 // Every control of the first page by mouse, keyboard and touch, with full screen allowed and refused: what design/SPEC.md
 // promises, what is seen, and where the focus stands afterwards. say(text) gets each difference. With note(row) every row is
-// told, and every picture of the list is opened instead of the first and the last.
+// told, and every picture of the list is opened instead of the first and the last. A step that needs one input only is in
+// product.mjs; whatever a visitor can do in three ways belongs here.
 export async function controls({browser, engine, address, say, note}) {
   for (const how of ['mouse', 'keyboard', 'touch']) for (const refused of [false, true]) {
     const wide = how !== 'touch';
-    const context = await browser.newContext({viewport: wide ? {width: 1280, height: 900} : {width: 390, height: 844}, hasTouch: !wide, isMobile: !wide && engine !== 'firefox', colorScheme: refused ? 'dark' : 'light', reducedMotion: 'reduce'});
-    const page = await context.newPage();
-    page.on('pageerror', e => say(`${engine}, ${how}: ${e.message}`));
-    if (refused) await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
+    let context, page;
+    // A new visitor for each scenario, so that no picture is in the browser already. before(page) may hold answers back.
+    const enter = async (part = '', before) => {
+      await context?.close();
+      context = await browser.newContext({viewport: wide ? {width: 1280, height: 900} : {width: 390, height: 844}, hasTouch: !wide, isMobile: !wide && engine !== 'firefox', colorScheme: refused ? 'dark' : 'light', reducedMotion: 'reduce'});
+      page = await context.newPage();
+      page.on('pageerror', e => say(`${engine}, ${how}: ${e.message}`));
+      if (refused) await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
+      await before?.(page);
+      await page.goto(`${address}/${part}`, {waitUntil: 'load'});
+    };
     const press = async (box, field = box) => {
       if (how === 'mouse') return box.click();
       if (how === 'touch') return box.tap();
@@ -15,43 +23,55 @@ export async function controls({browser, engine, address, say, note}) {
       await page.keyboard.press(await field.evaluate(e => e.tagName === 'INPUT') ? 'Space' : 'Enter');
     };
     const focus = () => page.evaluate(() => { const e = document.activeElement; return !e || e === document.body ? 'page' : e.id || e.value || e.getAttribute('aria-label'); });
+    let last = 'the start';
     const step = async (what, want, seen, at) => {
+      last = what;
       const now = await focus();
       note?.({engine, how, refused, what, want, seen, focus: now});
       if (seen !== want) say(`${engine}, ${what} by ${how}: ${seen}, not ${want}`);
       if (at && now !== at) say(`${engine}, ${what} by ${how}: the focus is on ${now}, not on ${at}`);
     };
-    const until = (test, value) => page.waitForFunction(test, value, {timeout: 8000}).catch(() => {});
+    const until = (test, value) => page.waitForFunction(test, value, {timeout: 8000}).catch(() => say(`${engine}, ${how}: waited in vain after ${last} for ${test}`));
     const shown = id => until(want => document.getElementById('glass').dataset.shows === want, id);
     const told = () => page.evaluate(() => [document.getElementById('glass').dataset.shows, document.getElementById('title').textContent, document.getElementById('get').getAttribute('href'), location.hash || 'no part', [...document.querySelectorAll('.screens img')].every(i => i.src.includes(`/${document.getElementById('glass').dataset.shows}-`)) ? 'four screens' : 'a mixture'].join(', '));
     const tile = id => [page.locator(`.pick label:has([value="${id}"])`), page.locator(`.pick [value="${id}"]`)];
-    await page.goto(address, {waitUntil: 'load'});
+    await enter();
     const first = await page.getAttribute('input[name=design][checked]', 'value');
     await shown(first);
+    const title = await page.textContent('#title');
 
-    // Every picture that opens over the screen: the one on the desktop, and both of each design.
+    // Every picture that opens over the screen: both of each design, and the one on the desktop.
     const pictures = await page.locator('.two a').all();
-    const openers = [page.locator('#full'), ...note ? pictures : [pictures[0], pictures.at(-1)]];
-    for (const opener of openers) {
-      const [name, end] = await opener.evaluate(e => [e.id || e.getAttribute('aria-label'), e.id ? '' : new URL(e.href).pathname]);
-      const file = end || await page.evaluate(id => '/' + JSON.parse(document.getElementById('walls').textContent)[id][document.getElementById('glass').dataset.mode].master, first);
+    const openers = note ? pictures : [pictures[0], pictures.at(-1)];
+    const see = async (name, opener, file, id, gone) => {
       await press(opener);
-      await until(() => document.getElementById('show').open && document.getElementById('big').naturalWidth);
+      await until(gone => document.getElementById('show').open && document.getElementById('big').complete && !document.getElementById('big').naturalWidth === gone, !!gone);
       const full = !refused && await page.evaluate(() => document.fullscreenEnabled);
       if (full) await until(() => document.fullscreenElement);
-      const over = () => page.evaluate(() => { const b = document.getElementById('big'), r = b.getBoundingClientRect(); return [b.isConnected && b.getAttribute('src') ? new URL(b.src).pathname : 'nothing', document.fullscreenElement ? 'full screen' : r.width >= innerWidth - 1 || r.height >= innerHeight - 1 ? 'full window' : 'small'].join(', '); });
-      await step(`${name}, open`, `${file}, ${full ? 'full screen' : 'full window'}`, await over(), 'close');
+      const over = () => page.evaluate(() => { const b = document.getElementById('big'), r = b.getBoundingClientRect(); return [b.isConnected && b.getAttribute('src') ? new URL(b.src).pathname : 'nothing', b.complete && b.naturalWidth ? 'drawn' : `not drawn, named ${b.alt}`, document.fullscreenElement ? 'full screen' : r.width >= innerWidth - 1 || r.height >= innerHeight - 1 ? 'full window' : 'small'].join(', '); });
+      await step(`${name}, open`, `${file}, ${gone ? `not drawn, named ${gone}` : 'drawn'}, ${full ? 'full screen' : 'full window'}`, await over(), 'close');
       if (refused && how === 'keyboard') await page.keyboard.press('Escape'); else await press(page.locator('#close'));
       await until(() => !document.getElementById('show').open && !document.fullscreenElement);
-      await step(`${name}, close`, 'closed', await page.evaluate(() => document.getElementById('show').open || document.fullscreenElement ? 'open' : 'closed'), name);
+      await step(`${name}, close`, 'closed', await page.evaluate(() => document.getElementById('show').open || document.fullscreenElement ? 'open' : 'closed'), id);
+    };
+    const about = opener => opener.evaluate(e => [e.getAttribute('aria-label'), new URL(e.href).pathname]);
+    const master = mode => page.evaluate(([id, mode]) => '/' + JSON.parse(document.getElementById('walls').textContent)[id][mode].master, [first, mode]);
+    for (const opener of openers) {
+      const [name, file] = await about(opener);
+      await see(name, opener, file, name);
     }
+    await see('full, the line in the middle', page.locator('#full'), await master(await page.getAttribute('#glass', 'data-mode')), 'full');
 
-    // The line.
+    // The line, at the night and at the day, and the button for the picture that has more room.
     const line = page.locator('#at');
-    await line.scrollIntoViewIfNeeded();
-    const box = await line.boundingBox(), x = box.x + box.width * .2, y = box.y + box.height / 2;
-    if (how === 'mouse') await page.mouse.click(x, y); else if (how === 'touch') await page.touchscreen.tap(x, y); else { await line.focus(); await page.keyboard.press('Home'); }
-    await step('the line', 'moved, and the picture with it', await page.evaluate(want => { const v = +document.getElementById('at').value; return Math.abs(v - want) < 6 && parseFloat(document.getElementById('glass').style.getPropertyValue('--at')) === v ? 'moved, and the picture with it' : `at ${v}`; }, how === 'keyboard' ? 0 : 20));
+    for (const [mode, key, part] of [['dark', 'Home', .2], ['light', 'End', .8]]) {
+      await line.scrollIntoViewIfNeeded();
+      const box = await line.boundingBox(), x = box.x + box.width * part, y = box.y + box.height / 2;
+      if (how === 'mouse') await page.mouse.click(x, y); else if (how === 'touch') await page.touchscreen.tap(x, y); else { await line.focus(); await page.keyboard.press(key); }
+      const name = mode === 'dark' ? 'the line at the night' : 'the line at the day';
+      await step(name, 'moved, and the picture with it', await page.evaluate(want => { const v = +document.getElementById('at').value; return Math.abs(v - want) < 6 && parseFloat(document.getElementById('glass').style.getPropertyValue('--at')) === v ? 'moved, and the picture with it' : `at ${v}`; }, how === 'keyboard' ? (key === 'Home' ? 0 : 100) : part * 100));
+      await see(`full, ${name}`, page.locator('#full'), await master(mode), 'full');
+    }
 
     // The desktop, off and on.
     for (const want of ['hidden', 'shown']) {
@@ -79,8 +99,49 @@ export async function controls({browser, engine, address, say, note}) {
     await step('the address of a trial', all('Strata', 'strata'), await told());
     await page.goBack(); await until(() => location.hash === '#tideglass');
     await step('back to a download', '#tideglass, in sight, strata on the desktop', await card());
-    await page.goto('about:blank'); await page.goto(`${address}/#faultline`, {waitUntil: 'load'}); await shown(first);
+    await enter('#faultline'); await shown(first);
     await step('the address of a download', `#faultline, in sight, ${first} on the desktop`, await card());
+
+    if (refused && !note) { await context.close(); continue; }     // the rest is the same with full screen refused
+
+    // A picture that does not come over the screen: its name stands there, and it can be closed.
+    await enter('', page => page.route('**/wallpapers/*', route => route.abort())); await shown(first);
+    const [name, file] = await about(page.locator('.two a').first());
+    await see('a picture that does not come', page.locator('.two a').first(), file, name, name);
+
+    // Two choices while the pictures are on their way, answered in either order. The answers wait for go().
+    for (const [order, one, two] of [['first', 'vesper', 'faultline'], ['last', 'faultline', 'vesper']]) {
+      const go = {}, over = {};
+      await enter('#try-strata', async page => { for (const id of ['vesper', 'faultline']) { const wait = new Promise(done => { go[id] = done; }); await page.route(`**/${id}-dark-1920.jpg`, async route => { await wait; await route.continue(); }); } });
+      await shown('strata');
+      for (const id of ['vesper', 'faultline']) { over[id] = page.waitForEvent('requestfinished', {predicate: r => r.url().endsWith(`/${id}-dark-1920.jpg`), timeout: 8000}).catch(() => say(`${engine}, ${how}: ${id} was not asked for`)); await press(...tile(id)); }
+      await step('two choices, nothing came yet', 'strata, Faultline, #faultline, #try-faultline, four screens', await told(), 'faultline');
+      go[one](); await over[one];
+      if (one === 'faultline') await shown('faultline'); else await page.waitForTimeout(200);
+      await step(`two choices, the ${order === 'first' ? 'first' : 'second'} comes`, one === 'faultline' ? all('Faultline', 'faultline') : 'strata, Faultline, #faultline, #try-faultline, four screens', await told(), 'faultline');
+      go[two](); await over[two];
+      if (two === 'faultline') await shown('faultline'); else await page.waitForTimeout(200);
+      await step(`two choices, then the ${order === 'first' ? 'second' : 'first'}`, all('Faultline', 'faultline'), await told(), 'faultline');
+    }
+
+    // The picture of a small screen fails, and the first design of all does, and is asked for again on its own tile.
+    const said = () => page.textContent('#line'), sorry = title => `${title} could not be loaded. Choose it again to retry.`;
+    await enter('#try-strata', page => page.route('**/faultline-dark-laptop.jpg', route => route.abort())); await shown('strata');
+    await press(...tile('faultline')); await until(() => document.getElementById('line').textContent.includes('could not be loaded'));
+    await step('the picture of a small screen fails', `${all('Strata', 'strata')}, ${sorry('Faultline')}`, `${await told()}, ${await said()}`, 'faultline');
+    broken = true;
+    await enter('#try-tideglass', page => page.route('**/tideglass-dark-1920.jpg', route => broken ? route.abort() : route.continue()));
+    await until(() => document.getElementById('line').textContent.includes('could not be loaded'));
+    await step('the first design of all fails', sorry('Tideglass'), await said());
+    broken = false;
+    await press(...tile('tideglass')); await shown('tideglass');
+    await step('its own tile again', all('Tideglass', 'tideglass'), await told(), 'tideglass');
+
+    // Names that every object has, and one that is no name, are no designs.
+    for (const name of ['constructor', 'toString', '__proto__', '%3Cimg%3E']) {
+      await enter(`#try-${name}`); await shown(first);
+      await step(`the address #try-${name}`, `${first}, ${title}, #${first}, #try-${name}, four screens`, await told());
+    }
     await context.close();
   }
 }

@@ -25,8 +25,10 @@ async function choose(id, keep) {
   else { if (shown) name(shown); $('line').textContent = `${walls[id].title} could not be loaded. Choose it again to retry.`; }
 }
 document.querySelector('.pick').addEventListener('change', e => choose(e.target.value));
-// The first design has nothing to go back to, so its tile stays pressed: a press on it asks again.
-document.querySelector('.pick').addEventListener('click', e => { if (!shown && e.target.checked) choose(e.target.value, true); });
+// The first design has nothing to go back to, so its tile stays pressed: a press on it asks again. Not every browser makes a click of the space bar there.
+const again = e => { if (!shown && e.target.checked) { choose(e.target.value, true); return true; } };
+document.querySelector('.pick').addEventListener('click', again);
+document.querySelector('.pick').addEventListener('keydown', e => { if (e.key === ' ' && again(e)) e.preventDefault(); });
 $('desk').addEventListener('change', e => document.querySelectorAll('.desk').forEach(d => d.hidden = !e.target.checked));
 // The part inside the dialog fills the screen: browsers refuse it to a dialog itself. Where it is refused, the window is filled.
 const show = $('show'), whole = $('whole'), big = Object.assign(new Image(), {id: 'big'});
