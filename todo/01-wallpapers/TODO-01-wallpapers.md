@@ -33,7 +33,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
-| 1 | §1 | Outside review of the first version | -- | [ ] |
+| 1 | §1 | Outside review of the first version | -- | [x] |
 | 2 | §2 | Releases with a version and checksums | §1 | [ ] |
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [ ] |
 | 4 | §4 | Originals at 4K for the first five designs | §3 | [ ] |
@@ -82,9 +82,12 @@ The first version (2026-12-23) was built in one go: the website, the guides, the
 - [x] Ask Impossible Icons with `helio ask impossible/icons` for every true finding about `tools/common/`: its cut-off writes, answers that are nonsense, the untested `main()` of `tools/common/issue.py`, and the four pages at once of `tools/common/browser/check.mjs` among them. Done when: the record names the message of each request; one that is answered is adopted with `python3 tools/drift.py --repair` and seen to work here; one still open is a section made with `add-todo` with the Need `third-party`, and the record says that its promise does not hold yet. Cheaper substitute: a repair in the copy, which the next look undoes.
 - [x] Prove with runs that happened that a red test holds the site back. Done when: the record links a red run of `tests.yml` on a `main`, the run of `pages.yml` for the same commit whose job `which` was skipped by its condition, and the next site that was published, which part of the tests failed, and that `.github/workflows/pages.yml` had the same bytes there; a repair that changes its condition or its choice of a commit is tested in `tests/` and seen in its first run here. Cheaper substitute: a run on this computer.
 - [x] Prove that `.github/workflows/drift.yml` repairs a difference, tests it, publishes it and reads it back. Done when: the record links run 51646317915 with the commit it made and its nine jobs, says which of `drift.yml`, `pages.yml`, `tests.yml` and `tools/common/` changed since, and links the first run of `drift.yml` after the push when one did. Cheaper substitute: a dry run here.
-- [ ] Commit: `review: faults of the first version repaired`
+- [x] Commit: `review: faults of the first version repaired`
 
 **Test checkpoint:** `bosun run -- python3 -m unittest discover -s tests` exits 0, `python3 tools/website.py --out build/site` followed by `bosun run -- node tools/common/browser/check.mjs build/site --all --every` exits 0, and `python3 tools/drift.py` names every row of `family.json` but the website `in step`, none `unreachable`. After the push `python3 tools/drift.py --built build/site --live-only --wait 900` exits 0. Each new test fails by its own assertion when its production change is reverted (the record quotes both results).
+
+> **Verified:** 2026-12-25 | §1 | df45d54ae90d91522f05f8085cb7a3e31aa18dcb
+> **Review:** `docs/reviews/d01-t01-s1.json`
 
 ## 2. Releases with a version and checksums
 
