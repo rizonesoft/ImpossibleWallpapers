@@ -5,26 +5,34 @@
     python3 tools/cuts.py --write    cut again what belongs to a changed master, and write the manifest
 
 A cut is never larger than its master. "focus" in the manifest says which part stays when a side is cut off, in percent.
-Pillow writes other bytes in another version, so a cut is not drawn again to compare its bytes: both are made small and
-compared as pictures. For the same reason a lost cut is not made again by a machine: importers know it by its digest.
+The Pillow of requirements.txt makes the same bytes every time, so the check makes each cut again: one that is damaged, or
+of another picture, is found although its digest was renewed. What no tool can know is whether a new master that decodes
+whole was damaged before it came: a person looks at each at full size, as docs/quality.md says.
 """
 import argparse
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image
 
 from common.shell import Refused, slug
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAST = [2560, 1440]     # docs/quality.md
-# Measured on the first 40 cuts: a true one differs from its master by 1.33 of 255 at most, one that is 5 percent of the focus off by 3.
-ALIKE = 2
+NEEDED = {"640", "1920", "laptop", "tablet"}     # the website shows them
+
+
+def pillow(root=ROOT):
+    """Another Pillow writes other bytes, and every cut would look wrong."""
+    want = re.search(r"(?m)^pillow==(\S+)$", (root / "requirements.txt").read_text())
+    if not want or want[1] != Image.__version__:
+        raise Refused(f"Pillow {Image.__version__} is not the one of requirements.txt: python3 -m pip install -r requirements.txt")
 
 
 def digest(path):
@@ -45,8 +53,10 @@ def read(root=ROOT):
         for key, test in right.items():
             if not table(row) or key not in row or not test(row[key]):
                 raise Refused(f"manifest.json: {where} has no right {key!r}")
-    need(listed, "it", schema_version=lambda v: v == 1, licence=text, default=table, master=lambda v: pixels(v) and all(a >= b for a, b in zip(v, LEAST)),
+    need(listed, "it", schema_version=lambda v: type(v) is int and v == 1, licence=text, default=table, master=lambda v: pixels(v) and all(a >= b for a, b in zip(v, LEAST)),
          cuts=lambda v: table(v) and v, pairs=lambda v: isinstance(v, list) and v)
+    if missing := sorted(NEEDED - listed["cuts"].keys()):
+        raise Refused(f"manifest.json: the cut {missing[0]} is missing")
     for name, about in listed["cuts"].items():
         need(about, f"the cut {name}", size=pixels, **{"for": text})
         if name == "master" or any(c > m for c, m in zip(about["size"], listed["master"])):
@@ -84,8 +94,12 @@ def box(master, wanted, focus):
     return tuple(round(v) for v in (left, top, left + width, top + height))
 
 
-def small(image, wanted, part=None):
-    return image.resize((160, max(1, round(160 * wanted[1] / wanted[0]))), Image.Resampling.BOX, box=part)
+def cut(whole, wanted, focus):
+    """The bytes of a cut."""
+    out, large = BytesIO(), wanted[0] > 640
+    image = whole.resize(tuple(wanted), Image.Resampling.LANCZOS, box=box(whole.size, wanted, focus))
+    image.save(out, "JPEG", quality=90 if large else 82, optimize=True, progressive=True, subsampling=0 if large else 2)
+    return out.getvalue()
 
 
 def place(out, write):
@@ -102,15 +116,15 @@ def place(out, write):
 @lru_cache(maxsize=4)     # the website is built twice in one test run, from the same files
 def shown(root, state):
     """What the pictures themselves show wrong. state holds the size, the focus and the digest of each, so it also tells when to look again."""
-    found = []
-    for master, wanted, focus, cuts in state:
+    def look(one):
+        master, wanted, focus, cuts = one
         try:
             whole = picture(root / master[0], master[0])
             if list(whole.size) != list(wanted):
                 raise Refused("{} is {} x {}, not {} x {}".format(master[0], *whole.size, *wanted))
         except Refused as error:
-            found.append(str(error))
-            continue
+            return [str(error)]
+        found = []
         for path, _, size in cuts:
             try:
                 image = picture(root / path, path)
@@ -119,12 +133,15 @@ def shown(root, state):
                 continue
             if list(image.size) != list(size):
                 found.append("{} is {} x {}, not {} x {}".format(path, *image.size, *size))
-            elif max(ImageStat.Stat(ImageChops.difference(small(image, size), small(whole, size, box(wanted, size, focus)))).mean) > ALIKE:
-                found.append(f"{path} does not show its part of {master[0]}")
-    return tuple(found)
+            elif (root / path).read_bytes() != cut(whole, size, focus):
+                found.append(f"{path} is not the cut of {master[0]}")
+        return found
+    with ThreadPoolExecutor(2) as pool:
+        return tuple(fault for found in pool.map(look, state) for fault in found)
 
 
 def faults(listed, root=ROOT):
+    pillow(root)
     found, named, state = [], set(), []
     for pair in listed["pairs"]:
         for mode in ("light", "dark"):
@@ -155,6 +172,7 @@ def faults(listed, root=ROOT):
 
 def write(listed, root=ROOT):
     """Every master is decoded before the first cut is made. The manifest comes last, so a run that broke off is done again."""
+    pillow(root)
     for pair in listed["pairs"]:
         for mode in ("light", "dark"):
             path = f"wallpapers/{pair['id']}-{mode}.jpg"
@@ -172,9 +190,7 @@ def write(listed, root=ROOT):
                 how, old = {"of": files["master"]["sha256"], "size": wanted, "focus": pair["focus"]}, pair[mode].get(name)
                 if not isinstance(old, dict) or any(old.get(k) != v for k, v in how.items()) or not (root / path).is_file() or digest(root / path) != old.get("sha256"):
                     whole = whole or picture(root / files["master"]["path"], files["master"]["path"])
-                    made = whole.resize(tuple(wanted), Image.Resampling.LANCZOS, box=box(listed["master"], wanted, pair["focus"]))
-                    large = wanted[0] > 640
-                    place(root / path, lambda new: made.save(new, "JPEG", quality=90 if large else 82, optimize=True, progressive=True, subsampling=0 if large else 2))
+                    place(root / path, lambda new: new.write_bytes(cut(whole, wanted, pair["focus"])))
                 files[name] = row(path) | how
             pair[mode] = files
     place(root / "manifest.json", lambda new: new.write_text(json.dumps(listed, indent=2) + "\n"))

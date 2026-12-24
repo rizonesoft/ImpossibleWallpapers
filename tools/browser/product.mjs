@@ -4,6 +4,8 @@ export default async function ({browser, engine, address, say}) {
   page.on('pageerror', e => say(`${engine}: ${e.message}`));
   await page.goto(address, {waitUntil: 'load'});
   const first = await page.textContent('#title');
+  // Another part after # alone would not load the page again, so an empty page comes between.
+  const open = async part => { await page.goto('about:blank'); await page.goto(`${address}/#${part}`, {waitUntil: 'load'}); };
   const shows = id => page.waitForFunction(want => document.getElementById('glass').dataset.shows === want && document.getElementById('day').currentSrc.includes(`/${want}-light-`) && document.getElementById('night').currentSrc.includes(`/${want}-dark-`) && ['day', 'night'].every(i => document.getElementById(i).naturalWidth === 1920), id, {timeout: 8000}).catch(() => say(`${engine}: ${id} is not shown`));
   await page.click('.pick label:has([value=vesper])');
   await shows('vesper');
@@ -39,18 +41,20 @@ export default async function ({browser, engine, address, say}) {
   await page.waitForFunction(() => document.getElementById('show').open && document.getElementById('big').src.endsWith('/strata-dark.jpg') && document.getElementById('big').naturalWidth, null, {timeout: 8000}).catch(() => say(`${engine}: a picture of the list does not open where full screen is refused`));
   await page.keyboard.press('Escape');
   await ended('Escape does not close the picture');
-  await page.goto(address + '/#try-strata', {waitUntil: 'load'}); await page.reload();
+  await open('try-strata');
   await shows('strata');
-  await page.goto(address + '/#try-%3Cimg%3E'); await page.reload();
+  await page.reload();
+  await shows('strata');
+  await open('try-%3Cimg%3E');
   if (await page.textContent('#title') !== first) say(`${engine}: an unknown design is not ignored`);
   for (const name of ['constructor', 'toString', '__proto__']) {
-    await page.goto(`${address}/#try-${name}`); await page.reload();
+    await open(`try-${name}`);
     if (await page.textContent('#title') !== first) say(`${engine}: ${name} is taken for a design`);
   }
   // A picture that does not come leaves the old pair with its name, its download and its address, and can be asked again.
   let broken = true;
   await page.route('**/tideglass-dark-1920.jpg', route => broken ? route.abort() : route.continue());
-  await page.goto(address + '/#try-vesper'); await page.reload(); await shows('vesper');
+  await open('try-vesper'); await shows('vesper');
   await page.click('.pick label:has([value=tideglass])');
   await page.waitForFunction(() => document.getElementById('line').textContent.startsWith('Tideglass could not be loaded'), null, {timeout: 8000}).catch(() => say(`${engine}: nothing says that a picture did not come`));
   const now = await page.evaluate(() => [document.getElementById('title').textContent, document.getElementById('get').getAttribute('href'), location.hash, document.querySelector('input[name=design]:checked').value, /vesper-light/.test(document.getElementById('day').src), /vesper-dark/.test(document.getElementById('night').src)].join());
@@ -58,11 +62,27 @@ export default async function ({browser, engine, address, say}) {
   broken = false;
   await page.click('.pick label:has([value=tideglass])');
   await shows('tideglass');
+  // A small screen counts as well.
+  await page.route('**/faultline-dark-laptop.jpg', route => route.abort());
+  await page.click('.pick label:has([value=faultline])');
+  await page.waitForFunction(() => document.getElementById('line').textContent.startsWith('Faultline could not be loaded'), null, {timeout: 8000}).catch(() => say(`${engine}: nothing says that a small picture did not come`));
+  if (!await page.evaluate(() => [...document.querySelectorAll('.screens img')].every(i => i.src.includes('/tideglass-')))) say(`${engine}: the screens show two designs`);
+  await page.unroute('**/faultline-dark-laptop.jpg');
+  // The first design has no older one behind it, and its own tile asks again.
+  broken = true;
+  await open('try-tideglass');
+  await page.waitForFunction(() => document.getElementById('line').textContent.startsWith('Tideglass could not be loaded'), null, {timeout: 8000}).catch(() => say(`${engine}: nothing says that the first picture did not come`));
+  broken = false;
+  await page.click('.pick label:has([value=tideglass])');
+  await shows('tideglass');
   // An answer that comes late does not take the place of a later choice.
-  await page.goto(address + '/#try-strata'); await page.reload(); await shows('strata');
-  await page.route('**/silk-*-1920.jpg', async route => { await new Promise(done => setTimeout(done, 700)); await route.continue(); });
-  await page.click('.pick label:has([value=silk])'); await page.click('.pick label:has([value=faultline])');
-  await shows('faultline'); await page.waitForTimeout(900); await shows('faultline');
+  await open('try-strata'); await shows('strata');
+  await page.route('**/vesper-*-1920.jpg', async route => { await new Promise(done => setTimeout(done, 700)); await route.continue(); });
+  const late = Promise.all(['light', 'dark'].map(m => page.waitForEvent('requestfinished', {predicate: r => r.url().endsWith(`/vesper-${m}-1920.jpg`), timeout: 9000})));
+  await page.click('.pick label:has([value=vesper])'); await page.click('.pick label:has([value=faultline])');
+  await shows('faultline'); await late;
+  await page.evaluate(() => Promise.all(['light', 'dark'].map(m => Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`}).decode())));
+  await page.waitForTimeout(100); await shows('faultline');
   await page.close();
   // A phone: everything by touch, and the menu and the theme of the family header with it. Firefox has no phone to act as.
   const phone = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: engine !== 'firefox', colorScheme: 'light'});

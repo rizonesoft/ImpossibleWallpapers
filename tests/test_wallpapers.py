@@ -45,7 +45,8 @@ class Wallpapers(unittest.TestCase):
             root = Path(place) / "copy"
             for name in ("tools", "wallpapers", "web"):
                 shutil.copytree(ROOT / name, root / name, ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
-            shutil.copy(ROOT / "manifest.json", root)
+            for name in ("manifest.json", "requirements.txt"):
+                shutil.copy(ROOT / name, root)
             master = root / "wallpapers/silk-dark.jpg"
             master.write_bytes(master.read_bytes() + b"\0")
             (root / "web/vesper-light-1920.jpg").unlink()
@@ -136,6 +137,9 @@ class Broken(unittest.TestCase):
             "larger than its master": lambda m, p: m["cuts"]["1920"].update(size=[3840, 2160]), "a design": lambda m, p: p.update(id=5)}.items():
             with self.subTest(named):
                 self.assertIn(named, spoil(change))
+        for value in (True, 1.0, "1"):
+            self.assertIn("'schema_version'", spoil(lambda m, p: m.update(schema_version=value)))
+        self.assertIn("the cut 640 is missing", spoil(lambda m, p: m["cuts"].pop("640")))
         self.assertTrue(spoil(lambda m, p: p.update(id="../x")))
         (self.root / "manifest.json").write_text("[]")
         self.assertRaises(Refused, cuts.read, self.root)
@@ -154,22 +158,41 @@ class Broken(unittest.TestCase):
         for data, why in ((whole[:1024], "is no whole JPEG"), (whole[:len(whole) // 2], "is no whole JPEG"), (png.getvalue(), "is no whole JPEG"), (tagged.getvalue(), "carries exif")):
             path.write_bytes(data)
             self.renew("dark", "master")
-            self.refused(f"{self.last['dark']['master']['path']} {why}", *([] if data == whole[:1024] else [["tools/cuts.py", "--write"]]))
+            self.refused(f"{self.last['dark']['master']['path']} {why}")
 
     def test_a_cut_of_another_picture_is_refused_although_its_digest_is_right(self):
         shutil.copy(self.root / self.listed["pairs"][0]["dark"]["1920"]["path"], self.root / self.last["dark"]["1920"]["path"])
         self.renew("dark", "1920")
-        self.refused("does not show its part of", ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])
+        self.refused("is not the cut of", ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])
+
+    def test_damage_inside_a_cut_is_refused_although_its_digest_is_right(self):
+        path = self.root / self.last["dark"]["1920"]["path"]
+        whole = path.read_bytes()
+        for at in (len(whole) // 3, len(whole) - 2000):     # the last scans of a JPEG change it by a few levels only
+            path.write_bytes(whole[:at] + bytes(512) + whole[at + 512:])
+            self.renew("dark", "1920")
+            self.assertTrue(cuts.faults(self.listed, self.root), at)
+        self.refused(self.last["dark"]["1920"]["path"], ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])
+
+    def test_the_readme_names_a_broken_manifest(self):
+        del self.listed["default"]
+        self.save()
+        self.refused("manifest.json: it has no right 'default'", ["tools/readme.py"], ["tools/readme.py", "--write"])
+
+    def test_another_pillow_is_named(self):
+        with mock.patch.object(cuts.Image, "__version__", "1.0"):
+            self.assertRaisesRegex(Refused, "Pillow 1.0 is not the one of requirements.txt", cuts.faults, self.listed, self.root)
 
     def test_a_write_that_breaks_off_leaves_every_file_whole(self):
+        self.listed = json.loads((ROOT / "manifest.json").read_bytes())     # all five designs
+        self.last = self.listed["pairs"][-1]
         self.last["focus"] = [20, 50]
-        self.save()
-        before, count = self.state(), 2 * len(self.listed["cuts"])
-        real, asked = Path.replace, []
+        count, real, asked = 2 * len(self.listed["cuts"]), Path.replace, []
         for at in (1, count, count + 1):     # a cut, the last cut, the manifest
             for path in self.paths():
                 shutil.copy(ROOT / path, self.root / path)
             self.save()
+            before = self.state()
             asked.clear()
 
             def replace(new, out):
@@ -184,10 +207,10 @@ class Broken(unittest.TestCase):
             self.assertEqual((now.keys(), now["manifest.json"]), (before.keys(), before["manifest.json"]))
             for path in self.paths():
                 cuts.picture(self.root / path, path)
-        self.assertEqual(run(self.root, "tools/cuts.py", "--write").returncode, 0)
-        done = run(self.root, "tools/cuts.py")
-        self.assertEqual((done.returncode, done.stdout.strip()), (0, "20 pictures match"))
-        self.assertNotEqual(self.state()[self.last["dark"]["tablet"]["path"]], before[self.last["dark"]["tablet"]["path"]])
+            self.assertEqual(run(self.root, "tools/cuts.py", "--write").returncode, 0, at)
+            done = run(self.root, "tools/cuts.py")
+            self.assertEqual((done.returncode, done.stdout.strip()), (0, "50 pictures match"), at)
+            self.assertNotEqual(self.state()[self.last["dark"]["tablet"]["path"]], before[self.last["dark"]["tablet"]["path"]])
 
 
 class Downloads(unittest.TestCase):

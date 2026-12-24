@@ -1,6 +1,6 @@
 # The first version, read and used
 
-Read by the pinned reviewer (astra, `gpt-6.3-astra` through `scripts/review-dispatch.py`) and used in browsers by the author of the repairs on 2026-12-24, at commit `bdc493f`. The code is the same as at `d25012c`, the version that was online; only the family list in `family.json` had grown. The repairs are commit `214c1c6`.
+Read by the pinned reviewer (astra, `gpt-6.3-astra` through `scripts/review-dispatch.py`) and used in browsers by the author of the repairs on 2026-12-24, at commit `bdc493f`. The code is the same as at `d25012c`, the version that was online; only the family list in `family.json` had grown. The repairs are commit `214c1c6`, and what the review of those repairs found is repaired in the commit after it (`D01-T01-s1.md`, Round 1).
 
 ## What was read
 
@@ -18,9 +18,9 @@ Each is true. The test named fails on `bdc493f` and passes on `214c1c6`: `tests.
 4. **S1, S7, S8, B5 (P1), `.github/workflows/pages.yml:26-43`:** publication by hand did not ask for tests, a run of the tests by hand published nothing, and a tested commit was lost when another without tests came on top. `tools/publish.py` now chooses. Test: `tests/test_publish.py`, `Which`.
 5. **S4, T14 (P1), `.github/workflows/drift.yml:80-90`:** a repair made by programs that had just been copied went to `main` unread. `tools/repairs.py` of the starting commit now lets through only plain files of rows that are repaired. Test: `Repairs`, with a real git index.
 6. **T11, T27, S25 (P1), `tools/cuts.py`, `tools/website.py`:** a broken manifest gave a traceback or passed. Tests: `Broken`, 14 faults, by the check, `--write` and the build.
-7. **T12, T21, T22 (P1), `tools/cuts.py:23-47`:** a picture cut short, damaged, tagged or no JPEG passed, also with a right digest. Every picture is decoded now. Pillow is in `requirements.txt`, so GitHub runs these tests too.
+7. **T12, T21, T22 (P1), `tools/cuts.py:23-47`:** a picture cut short, damaged, tagged or no JPEG passed, also with a right digest. Every picture is decoded now, and damage that still decodes is found in a cut because its bytes differ. In a new original it cannot be told from the art by this check: a person looks, and §3 measures seams and blocks. Pillow is in `requirements.txt`, so GitHub runs these tests too.
 8. **T15 (P1), `tools/website.py:24-38`:** the build took pictures that the check refuses. It asks the same check now.
-9. **T19 (P1), `tools/cuts.py:61`:** a cut of another picture passed when its digest was renewed. Each cut is compared with its part of the original: the 40 cuts differ by 1.33 of 255 at most, a focus moved by 5 percent by 3.0, and the limit is 2.
+9. **T19 (P1), `tools/cuts.py:61`:** a cut of another picture passed when its digest was renewed. The check makes each cut again and asks for the same bytes; the Pillow of `requirements.txt` gives them for all 40.
 10. **T20 (P1), `tools/cuts.py:33`:** a cut larger than its original was made. It is refused.
 11. **S24 (P2), `tools/cuts.py:87-92`:** writes that break off had no test. Test: broken off at a cut, at the last cut and at the manifest; every file whole, and a second run ends in agreement.
 12. **S11, T28 (P2), `site/walls.js:9`:** a design named `3d` broke the choice. The value is quoted.
@@ -29,15 +29,17 @@ Each is true. The test named fails on `bdc493f` and passes on `214c1c6`: `tests.
 15. **S14 (P2), `tools/website.py:59`:** a screen reader could not get the colours. They are a list with their values.
 16. **S15 (P2), `site/walls.js:28`:** with the line in the middle, full screen showed the day although the default is the night. `manifest.json` decides now.
 17. **S23 (P2), `tools/browser/product.mjs:12`:** arrow keys, dragging and touch had no test. They have.
-18. **S28 (P2), `site/walls.js:10`:** every choice loaded eight more pictures at once. The small screens change with the desktop, so a choice that is overtaken loads none.
+18. **S28 (P2), `site/walls.js:10`:** a choice that was overtaken still changed the small screens. Now nothing on the page changes until all six pictures of the newest choice can be drawn. The six are still loaded for an overtaken choice; most come from the cache.
 19. **T17, T18 (P2), `tools/windows_host.py:12`:** the desktop of another session counted, and an answer in another code page broke off. Found besides: without the `PATH` of Windows the probe always said no. Test: `Windows`.
 20. **T29 (P2), `tools/website.py:61`:** an eleventh design ended the build. Its number is written in digits.
 21. **B4, T26, T38, S16, S18, S19, S29, T31, T40 (P3):** texts that promised checks nobody makes, a contradiction about labels, fixed numbers and a fixed default in tests, a copy of the whole repository in one test, rows of the README over 120 characters, and an original decoded four times. Repaired.
 
+22. **B7 (P2), `site/index.html:12`:** Firefox kept the pressed tile and the place of the line over a reload, while the page showed the default. Found by the new test. The page no longer lets it.
+
 ## Judged false or left as it is
 
-- **T16, a lost cut is not made again by `drift.yml`: false.** Another Pillow writes other bytes, and importers know a cut by its digest, so a person decides. The head of `tools/cuts.py` says so now.
-- **T39, each picture is read twice: no fault.** The second read is a decode, which needs the bytes; the whole check of 50 pictures takes 3.6 s.
+- **T16, a lost cut is not made again by `drift.yml`: false.** `tools/drift.py` names the lost file, and `python3 tools/cuts.py --write` makes the same bytes again. A scheduled repair would also cover up why a file went away, so a person runs it.
+- **T39, each picture is read twice: no fault.** The second read is a decode, which needs the bytes; the whole check of 50 pictures takes 2.8 s.
 - **B6, the table of sizes scrolls inside itself at 390 pixels: no fault.** The page does not.
 
 ## Asked of Impossible Icons, not repaired yet

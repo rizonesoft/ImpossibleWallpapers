@@ -19,7 +19,7 @@ from common.shell import ROOT, facts
 def choose(commit, main, tested, online):
     """(the commit to publish or None, why). main: its commits, the newest first."""
     if not commit:
-        commit = next((c for c in main if c in tested), None)
+        commit = next((c for c in main if c in tested or c == online), None)     # online: drift.yml tests inside its own run
         return commit, "the newest commit whose tests passed" if commit else "no commit of main has passed its tests"
     if commit not in main:
         return None, f"{commit} is not on main"

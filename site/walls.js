@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), walls = JSON.parse($('walls').textContent), glass = $('glass'), at = $('at');
 const tell = v => v < 1 ? 'Night' : v > 99 ? 'Day' : `${v} percent day`;
 at.addEventListener('input', () => { glass.style.setProperty('--at', at.value + '%'); at.setAttribute('aria-valuetext', tell(+at.value)); });
-let asked = 0, shown = document.querySelector('input[name=design]:checked').value;
+let asked = 0, shown;     // shown: the design whose pictures are there
 function name(id, keep) {
   const w = walls[id];
   $('title').textContent = w.title; $('line').textContent = w.line; $('get').textContent = `Download ${w.title}`; $('get').href = '#' + id;
@@ -12,17 +12,21 @@ function name(id, keep) {
 async function choose(id, keep) {
   const mine = ++asked;
   name(id, keep);
-  // Both pictures change at once: the old pair stays until the new one can be drawn, and for good when it cannot.
-  const next = ['light', 'dark'].map(mode => Object.assign(new Image(), {src: '/' + walls[id][mode]['1920']}));
+  // All pictures of a design change at once: the old ones stay until the new ones can be drawn, and for good when one cannot.
+  const small = [...document.querySelectorAll('.screens img')], of = i => '/' + walls[id][i.dataset.mode][i.dataset.cut];
+  const need = new Set(['light', 'dark'].map(mode => '/' + walls[id][mode]['1920']).concat(small.map(of)));
+  const next = [...need].map(src => Object.assign(new Image(), {src}));
   const came = await Promise.all(next.map(i => i.decode())).then(() => true, () => false);
   if (mine !== asked) return;
   if (came) {
     $('day').src = next[0].src; $('night').src = next[1].src; glass.dataset.shows = shown = id;
-    for (const img of document.querySelectorAll('.screens img')) { img.src = '/' + walls[id][img.dataset.mode][img.dataset.cut]; img.style.objectPosition = walls[id].focus; }
+    for (const img of small) { img.src = of(img); img.style.objectPosition = walls[id].focus; }
   }
-  else if (id !== shown) { name(shown); $('line').textContent = `${walls[id].title} could not be loaded. Choose it again to retry.`; }
+  else { if (shown) name(shown); $('line').textContent = `${walls[id].title} could not be loaded. Choose it again to retry.`; }
 }
 document.querySelector('.pick').addEventListener('change', e => choose(e.target.value));
+// The first design has nothing to go back to, so its tile stays pressed: a press on it asks again.
+document.querySelector('.pick').addEventListener('click', e => { if (!shown && e.target.checked) choose(e.target.value, true); });
 $('desk').addEventListener('change', e => document.querySelectorAll('.desk').forEach(d => d.hidden = !e.target.checked));
 // The part inside the dialog fills the screen: browsers refuse it to a dialog itself. Where it is refused, the window is filled.
 const show = $('show'), whole = $('whole'), big = Object.assign(new Image(), {id: 'big'});
@@ -39,5 +43,6 @@ $('full').addEventListener('click', () => {
   over('/' + walls[id][mode].master, `${walls[id].title}, ${mode === 'light' ? 'day' : 'night'}`);
 });
 document.querySelectorAll('.two a').forEach(a => a.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); over(a.href, a.getAttribute('aria-label')); }));
-const from = () => { const id = location.hash.replace(/^#try-/, ''); if (id !== location.hash && Object.hasOwn(walls, id)) choose(id, true); };
-addEventListener('hashchange', from); from();
+const from = () => { const id = location.hash.replace(/^#try-/, ''); return id !== location.hash && Object.hasOwn(walls, id) && choose(id, true); };
+addEventListener('hashchange', from);
+if (!from()) choose(document.querySelector('input[name=design][checked]').value, true);

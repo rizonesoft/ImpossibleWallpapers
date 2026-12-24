@@ -31,7 +31,10 @@ class Which(unittest.TestCase):
 
     def test_by_hand_the_newest_tested_commit_is_taken(self):
         self.assertEqual(publish.choose("", MAIN, {"c", "a"}, "a")[0], "c")
-        self.assertIsNone(publish.choose("", MAIN, set(), "a")[0])
+        self.assertIsNone(publish.choose("", MAIN, set(), None)[0])
+
+    def test_by_hand_what_drift_published_stays(self):
+        self.assertEqual(publish.choose("", MAIN, {"d"}, "e")[0], "e")
 
     def test_the_workflow_asks_this_program(self):
         text = (ROOT / ".github/workflows/pages.yml").read_text()

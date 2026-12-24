@@ -40,7 +40,7 @@ def build(site):
     site.add("LICENSE.txt", licence)
 
     first = next(p for p in pairs if p["id"] == listed["default"]["pair"])
-    pick = "".join(f'<label><input type="radio" name="design" value="{p["id"]}"{" checked" if p is first else ""}><span><img src="/{p["dark"]["640"]["path"]}" alt="" width="640" height="360">'
+    pick = "".join(f'<label><input type="radio" name="design" autocomplete="off" value="{p["id"]}"{" checked" if p is first else ""}><span><img src="/{p["dark"]["640"]["path"]}" alt="" width="640" height="360">'
                    f'<img src="/{p["light"]["640"]["path"]}" alt="" width="640" height="360"></span>{escape(p["title"])}</label>' for p in pairs)
     offered = {"master": {"size": listed["master"], "for": "Original"}} | {k: v for k, v in listed["cuts"].items() if k != "640"}
     screen = lambda kind, cut, label: (f'<figure><div class="s {kind}">' + "".join(

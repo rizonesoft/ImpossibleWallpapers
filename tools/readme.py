@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """See tools/common/readme.py. Here: what this repository counts, and the table of all designs."""
-import json
 import sys
 
+import cuts
 from common.readme import main
-from common.shell import ROOT
+from common.shell import Refused
 
 
 def own():
-    m = json.loads((ROOT / "manifest.json").read_bytes())
+    m = cuts.read()
     pairs, size, home = m["pairs"], "{} x {}".format(*m["master"]), "https://wallpapers.impossibleos.co/"
     title = next(p["title"] for p in pairs if p["id"] == m["default"]["pair"])
     # Links by number keep a row of the table short enough to read in the file.
@@ -20,4 +20,7 @@ def own():
 
 
 if __name__ == "__main__":
-    sys.exit(main(own()))
+    try:
+        sys.exit(main(own()))
+    except (Refused, OSError) as error:
+        sys.exit(f"refused: {error}")
