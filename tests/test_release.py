@@ -503,6 +503,13 @@ class Newest(Folder):
         entry["assets"] = [f | {"name": f["name"].replace("silk", "milk")} for f in entry["assets"]]
         with hub([[entry]], good.replace(b"silk", b"milk")):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        for old, new in ((digest(b"impossible-wallpapers-silk-8.0.0.zip"), "bad"), (digest(b"impossible-wallpapers-silk-8.0.0.zip"), "G" * 64), (digest(b"impossible-wallpapers-silk-8.0.0.zip"), "A" * 64),
+                         ("wallpapers-silk-8.0.0", "wallpapers-silk-7.0.0"), ("wallpapers-silk-8.0.0.zip", "wallpapers-../8.0.0.zip"), ("wallpapers-silk-8.0.0.zip", "wallpapers-silk-8.0.0.exe")):
+            entry, content = said("v8.0.0"), good.decode().replace(old, new).encode()     # everything GitHub says agrees, and is of no use
+            entry["assets"] = [f | {"name": f["name"].replace(old, new), "digest": f["digest"].replace(old, new)} for f in entry["assets"]]
+            entry["assets"][3] |= {"size": len(content), "digest": "sha256:" + digest(content)}
+            with hub([[said("v1.0.0"), entry]], content), self.subTest(new=new):
+                self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         with hub([[said("v1.0.0"), said("v8.0.0")]]):
             self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers")["version"], "8.0.0")
 

@@ -275,7 +275,8 @@ def newest(repository, tries=4):
         # Only a release that has exactly the archives of its SHA256SUMS, each with its digest and none empty, is named.
         if any(type(a["size"]) is not int or a["size"] < 1 for a in best["assets"]) or (len(content), "sha256:" + digest(content)) != (sums["size"], sums["digest"]):
             raise ValueError
-        if len(said) < 2 or len(best["assets"]) != len(there) + 1 or sorted(said) != sorted(f"{a['digest'].removeprefix('sha256:')}  {name}" for name, a in there.items()):
+        line = re.compile(rf"[0-9a-f]{{64}}  impossible-wallpapers-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?{re.escape(version)}\.zip")     # as sha256sum reads it
+        if not all(map(line.fullmatch, said)) or len(said) < 2 or len(best["assets"]) != len(there) + 1 or sorted(said) != sorted(f"{a['digest'].removeprefix('sha256:')}  {name}" for name, a in there.items()):
             raise ValueError
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, Refused) as error:
         raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
