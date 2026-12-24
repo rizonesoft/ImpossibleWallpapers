@@ -269,7 +269,7 @@ def newest(repository, tries=4):
         version, tag = best["tag_name"][1:], best["tag_name"]
         # Only a release that is whole is named: from the list of its files the very bytes of SHA256SUMS are made as contents() writes them, and they have to be the ones that are there.
         archive_, whole = re.compile(rf"impossible-wallpapers-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?{re.escape(version)}\.zip"), re.compile("sha256:([0-9a-f]{64})")
-        if any(a["state"] != "uploaded" or type(a["size"]) is not int or a["size"] < 1 or not whole.fullmatch(a["digest"]) for a in best["assets"]):
+        if len({a["name"] for a in best["assets"]}) != len(best["assets"]) or any(a["state"] != "uploaded" or type(a["size"]) is not int or a["size"] < 1 or not whole.fullmatch(a["digest"]) for a in best["assets"]):
             raise ValueError
         (sums,), archives = [a for a in best["assets"] if a["name"] == SUMS], sorted((a for a in best["assets"] if a["name"] != SUMS), key=lambda a: a["name"])
         size, = [a["size"] for a in archives if a["name"] == f"impossible-wallpapers-{version}.zip"]

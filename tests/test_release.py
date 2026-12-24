@@ -509,6 +509,14 @@ class Newest(Folder):
                 entry["assets"][at] |= {"digest": form(entry["assets"][at]["digest"])}
                 with hub([[said("v1.0.0"), entry]]), self.subTest(at=at, digest=entry["assets"][at]["digest"]):
                     self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        for one, other in ((1, 2), (2, 1), (0, 1), (1, 0)):     # a file twice, in the list and in the checksums
+            entry = said("v8.0.0")
+            entry["assets"][one] = entry["assets"][other]
+            content = "".join(sorted((f"{f['digest'][7:]}  {f['name']}\n" for f in entry["assets"][:3]), key=lambda line: line[66:])).encode()
+            entry["assets"][3] |= {"size": len(content), "digest": "sha256:" + digest(content)}
+            for assets in (entry["assets"], entry["assets"] + entry["assets"][3:]):
+                with hub([[said("v1.0.0"), entry | {"assets": assets}]], content), self.subTest(one=one, other=other):
+                    self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         for separator in ("\x0b", "\x0c", "\r\n", "\r", "\x85", "\u2028"):     # Python ends a line at each, and sha256sum does not
             entry, content = said("v8.0.0"), good.decode().replace("\n", separator).encode()
             entry["assets"][3] |= {"size": len(content), "digest": "sha256:" + digest(content)}
