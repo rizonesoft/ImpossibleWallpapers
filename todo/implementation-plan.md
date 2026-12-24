@@ -16,14 +16,14 @@ Sections: 1 | Checklist items: 14
 
 ### Phase 1: Releases, measurements and family
 
-Sections: 4 | Checklist items: 21
+Sections: 4 | Checklist items: 22
 
 | Status | Reference   | Deliverable                                         | Needs       | Items |
 | ------ | ----------- | --------------------------------------------------- | ----------- | ----- |
 | [ ]    | D01 T01 §2  | Releases with a version and checksums               | none        | 6     |
 | [ ]    | D01 T01 §3  | Views of a desktop, measured for every design       | none        | 5     |
 | [ ]    | D01 T01 §11 | Rows of the family list and proof of every importer | third-party | 5     |
-| [ ]    | D01 T01 §13 | Repairs of the shared tools, adopted                | third-party | 5     |
+| [ ]    | D01 T01 §13 | Repairs of the shared tools, adopted                | third-party | 6     |
 
 ### Phase 2: Sharper and more designs
 
@@ -56,4 +56,4 @@ Sections: 1 | Checklist items: 2
 
 Progress: 0/13 verified sections, 1 ready to run now.
 
-Checklist: 0/76 items completed (includes Commit items).
+Checklist: 0/77 items completed (includes Commit items).

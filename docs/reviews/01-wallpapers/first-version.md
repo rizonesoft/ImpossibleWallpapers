@@ -50,6 +50,7 @@ These promises do not hold until the owner of `tools/common/` has answered; §13
 - `1798143274925900-6cae63`: wrong answers from outside. T3, T8, T9, T10, T30, T41.
 - `1798143274963978-173098`: checks that pass without checking. T5, T6, T7, T13, S10, T32, T33, T35, T36, T37, S26, S27, and `main()` of `issue.py`.
 - `1798143275025030-bb5a54`: the browser check and the menu. S5, S6, S17, S22, WebKit's missing libraries, and Escape.
+- `1798145094070929-90e63d`: a trace of each scenario that fails in the browser check. A wish of the completion review, no fault.
 
 T3 and T8 are P1 by the reviewer. Until then `tools/repairs.py` keeps such a repair away from `main` on GitHub when it leaves the folders of a row; a deletion inside them is still possible and is seen by the tests that run before it lands.
 
