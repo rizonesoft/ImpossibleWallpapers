@@ -48,25 +48,36 @@ title: "TODO-01 -- Impossible Wallpapers"
 
 ## 1. Outside review of the first version
 
+> **Started:** 2026-12-24T19:50:00Z
+
 The first version (2026-12-23) was built in one go: the website, the guides, the drift check, the workflows and the copy of the site kit in `tools/common/`. This section has it read by the pinned reviewer and repairs what it finds, before anything is built on it. Codex read all four new repositories once on 2026-12-23 (40 findings); the true ones about the code were repaired the same day and those about the plan are in the sections below, so this section reads the state after that.
+
+**Corrected 2026-12-24:** `tools/drift.py` has 8 lines and `tools/readme.py` 22: the code they run stands in `tools/common/`, which Impossible Icons owns and `drift.yml` copies back from there, so a repair of it made here would be undone. The items named only the files here and said nothing of the owner. They now name both, say who repairs what, and say where each record stands. The planted drift is replaced by a real one: run 51646317915 repaired `family.json` on 2026-12-24.
 
 **Phase:** 0
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves each old file whole, and the next run completes what is missing. Files of other repositories and answers of GitHub are input from outside and are checked before use. Files of this repository are regular files, without links; people who may push here are trusted, but slip: a broken `manifest.json` or a picture that is no JPEG is refused by name and not with a traceback. A full disk or a refused write ends a tool with an error and leaves the old file.
+
+**Record:** `docs/reviews/01-wallpapers/first-version.md` holds every finding of the read, the look and the broken promises: a number, the file and line, `true` or `false`, the evidence, and for a true one the commit or the request that repairs it.
 
 **Build order:**
 
-1. Review `tools/`, `site/`, `tests/` and `.github/workflows/` with `scripts/review-dispatch.py`. Done when: the findings stand in `docs/reviews/`.
-2. Repair each true finding at its source. Done when: every blocking finding has a test that failed first.
+1. Read `tools/`, `site/`, `tests/` and `.github/workflows/` with `scripts/review-dispatch.py` and look at every page. Done when: each finding stands in `docs/reviews/01-wallpapers/first-version.md`, true or false.
+2. Repair each true finding at its source: one of this repository here, one of `tools/common/` in Impossible Icons through `helio ask impossible/icons`. Done when: every blocking finding of this repository has a test that failed first, and each request holds the finding, a way to see it and the test it needs.
 
-- [ ] Give the reviewer the whole of `tools/website.py`, `tools/readme.py` and `tools/drift.py` with this repository's promises from `README.md`. Done when: each finding is recorded as true or false with its evidence. Cheaper substitute: a review of the last diff alone.
-- [ ] Do the same for `site/` in a browser at 390 and 1280 pixels, light and dark, with `node tools/common/browser/check.mjs build/site --every --pictures build/pictures`. Done when: the pictures of all pages are looked at and each visible fault is a finding. Cheaper substitute: the check alone, without looking.
-- [ ] Break each promise of `family.json` on purpose in a scratch clone: a changed copy, a deleted one, an old README and an old page. Done when: `tools/drift.py` names each and repairs what it may. Cheaper substitute: reading the code.
-- [ ] Prove the workflows of `.github/workflows/` on GitHub: a red test holds the site back, and a planted drift is repaired by `drift.yml`. Done when: the runs are named in the record with their links. Cheaper substitute: a run on this computer.
+- [ ] Give the pinned reviewer the whole of `tools/website.py`, `tools/cuts.py`, `tools/readme.py`, `tools/common/shell.py`, `tools/common/readme.py`, `tools/common/drift.py` and `tools/common/issue.py` with the promises of `README.md` and `family.json`. Done when: each finding is recorded as true or false with its evidence in `docs/reviews/01-wallpapers/first-version.md`. Cheaper substitute: a review of the last diff alone.
+- [ ] Give the pinned reviewer `site/`, `tests/` and `.github/workflows/` with `design/SPEC.md`. Done when: each finding is recorded the same way. Cheaper substitute: the code of the tools alone.
+- [ ] Look at every page of `build/site` at 390 and 1280 pixels, light and dark, made with `node tools/common/browser/check.mjs build/site --every --pictures build/pictures`. Done when: the check exits 0, the record names each picture as looked at, and each visible fault is a finding. Cheaper substitute: the check alone, without looking.
+- [ ] Use every control of `site/walls.js` in the browser by keyboard and by mouse: the line, the designs, the desktop, full screen and its close, the download and both kinds of address. Done when: the record says for each what `design/SPEC.md` promises and what was seen, and each difference is a finding. Cheaper substitute: reading the script.
+- [ ] Break each promise of `family.json` on purpose in a scratch clone: a changed copy, a deleted one, an old README, a changed picture and an old page. Done when: the record quotes `tools/drift.py` naming each, the first three are repaired byte for byte by `--repair`, and the last two are named and left. Cheaper substitute: reading the code.
+- [ ] Repair every true finding about files of this repository, with a test in `tests/test_wallpapers.py` or `tests/test_site.py`. Done when: every P1 and P2 has a test that fails without its repair, and every P3 is repaired or is a section made with `add-todo`. Cheaper substitute: a list of known faults.
+- [ ] Ask Impossible Icons with `helio ask impossible/icons` for every true finding about `tools/common/`. Done when: the record names the message of each request, and one that is answered is adopted with `python3 tools/drift.py --repair`; one still open is held by a section made with `add-todo`. Cheaper substitute: a repair in the copy, which the next look undoes.
+- [ ] Prove on GitHub that a red test holds the site back: push a commit with one failing test to `main`, read the runs, and take it back at once with `git revert`. Done when: the record links the red run of `.github/workflows/tests.yml`, the run of `.github/workflows/pages.yml` that skipped its build, and the green runs after the revert. Cheaper substitute: a run on this computer.
+- [ ] Prove on GitHub that `.github/workflows/drift.yml` repairs a difference and publishes it. Done when: the record links run 51646317915 with the commit it made, its tests, and its reading back of the live website. Cheaper substitute: a dry run here.
 - [ ] Commit: `review: faults of the first version repaired`
 
-**Test checkpoint:** `python3 -m unittest discover -s tests` exits 0, and the new tests fail when their production change is reverted.
+**Test checkpoint:** `python3 -m unittest discover -s tests` exits 0, `python3 tools/drift.py` exits 0, and each new test fails when its production change is reverted (the record quotes both results).
 
 ## 2. Releases with a version and checksums
 
