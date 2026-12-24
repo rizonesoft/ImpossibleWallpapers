@@ -86,33 +86,38 @@ Besides these the first page after the repairs, light: Chromium, Firefox and Web
 
 ## Each control, by each input, in every engine
 
-The steps of `tools/browser/controls.mjs`, which `check.mjs` runs on every push: mouse and keyboard at 1280 x 900, touch at 390 x 844, each with full screen allowed (light) and refused (dark), in Chromium, Firefox and WebKit. 576 steps, no difference: what was seen is what was expected, word for word. A row stands for all inputs and engines; `allowed` and `refused` are the full screen.
+The steps of `tools/browser/controls.mjs`, which `check.mjs` runs on every push: mouse and keyboard at 1280 x 900, touch at 390 x 844, each with full screen allowed (light) and refused (dark), in Chromium, Firefox and WebKit. A picture counts when it is drawn, not when its address is set, and a wait that ends in vain is a fault. 936 steps, no difference: what was seen is what was expected, word for word. A row stands for all inputs and engines; `allowed` and `refused` are the full screen.
 
 | Scenario | Expected and seen | Focus afterwards |
 | --- | --- | --- |
-| Full screen button, open, allowed | silk-dark.jpg, full screen | Close |
-| Full screen button, close | closed | the button |
-| Silk for the day, open, allowed | silk-light.jpg, full screen | Close |
+| Silk for the day, open, allowed | silk-light.jpg, drawn, full screen | Close |
 | Silk for the day, close | closed | the same picture |
-| Silk for the night, open, allowed | silk-dark.jpg, full screen | Close |
+| Silk for the night, open, allowed | silk-dark.jpg, drawn, full screen | Close |
 | Silk for the night, close | closed | the same picture |
-| Vesper for the day, open, allowed | vesper-light.jpg, full screen | Close |
+| Vesper for the day, open, allowed | vesper-light.jpg, drawn, full screen | Close |
 | Vesper for the day, close | closed | the same picture |
-| Vesper for the night, open, allowed | vesper-dark.jpg, full screen | Close |
+| Vesper for the night, open, allowed | vesper-dark.jpg, drawn, full screen | Close |
 | Vesper for the night, close | closed | the same picture |
-| Tideglass for the day, open, allowed | tideglass-light.jpg, full screen | Close |
+| Tideglass for the day, open, allowed | tideglass-light.jpg, drawn, full screen | Close |
 | Tideglass for the day, close | closed | the same picture |
-| Tideglass for the night, open, allowed | tideglass-dark.jpg, full screen | Close |
+| Tideglass for the night, open, allowed | tideglass-dark.jpg, drawn, full screen | Close |
 | Tideglass for the night, close | closed | the same picture |
-| Faultline for the day, open, allowed | faultline-light.jpg, full screen | Close |
+| Faultline for the day, open, allowed | faultline-light.jpg, drawn, full screen | Close |
 | Faultline for the day, close | closed | the same picture |
-| Faultline for the night, open, allowed | faultline-dark.jpg, full screen | Close |
+| Faultline for the night, open, allowed | faultline-dark.jpg, drawn, full screen | Close |
 | Faultline for the night, close | closed | the same picture |
-| Strata for the day, open, allowed | strata-light.jpg, full screen | Close |
+| Strata for the day, open, allowed | strata-light.jpg, drawn, full screen | Close |
 | Strata for the day, close | closed | the same picture |
-| Strata for the night, open, allowed | strata-dark.jpg, full screen | Close |
+| Strata for the night, open, allowed | strata-dark.jpg, drawn, full screen | Close |
 | Strata for the night, close | closed | the same picture |
-| the line | moved, and the picture with it | the line; after a touch where it was |
+| Full screen button, the line in the middle, open, allowed | silk-dark.jpg, drawn, full screen | Close |
+| Full screen button, the line in the middle, close | closed | the button |
+| the line at the night | moved, and the picture with it | the line; after a touch where it was |
+| Full screen button, the line at the night, open, allowed | silk-dark.jpg, drawn, full screen | Close |
+| Full screen button, the line at the night, close | closed | the button |
+| the line at the day | moved, and the picture with it | the line; after a touch where it was |
+| Full screen button, the line at the day, open, allowed | silk-light.jpg, drawn, full screen | Close |
+| Full screen button, the line at the day, close | closed | the button |
 | the desktop | hidden | the switch |
 | the desktop | shown | the switch |
 | a design | vesper, Vesper, #vesper, #try-vesper, four screens | the tile Vesper |
@@ -122,31 +127,45 @@ The steps of `tools/browser/controls.mjs`, which `check.mjs` runs on every push:
 | the address of a trial | strata, Strata, #strata, #try-strata, four screens | the page |
 | back to a download | #tideglass, in sight, strata on the desktop | the page |
 | the address of a download | #faultline, in sight, silk on the desktop | the page |
-| Full screen button, open, refused | silk-dark.jpg, full window | Close |
-| Silk for the day, open, refused | silk-light.jpg, full window | Close |
-| Silk for the night, open, refused | silk-dark.jpg, full window | Close |
-| Vesper for the day, open, refused | vesper-light.jpg, full window | Close |
-| Vesper for the night, open, refused | vesper-dark.jpg, full window | Close |
-| Tideglass for the day, open, refused | tideglass-light.jpg, full window | Close |
-| Tideglass for the night, open, refused | tideglass-dark.jpg, full window | Close |
-| Faultline for the day, open, refused | faultline-light.jpg, full window | Close |
-| Faultline for the night, open, refused | faultline-dark.jpg, full window | Close |
-| Strata for the day, open, refused | strata-light.jpg, full window | Close |
-| Strata for the night, open, refused | strata-dark.jpg, full window | Close |
+| a picture that does not come, open, allowed | silk-light.jpg, not drawn, named Silk for the day, over the whole screen, full screen | Close |
+| a picture that does not come, close | closed | Silk for the day, over the whole screen |
+| two choices, nothing came yet | strata, Faultline, #faultline, #try-faultline, four screens | the tile Faultline |
+| two choices, the first comes | strata, Faultline, #faultline, #try-faultline, four screens | the tile Faultline |
+| two choices, then the second | faultline, Faultline, #faultline, #try-faultline, four screens | the tile Faultline |
+| two choices, the second comes | faultline, Faultline, #faultline, #try-faultline, four screens | the tile Faultline |
+| two choices, then the first | faultline, Faultline, #faultline, #try-faultline, four screens | the tile Faultline |
+| the picture of a small screen fails | strata, Strata, #strata, #try-strata, four screens, Faultline could not be loaded. Choose it again to retry. | the tile Faultline |
+| the first design of all fails | Tideglass could not be loaded. Choose it again to retry. | the page |
+| its own tile again | tideglass, Tideglass, #tideglass, #try-tideglass, four screens | the tile Tideglass |
+| the address #try-constructor | silk, Silk, #silk, #try-constructor, four screens | the page |
+| the address #try-toString | silk, Silk, #silk, #try-toString, four screens | the page |
+| the address #try-__proto__ | silk, Silk, #silk, #try-__proto__, four screens | the page |
+| the address #try-%3Cimg%3E | silk, Silk, #silk, #try-%3Cimg%3E, four screens | the page |
+| Silk for the day, open, refused | silk-light.jpg, drawn, full window | Close |
+| Silk for the night, open, refused | silk-dark.jpg, drawn, full window | Close |
+| Vesper for the day, open, refused | vesper-light.jpg, drawn, full window | Close |
+| Vesper for the night, open, refused | vesper-dark.jpg, drawn, full window | Close |
+| Tideglass for the day, open, refused | tideglass-light.jpg, drawn, full window | Close |
+| Tideglass for the night, open, refused | tideglass-dark.jpg, drawn, full window | Close |
+| Faultline for the day, open, refused | faultline-light.jpg, drawn, full window | Close |
+| Faultline for the night, open, refused | faultline-dark.jpg, drawn, full window | Close |
+| Strata for the day, open, refused | strata-light.jpg, drawn, full window | Close |
+| Strata for the night, open, refused | strata-dark.jpg, drawn, full window | Close |
+| Full screen button, the line in the middle, open, refused | silk-dark.jpg, drawn, full window | Close |
+| Full screen button, the line at the night, open, refused | silk-dark.jpg, drawn, full window | Close |
+| Full screen button, the line at the day, open, refused | silk-light.jpg, drawn, full window | Close |
+| a picture that does not come, open, refused | silk-light.jpg, not drawn, named Silk for the day, over the whole screen, full window | Close |
 
 - **WebKit as a phone** has no full screen for a part of a page, so it fills the window there, as when it is refused.
 - **Refused, by keyboard:** Escape closes the picture; in the other cases Close does.
 - **The row of a design** reads: on the desktop, its name, the address of its download button, the address of the page, and the four small screens.
+- **Two choices:** the pictures of Vesper and Faultline are held back and let go one by one, so the order is certain. Until Faultline is there, its name is shown and the old pictures of Strata stay.
 - **A design whose picture fails** says `could not be loaded` in the line that a screen reader hears, and the focus stays on its tile, so the same press asks again.
 
 More steps, in `tools/browser/product.mjs`, in the three engines:
 
 | Scenario | Expected and seen | Focus afterwards |
 | --- | --- | --- |
-| A small screen's picture fails | the old design on all screens, `could not be loaded` | the tile |
-| The first design fails | `could not be loaded`; a press on its tile loads it | the tile |
-| Two choices, the first one's pictures come late | the second choice stays | the tile of the second |
-| `/#try-constructor`, `toString`, `__proto__`, `<img>` | the default, no error | the page |
 | A reload without a design in the address | the default, the line in the middle | the page |
 | A design whose name begins with a number | is shown | the tile |
 
@@ -179,3 +198,9 @@ More steps, in `tools/browser/product.mjs`, in the three engines:
 - [Tests 51667832448](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51667832448): success.
 - [Site 51667992707](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51667992707): build with the check in three browsers, deploy and read back, success. The run before it, [51667064970](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51667064970) at `aa9ffb7`, was red by B8, and nothing was published.
 - `python3 tools/drift.py --built build/site --live-only`: `website: in step`, exit 0, against a build of `b1cc48f`, the last commit that changes the page, its tools or its tests.
+
+## Runs on GitHub for `0f3f00a`, with B9 repaired and every scenario by every input
+
+- [Tests 51672973211](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51672973211): success.
+- [Site 51673125528](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51673125528): build with the check in three browsers, deploy and read back, success.
+- `python3 tools/drift.py --built build/site --live-only`: `website: in step`, exit 0, against a build of `0f3f00a`.
