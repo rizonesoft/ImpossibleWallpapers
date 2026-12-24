@@ -36,6 +36,8 @@ Each is true. Each P1 and P2 has a test whose own words appear when only its rep
 
 22. **B7 (P2), `site/index.html:12`:** Firefox kept the pressed tile and the place of the line over a reload, while the page showed the default. Found by the new test. The page no longer lets it.
 
+23. **B8 (P2), `site/walls.js:38`:** a picture opened in the moment after another was closed stayed black: the browser tells of the close later, and that took the new picture away. Found by `controls.mjs` on GitHub ([Site 51667064970](https://github.com/rizonesoft/ImpossibleWallpapers/actions/runs/51667064970), red, so nothing was published). Test: `product.mjs`, `a picture opened right after another is lost: true, false` before the repair, silent after it.
+
 ## Judged false or left as it is
 
 - **T16, a lost cut is not made again by `drift.yml`: false.** `tools/drift.py` names the lost file, and `python3 tools/cuts.py --write` makes the same bytes again. A scheduled repair would also cover up why a file went away, so a person runs it.

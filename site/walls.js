@@ -35,7 +35,7 @@ async function over(src, alt) {
   try { await whole.requestFullscreen?.(); } catch {}
   if (!show.open && document.fullscreenElement) document.exitFullscreen();
 }
-show.addEventListener('close', () => { big.removeAttribute('src'); if (document.fullscreenElement) document.exitFullscreen(); });
+show.addEventListener('close', () => { if (show.open) return;     /* told late: the next picture is there already */ big.removeAttribute('src'); if (document.fullscreenElement) document.exitFullscreen(); });
 document.addEventListener('fullscreenchange', () => document.fullscreenElement || show.close());
 $('close').addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : show.close());
 $('full').addEventListener('click', () => {

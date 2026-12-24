@@ -52,6 +52,18 @@ export default async function ({browser, engine, address, say, note}) {
   await page.waitForFunction(() => document.getElementById('show').open && document.getElementById('big').src.endsWith('/strata-dark.jpg') && document.getElementById('big').naturalWidth, null, {timeout: 8000}).catch(() => say(`${engine}: a picture of the list does not open where full screen is refused`));
   await page.keyboard.press('Escape');
   await ended('Escape does not close the picture');
+  // The browser tells of a close a moment later. A picture opened in that moment stays.
+  const next = await page.evaluate(async () => {
+    const show = document.getElementById('show'), links = document.querySelectorAll('.two a');
+    links[0].click();
+    const told = new Promise(done => show.addEventListener('close', () => setTimeout(done, 50), {once: true}));
+    show.close(); links[1].click();
+    await told;
+    const kept = `${show.open}, ${document.getElementById('big').getAttribute('src') === links[1].href}`;
+    show.close();
+    return kept;
+  });
+  if (next !== 'true, true') say(`${engine}: a picture opened right after another is lost: ${next}`);
   await open('try-strata');
   await shows('strata');
   await page.reload();
