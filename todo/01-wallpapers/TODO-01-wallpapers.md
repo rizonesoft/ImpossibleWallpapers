@@ -88,23 +88,25 @@ The first version (2026-12-23) was built in one go: the website, the guides, the
 
 ## 2. Releases with a version and checksums
 
+> **Started:** 2026-12-24T22:06:44Z
+
 Who installs or imports the wallpapers by hand needs one file with a version. A release on GitHub holds the archives, `SHA256SUMS` and the notes; the website offers the newest one. Importers go on naming a commit.
 
 **Phase:** 1
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+**Threat model:** The tools run on Linux (WSL and GitHub's runner) with Python 3.13 or newer; the archives are opened on Windows, Mac and Linux. One release runs at a time (`concurrency` of the workflow) and one person writes here at a time; `drift.yml` pushes to `main` too, never forced. A run killed at any point leaves the old files whole, and at most a draft that nobody sees and the next run replaces. The repository holds no links, and a path that leads outside is refused. Answers of GitHub and files that come back are input from outside and are compared before use; the token goes to the two hosts of GitHub's interface and to no address it sends to. A tag may be moved while a release runs. People who may push here are trusted, but slip.
 
 **Build order:**
 
 1. Build the archives with `tools/release.py`. Done when: two builds give the same bytes.
 2. Publish with `.github/workflows/release.yml` on a version tag. Done when: the release and the website offer the same files.
 
-- [ ] Write `tools/release.py --out build/release`: one archive of all originals, one for each design with every size, each with the licences, and `SHA256SUMS` over all. Done when: two builds of one commit are equal byte by byte and every archive opens on Windows, Mac and Linux. Cheaper substitute: an archive GitHub makes of the whole repository.
-- [ ] Keep the version in `family.json` and the notes in `CHANGELOG.md`; refuse a tag that differs from it in `tools/release.py --check`. Done when: a wrong tag stops the release in a test. Cheaper substitute: a version typed by hand in three places.
-- [ ] Publish from `.github/workflows/release.yml` on a tag, after the tests, and read every file back. Done when: the digests of the published files equal `SHA256SUMS`. Cheaper substitute: an upload that is not read back.
-- [ ] Show version, date and downloads on the front page and in `README.md` through `tools/readme.py`. Done when: the page and the README name the newest release and a stale one is a fault of `tools/drift.py`. Cheaper substitute: a link to the list of releases.
-- [ ] Publish 1.0.0. Done when: it can be downloaded and `sha256sum -c SHA256SUMS` passes on it. Cheaper substitute: a draft.
+- [ ] Write `tools/release.py --out build/release`: one archive of all originals, one for each design with every size, each with the licence, and `SHA256SUMS` over all; it checks `manifest.json` first and refuses a folder that exists. Done when: `tests/test_release.py` finds two builds of one commit equal byte by byte, each picture in them equal to the one `manifest.json` names, a wrong picture and a build that breaks off leave no folder, and `tests/open_release.py` opens every archive on Windows, Mac and Linux in the run of the release. Cheaper substitute: an archive GitHub makes of the whole repository.
+- [ ] Keep the version in `family.json` and the notes in `CHANGELOG.md`; refuse in `tools/release.py --check` a tag that differs, a version that is not three numbers, an entry without a date or text, and versions out of order. Done when: `tests/test_release.py` gets exit 1 and the fault by name for each, and the job `check` of `.github/workflows/release.yml` runs it first, together with the question whether the commit is on `main`. Cheaper substitute: a version typed by hand in three places.
+- [ ] Publish from `.github/workflows/release.yml` on a tag, after `tests.yml` of the same commit: a draft, every file read back, then public. Done when: `tests/test_release.py` plays GitHub with a changed, a missing, a double and a strange file, a moved tag, an old draft, a draft of a person, an answer that breaks off and a release that is public already, and nothing wrong becomes public; a second run ends the same; and the files of the first real release have the digests of `SHA256SUMS`. Cheaper substitute: an upload that is not read back.
+- [ ] Name version, date and address of the newest release on the front page and in `README.md`, both made from `release.json`, which the row `release` of `family.json` compares with GitHub; `.github/workflows/drift.yml` looks after each release. Done when: `tests/test_release.py` sees a stale `release.json` named by `tools/drift.py` and put right by `--repair`, GitHub without an answer changes nothing, no release says nothing on the page, and the published page names 1.0.0. Cheaper substitute: a link to the list of releases.
+- [ ] Publish 1.0.0, and say in `CONTRIBUTING.md` how a release is made and what to do when one fails. Done when: `sha256sum -c SHA256SUMS` passes on the files downloaded from the public address. Cheaper substitute: a draft.
 - [ ] Commit: `release: archives with a version and checksums`
 
 **Test checkpoint:** `python3 -m unittest tests.test_release` exits 0 and fails when one byte of an archive is changed.
