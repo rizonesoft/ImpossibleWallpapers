@@ -2,7 +2,7 @@
 
 A picture that is replaced, added or taken away gets a line here. Each version is [a release](https://github.com/rizonesoft/ImpossibleWallpapers/releases) with its archives and checksums.
 
-## 1.0.0 (2026-12-25)
+## 1.0.0 (2026-12-24)
 
 The first five designs, each for the day and for the night: Silk, Vesper, Tideglass, Faultline and Strata.
 
