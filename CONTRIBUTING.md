@@ -40,8 +40,8 @@ GitHub then checks the tag, tests its commit, unpacks the archives on Windows, M
 **What do I do when it fails?** Look at [the releases](https://github.com/rizonesoft/ImpossibleWallpapers/releases) first.
 
 - **The version is not there, and the run broke off:** nothing is public. Start the run again; it replaces its own draft.
-- **The version is not there, and the tag was wrong:** take the tag away, `git push origin --delete v1.0.1`, and push the right one.
-- **The version is not there, and a file was wrong:** repair it, commit, and raise the version.
+- **The version is not there, and the tag was wrong:** take the tag away, `git push origin --delete v1.0.1` and `git tag -d v1.0.1`, and push the right one.
+- **The version is not there, and a file or a check was wrong:** take the tag away in the same way, repair, commit, and push the tag again. Nobody got the version, so its number is still free.
 - **Somebody's draft is in the way:** the run names whose it is. Ask them, or delete it on the page of the releases.
 - **The version is there, and the run is red:** start the run again. It reads the release back, changes nothing, and says whether it is what was built.
 - **The version is there and is wrong:** never move its tag and never change its files. Publish the next version, and say in its notes what was wrong.
