@@ -43,7 +43,7 @@
 <!-- /made:counts -->
 
 <!-- made:release -->
-
+**Newest release:** [1.0.0](https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.0.0/impossible-wallpapers-1.0.0.zip) of 2026-12-24, all originals in one ZIP (9 MB), with [checksums](https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.0.0/SHA256SUMS) and [an archive for each design](https://github.com/rizonesoft/ImpossibleWallpapers/releases/tag/v1.0.0). [What changed](CHANGELOG.md)
 <!-- /made:release -->
 
 <!-- made:designs -->
