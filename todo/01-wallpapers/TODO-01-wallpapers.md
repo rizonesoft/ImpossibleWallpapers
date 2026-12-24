@@ -45,6 +45,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 10 | §10 | Page of its own for every design | §5, §9 | [ ] |
 | 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
 | 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
+| 13 | §13 | Repairs of the shared tools, adopted | §1 | [ ] |
 
 ## 1. Outside review of the first version
 
@@ -331,6 +332,28 @@ GitHub has no way for a program to set the picture that is shown when somebody s
 - [ ] Commit: `notes: picture for shared links set`
 
 **Test checkpoint:** `curl -s https://github.com/rizonesoft/ImpossibleWallpapers | grep -c 'repository-images'` prints 1 or more.
+
+## 13. Repairs of the shared tools, adopted
+
+The outside review (§1) found faults in `tools/common/`, which Impossible Icons owns. They were asked for on 2026-12-24 in four requests; `docs/reviews/01-wallpapers/first-version.md` lists them. It waits for the owner's answers.
+
+**Phase:** 1
+**Needs:** third-party
+**Surface:** no
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Take each answer with `python3 tools/drift.py --repair`. Done when: `site kit` reads `in step`.
+2. Show that each fault is gone here. Done when: the record names the commit for each request.
+
+- [ ] Adopt the answer to `1798143274864256-ea7fc1`, writes that break off. Done when: a refused rename leaves the old website, `README.md` and `family.json` whole, and a left-over `.new` file does not stop `tools/drift.py --repair`. Cheaper substitute: the word of the owner.
+- [ ] Adopt the answer to `1798143274925900-6cae63`, wrong answers from outside. Done when: HTML, a list and an empty object read `unreachable` in every row of `family.json`, the other rows are looked at, and a path outside its folder is refused. Cheaper substitute: a caught exception around the whole run.
+- [ ] Adopt the answer to `1798143274963978-173098`, checks that pass without checking. Done when: `python3 tools/drift.py --live-only` without `--built` is refused, and a lost script address stops `tools/website.py`. Cheaper substitute: reading the code.
+- [ ] Adopt the answer to `1798143275025030-bb5a54`, the browser check and the menu. Done when: `tools/common/browser/check.mjs` works on two pages at a time and finds a lost picture below the fold, and Escape closes the menu. Cheaper substitute: a second copy of the check.
+- [ ] Commit: `family: the repaired shared tools`
+
+**Test checkpoint:** `bosun run -- python3 -m unittest discover -s tests` exits 0, and `python3 tools/drift.py` names `site kit` as `in step`.
 
 ## Verification
 
