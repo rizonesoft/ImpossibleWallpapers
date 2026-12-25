@@ -34,7 +34,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | Order | Section | Deliverable | Depends On | Status |
 | ----- | ------- | ----------- | ---------- | ------ |
 | 1 | §1 | Outside review of the first version | -- | [x] |
-| 2 | §2 | Releases with a version and checksums | §1 | [ ] |
+| 2 | §2 | Releases with a version and checksums | §1 | [x] |
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [ ] |
 | 4 | §4 | Originals at 4K for the first five designs | §3 | [ ] |
 | 5 | §5 | Phone pictures for the first five designs | §4 | [ ] |
@@ -111,9 +111,12 @@ Who installs or imports the wallpapers by hand needs one file with a version. A 
 - [x] Offer the newest release on the front page and in `README.md`: version, date, a link that downloads the archive of all originals with its size, `SHA256SUMS`, and the page with the notes and the archives of the designs. Both are made from `release.json`, which the row `release` of `family.json`, before the row `readme`, compares with GitHub; `.github/workflows/drift.yml` looks after each release and every six hours, so a push that came first is repaired by the next look or by `gh workflow run drift.yml`. The address `download/impossible-wallpapers.zip` stays and always holds the pictures of the page. Done when: `tests/test_release.py` sees a stale `release.json` named by `tools/drift.py` and put right with the README in one `--repair` that `tools/repairs.py` lets through, a second look finds nothing, a broken answer or a release without its files changes nothing, and without a release the page says nothing; `tools/browser/product.mjs` finds the links in sight at 390 pixels and reachable by keyboard; and the archive behind the link of the published page has its digest in `SHA256SUMS`. Cheaper substitute: a link to the list of releases.
 - [x] Say in `CONTRIBUTING.md` how a release is made, how a run that failed is started again, and that a public version is never changed: a wrong one is followed by the next version. Done when: each case of the tests has its sentence there. Cheaper substitute: a link to the documentation of GitHub.
 - [x] Publish 1.0.0 after the commit with the tools is on `main` and its tests and website are green. Done when: a tag that is not the version ended in a red run that published nothing, and is taken away again; the run of `v1.0.0` is green on three systems; the same run started again leaves the release as it was; and `sha256sum -c SHA256SUMS` passes on the files downloaded from the public address. Cheaper substitute: a draft.
-- [ ] Commit: `release: archives with a version and checksums`
+- [x] Commit: `release: archives with a version and checksums`
 
 **Test checkpoint:** `python3 -m unittest tests.test_release` exits 0 and fails when a picture is left out of an archive; the runs of the release on GitHub, the red one, the green one and the repeated one, are linked in `docs/reviews/01-wallpapers/D01-T01-s2.md`.
+
+> **Verified:** 2026-12-25 | §2 | 427656574aa3acf5b81ea3d715c9e204c3123710
+> **Review:** `docs/reviews/d01-t01-s2.json`
 
 ## 3. Views of a desktop, measured for every design
 
