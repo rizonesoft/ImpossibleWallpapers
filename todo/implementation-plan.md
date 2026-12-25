@@ -16,13 +16,13 @@ Sections: 1 | Checklist items: 14
 
 ### Phase 1: Releases, measurements and family
 
-Sections: 4 | Checklist items: 24
+Sections: 4 | Checklist items: 25
 
 | Status | Reference   | Deliverable                                         | Needs       | Items |
 | ------ | ----------- | --------------------------------------------------- | ----------- | ----- |
 | [x]    | D01 T01 §2  | Releases with a version and checksums               | none        | 7     |
 | [x]    | D01 T01 §3  | Views of a desktop, measured for every design       | none        | 5     |
-| [ ]    | D01 T01 §11 | Rows of the family list and proof of every importer | third-party | 5     |
+| [ ]    | D01 T01 §11 | Rows of the family list and proof of every importer | third-party | 6     |
 | [ ]    | D01 T01 §13 | Repairs of the shared tools, adopted                | third-party | 7     |
 
 ### Phase 2: Sharper and more designs
@@ -41,12 +41,12 @@ Sections: 7 | Checklist items: 37
 
 ### Phase 3: Every system and every design its page
 
-Sections: 2 | Checklist items: 11
+Sections: 2 | Checklist items: 12
 
 | Status | Reference   | Deliverable                      | Needs | Items |
 | ------ | ----------- | -------------------------------- | ----- | ----- |
 | [ ]    | D01 T01 §9  | Pictures that follow the day     | none  | 6     |
-| [ ]    | D01 T01 §10 | Page of its own for every design | none  | 5     |
+| [ ]    | D01 T01 §10 | Page of its own for every design | none  | 6     |
 
 ### Phase 99: Manual, operator only
 
@@ -58,4 +58,4 @@ Sections: 1 | Checklist items: 2
 
 Progress: 4/15 verified sections, 2 ready to run now.
 
-Checklist: 37/88 items completed (includes Commit items).
+Checklist: 37/90 items completed (includes Commit items).

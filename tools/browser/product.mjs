@@ -164,6 +164,17 @@ export default async function ({browser, engine, address, say, note}) {
   await shows('faultline'); await late;
   await page.evaluate(() => Promise.all(['light', 'dark'].map(m => Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`}).decode())));
   await page.waitForTimeout(100); await shows('faultline');
+  // A design that takes long says so, and its own words come with its pictures. In a context of its own, which has no picture yet.
+  const slow = await browser.newContext({viewport: page.viewportSize()}), wait = await slow.newPage(), words = want => wait.waitForFunction(want => document.getElementById('line').textContent === want, want, {timeout: 8000});
+  let free; const kept = new Promise(done => { free = done; });
+  await wait.route('**/tideglass-*-1920.jpg', async route => { await kept; await route.continue(); });
+  await wait.goto(`${address}/#try-strata`, {waitUntil: 'load'});
+  await wait.waitForFunction(() => document.getElementById('glass').dataset.shows === 'strata', null, {timeout: 8000});
+  await wait.click('.pick label:has([value=tideglass])');
+  await words('Tideglass is on its way.').catch(() => say(`${engine}: nothing says that a picture is on its way`));
+  free();
+  await words(walls.tideglass.line).catch(() => say(`${engine}: a design that took long has not its own words`));
+  await slow.close();
   // The newest release, when release.json has one: on a phone each link of it is reached by the Tab key from the link before it, and in sight.
   const links = newest.version ? [newest.archive, newest.sums, `${address}/docs/use/#how-do-i-check-a-download`, newest.address] : [];
   const there = await page.locator('#release a').evaluateAll(all => all.map(a => a.href));

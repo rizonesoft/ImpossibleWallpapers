@@ -405,7 +405,13 @@ class Broken(unittest.TestCase):
         self.written()
         self.assertIn("**2 designs, 6 pictures.** Every wide original has 2560 x 1440 pixels. 1 of them has tall pictures for phones as well, at 1440 x 3120. The default", told())
         first, last = self.listed["pairs"]
-        version, files = release.contents(self.root)
+        version, files = release.build(self.root, self.root / "build/release")
+        there = {p.name: p.read_bytes() for p in (self.root / "build/release").iterdir()}
+        self.assertEqual(there, files)
+        sums = dict(line.split("  ")[::-1] for line in there["SHA256SUMS"].decode().splitlines())
+        self.assertEqual(sums, {n: cuts.sha256(b).hexdigest() for n, b in there.items() if n.endswith(".zip")})
+        release.build(self.root, self.root / "build/again")
+        self.assertEqual({p.name: p.read_bytes() for p in (self.root / "build/again").iterdir()}, there)
 
         def held(name):
             with zipfile.ZipFile(BytesIO(files[name])) as archive:

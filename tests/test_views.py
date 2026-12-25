@@ -1,5 +1,6 @@
 """tools/views.py: where a desktop puts a picture, which label can be read on it, and what a spoilt surface shows."""
 import json
+import math
 import os
 import re
 import shutil
@@ -185,6 +186,11 @@ class Clock(Folder):
             bad, _ = views.clock(spotted((400, 500, 700, 600, "#1B1B1B"), (400, 700, 700, 800, grey)))
             self.assertEqual(bad is None, good, bad)
         self.assertIn("a white one reaches 2.99:1", bad)
+        quiet = spotted(ground="#949494")
+        least = max(min(one[label][0] for name, view, place, scale in views.phones(quiet) for one in [views.contrast(view, place, scale)]) for label in views.LABELS)
+        for limit, good in ((least, True), (math.nextafter(least, 99), False)):     # the limit itself passes, and the next number does not
+            with mock.patch.object(views, "LARGE", limit):
+                self.assertEqual(views.clock(quiet)[0] is None, good, limit)
 
     def test_the_box_of_each_phone(self):
         """A feature that reaches 6 pixels into the box from any side is found, and one that ends 4 before it is not."""
@@ -203,6 +209,11 @@ class Clock(Folder):
         for name, spots in (("1080x1920", ((600, 900, 660, 960, "#FFFFFF"), (660, 900, 720, 960, "#1B1B1B"))), ("1170x2532", ((146, 300, 152, 360, "#FFFFFF"), (146, 360, 152, 420, "#1B1B1B")))):
             bad, where = views.clock(spotted(*spots))
             self.assertEqual({view for view, _, _ in where}, {name}, bad)
+        # The box of the middle phone reaches one row further up than the others. On this grey only a dark clock is good.
+        bad, where = views.clock(spotted((0, 0, 1440, 250, "#000000"), ground="#959595"))
+        self.assertIn(("1080x2400", "dark-clock"), {(view, what) for view, what, _ in where}, bad)
+        with mock.patch.object(views, "PHONES", tuple(s for s in views.PHONES if s != (1080, 2400))):
+            self.assertEqual(views.clock(spotted((0, 0, 1440, 250, "#000000"), ground="#959595")), (None, []))
 
     def test_one_colour_for_all_phones(self):
         """Above, only the tall phones have their clock; below, only the short one. Each half alone is fine."""
