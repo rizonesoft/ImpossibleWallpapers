@@ -41,7 +41,7 @@ LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
-HALF = "build/.views"     # where a folder is made. It is this tool's own: what a killed run left there goes when the next begins
+HALF = ".views-unfinished"     # where a folder is made: this tool's own, and beside build/, where no --out or --faults could ever write. What a killed run left goes when the next begins
 SHOWN = 256     # pixels on a side, of the place of a fault that is cut out
 APART = 12     # levels of 255 between an original and the one it replaces, in the worst cell of 16 pixels
 
@@ -232,8 +232,6 @@ def measure(listed, root, read=True, shown=None):
 def folder(root, place):
     """A new folder under build/, made in HALF and moved to its place in one step, so it is there whole or not at all."""
     there, half = inside(root, str(place), "build"), root / HALF
-    if there.is_relative_to(half) or half.is_relative_to(there):
-        raise Refused(f"{HALF} is where this tool works; name another folder")
     if there.exists():
         raise Refused(f"{place} exists already; name a new folder")
     new = [p for p in there.parents if not p.exists()]

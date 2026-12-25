@@ -479,9 +479,10 @@ class Surface(Folder):
         class Killed(BaseException):
             pass
         build, one = self.root / "build", Image.new("RGB", (8, 8))
-        for kept in (".views-unfinished-review", ".viewsmine", "other"):     # folders of somebody else, one of them with a file
+        for kept in (".views", ".views-unfinished", ".views-unfinished-review", "other"):     # folders of somebody else, two of them with a file
             (build / kept).mkdir(parents=True)
-        (build / "other/one.png").touch()
+        for kept in (".views", "other"):     # the first is what somebody may have named after --out
+            (build / kept / "one.png").touch()
         others = sorted(build.rglob("*"))
 
         def make(at, full=False):
@@ -521,11 +522,13 @@ class Surface(Folder):
                 self.assertEqual(sorted(p.name for p in (build / "new").iterdir()), ["0.png", "1.png", "2.png"], (full, first))
                 shutil.rmtree(build / "new")
                 self.assertEqual(sorted(build.rglob("*")), others, (full, first))
+                self.assertFalse((self.root / views.HALF).exists())
                 if ended != "killed":
                     break
             self.assertGreater(first, 4)
         self.assertEqual(seen, {"killed", "whole", "full"})
-        for place in ("build/.views", "build/.views/deep", "build"):
+        self.assertEqual(subprocess.run(["git", "check-ignore", "-q", views.HALF + "/"], cwd=ROOT).returncode, 0)
+        for place in (views.HALF, views.HALF + "/deep", "build"):
             self.assertRaises(Refused, views.folder(self.root, place).__enter__)
 
     def test_a_bad_file_is_refused_by_every_command(self):
