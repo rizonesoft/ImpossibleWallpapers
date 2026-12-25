@@ -158,21 +158,53 @@ class Lumen(Drawn, unittest.TestCase):
         shape = Image.new("L", (368, 368))
         for number, drawing in enumerate(ribbons, 1):
             ImageDraw.Draw(shape).polygon(lumen.outline(drawing), fill=number)
-        shape = numpy.array(shape)
-        top, left = shape[96, 96], shape[272, 96]
-        crossed, short = shape.copy(), shape.copy()
-        crossed[240:304, 64:128], short[200:240, 64:128] = top, 0     # at the lower left, where the left ribbon goes over the top one
-        self.assertNotEqual(top, left)
+        shape = numpy.pad(numpy.array(shape), 16)     # with a margin, so that the outer borders are looked at too
+        line = numpy.zeros(shape.shape, bool)
+        line[:-1] |= shape[:-1] != shape[1:]
+        line[:, :-1] |= shape[:, :-1] != shape[:, 1:]
+        inside = shape > 0
+        for way in (0, 1):
+            for by in range(-8, 9):
+                inside &= ~numpy.roll(line, by, way)
 
-        def far(values, shape):
-            """How far the colours are from one colour for each ribbon and one for the ground."""
-            return sum(((values[shape == n] - values[shape == n].mean(0)) ** 2).sum() for n in range(5))
+        def wrong(values):
+            """Where the picture is not the logo: a stretch of 16 of a border that shows no edge, and an edge inside a ribbon. Measured: at a border 28 or more, inside 46 or less."""
+            change = numpy.zeros(shape.shape)
+            change[2:-2, 2:-2] = numpy.maximum(abs(values[4:, 2:-2] - values[:-4, 2:-2]).sum(-1), abs(values[2:-2, 4:] - values[2:-2, :-4]).sum(-1))
+            near = numpy.maximum.reduce([numpy.roll(change, by, way) for way in (0, 1) for by in (-1, 0, 1)])
+            parts = [numpy.s_[y:y + 16, x:x + 16] for y in range(0, 400, 16) for x in range(0, 400, 16)]
+            lost = [("no edge", part[1].start, part[0].start) for part in parts if line[part].sum() >= 8 and near[part][line[part]].mean() < 15]
+            return lost + [("an edge", int(x), int(y)) for y, x in numpy.argwhere(inside & (change > 60))]
         for name in (f"lumen-{mode}{kind}.jpg" for kind in ("", "-phone") for mode in ("light", "dark")):
             there = committed(name)
             size, middle, high, _ = lumen.place(*there.size)
-            values = numpy.asarray(there.resize((368, 368), Image.Resampling.BOX, box=(middle - size / 2, high - size / 2, middle + size / 2, high + size / 2)), float)
-            for what, wrong in (("crosses the other way", crossed), ("a ribbon is cut short", short), ("seen in a mirror", shape[:, ::-1]), ("moved", numpy.roll(shape, 4, 1))):
-                self.assertGreater(far(values, wrong), far(values, shape), (name, what))
+            half = size / 368 * 200
+            values = numpy.asarray(there.resize((400, 400), Image.Resampling.BOX, box=(middle - half, high - half, middle + half, high + half)), float)
+            self.assertEqual(wrong(values), [], name)
+            self.assertTrue(wrong(values[:, ::-1]), name)
+            for turn in range(4):     # a quarter turn brings the next corner to the lower left: all four crossings, and both ends of each ribbon
+                turned, seen = numpy.rot90(shape, turn), numpy.rot90(values, turn)
+                for what, top, bottom, left, right, own, new in (("crosses the other way", 212, 320, 76, 148, (288, 112), (196, 112)), ("inner end cut short", 212, 258, 76, 148, (236, 112), (200, 200)), ("outer end cut short", 306, 361, 16, 56, (356, 76), (200, 200))):
+                    part, painted = numpy.s_[top:bottom, left:right], seen.copy()
+                    painted[part][(turned[part] == turned[own]) | (turned[part] == turned[new])] = seen[new]     # on top it has no shadow either
+                    self.assertTrue(wrong(numpy.rot90(painted, -turn)), (name, what, turn))
+
+    def test_the_floor_is_one_line_by_day_and_by_night(self):
+        from draw import lumen
+
+        def line(picture):
+            """The row between the logo and its mirror image where the ground changes most."""
+            size, middle, top, floor = lumen.place(*picture.size)
+            rows = numpy.asarray(picture.convert("L"), float)[:, int(middle - size / 4):int(middle + size / 4)].mean(1)
+            low, high, step = int(floor - .10 * picture.height), int(floor + .06 * picture.height), 10
+            return low + int(numpy.abs(rows[low + step:high + step] - rows[low - step:high - step]).argmax())
+        for kind in ("", "-phone"):
+            for mode in ("light", "dark"):
+                there = committed(f"lumen-{mode}{kind}.jpg")
+                self.assertLess(abs(line(there) - lumen.place(*there.size)[3]), 8, (mode, kind))
+                for way in (-36, 36):     # the ground alone, and not the logo
+                    moved = there.transform(there.size, Image.Transform.AFFINE, (1, 0, 0, 0, 1, -way))
+                    self.assertGreater(abs(line(moved) - lumen.place(*there.size)[3]), 24, (mode, kind, way))
 
     def corners(self, aside=0, down=0):
         """What ends the logo at the four sides, as places in a picture. Moved aside or down by a part of the picture, it is a logo that stands elsewhere."""
