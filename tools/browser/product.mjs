@@ -128,6 +128,22 @@ export default async function ({browser, engine, address, say, note}) {
     if (JSON.stringify(got.links) !== JSON.stringify([['light', 'day'], ['dark', 'night']].map(([m, day], n) => [want[n], `${id}-${m}-phone.jpg`, `${walls[id].title} for phones, ${day}`]))) say(`${engine}: the phone offers ${JSON.stringify(got.links)}`);
   };
   for (const id of ids) { await pick(id); await phoneShows(id); }
+  const was = page.viewportSize();     // the tiles: in one row up to six, else in two, and on a phone in two
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({width, height: 844});
+    const {rows, cut} = await page.evaluate(() => {
+      const rows = {}, cut = [];
+      for (const tile of document.querySelectorAll('.pick label')) {
+        const r = tile.getBoundingClientRect();
+        rows[Math.round(r.top)] = (rows[Math.round(r.top)] || 0) + 1;
+        if (r.left < 0 || r.right > innerWidth || r.width < 60 || tile.scrollWidth > tile.clientWidth) cut.push(tile.textContent.trim());
+      }
+      return {rows: Object.values(rows), cut};
+    });
+    const few = Math.ceil(ids.length / 2), want = width > 800 && ids.length <= 6 ? [ids.length] : [few, ids.length - few];
+    if (rows.join() !== want.join() || cut.length) say(`${engine}: at ${width} the tiles stand in rows of ${rows}, not ${want}${cut.length ? ', and these are cut off: ' + cut : ''}`);
+  }
+  await page.setViewportSize(was);
   if (tall && wide) {     // in a context of its own, because a browser keeps a picture that it has had
     const own = await browser.newContext({viewport: page.viewportSize(), colorScheme: 'light'}), on = await own.newPage(), at = '**/' + walls[tall].dark.phone;
     const change = async (id, done) => { await on.click(`.pick label:has([value=${id}])`); await on.waitForFunction(done, [id, walls[id].title], {timeout: 8000}); };

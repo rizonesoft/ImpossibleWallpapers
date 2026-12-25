@@ -34,6 +34,8 @@ The originals of Vesper, Tideglass and Faultline were enlarged from 1672 x 941 b
 | Strata, night | `#FFFFFF` | 18.1:1 |
 | Aurora, day | `#1B1B1B` | 11.2:1 |
 | Aurora, night | `#FFFFFF` | 17.0:1 |
+| Origami, day | `#1B1B1B` | 14.5:1 |
+| Origami, night | `#FFFFFF` | 15.2:1 |
 <!-- /made:labels -->
 
 Each picture is laid on a desktop in 17 views: whole, at Full HD, and filled, stretched, fitted, centred and tiled at 1024 x 768, 1920 x 1080 and 3840 x 2160. `python3 tools/views.py --out build/views` draws them into a new folder. It works in `build/.staging`, which is its own and is emptied by each run, and `build/` has to be a plain folder on the same disk. They are scaled as Impossible OS does it: with the box filter when stretched or fitted, and bilinear at Full HD and when filled. Two things are not measured: the ground beside a picture that does not fill the screen, because the desktop chooses its colour, and icons at the right, where the designs have their shapes. A desktop with icons there puts a ground behind the labels.
@@ -65,3 +67,7 @@ All five pairs were looked at in December 2026 in seven views each: whole, Full 
 ## What did the look at Aurora find?
 
 Looked at on 25 December 2026, by day and by night, at full size, in all 17 views and on the three phones. No seam, block or step was visible, and the ribbon stays whole in every cut and on every phone. Tiled, or centred on a small screen, a 4K original shows only its upper left or its middle: there the desktop has sky. A cut of a 4K original is saved finer than the others, because the grain that hides the squares of a JPEG gets lost on the way down.
+
+## What did the look at Origami find?
+
+Looked at on 25 December 2026, by day and by night, at full size, in all 17 views, on the three phones, and on the desktop of the website with its icons and its open window. No seam, block or step was visible. The first night was the day in dark, so it was drawn again with its lamp at the other side. The place where the folds meet stays in every cut and on every phone. The labels stand on one plane without a fold. Centred on a small screen or tiled, a 4K original shows little more than that plane: there the desktop is plain paper.

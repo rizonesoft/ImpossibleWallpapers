@@ -1057,6 +1057,213 @@
           "contrast": 17.0
         }
       }
+    },
+    {
+      "id": "origami",
+      "title": "Origami",
+      "line": "One sheet of paper, folded into large quiet planes.",
+      "about": "Warm white by day, with the light from the upper left. Graphite by night, with a lamp at the lower right, so other planes catch it. Drawn at 4K, with a tall picture for phones.",
+      "focus": [
+        72,
+        50
+      ],
+      "approved": "2026-12-25",
+      "phone": true,
+      "colours": [
+        "#f4efe6",
+        "#d8d0c4",
+        "#24262b"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/origami-light.jpg",
+          "sha256": "87b7bb52a17e9d9877f77cbfe37b290b5759333bb23628b879c87b15c423bfc9",
+          "bytes": 1784825,
+          "size": [
+            3840,
+            2160
+          ]
+        },
+        "2560": {
+          "path": "web/origami-light-2560.jpg",
+          "sha256": "a573be13e3b3860da3cc30c20fac946f97cc3c39e8d658b17cdc53abe86a1c38",
+          "bytes": 673467,
+          "of": "87b7bb52a17e9d9877f77cbfe37b290b5759333bb23628b879c87b15c423bfc9",
+          "size": [
+            2560,
+            1440
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "1920": {
+          "path": "web/origami-light-1920.jpg",
+          "sha256": "1a3486cdae87d252bdf0ca423d55f418759085ffab5d53771a7351d3c8e63e18",
+          "bytes": 345781,
+          "of": "87b7bb52a17e9d9877f77cbfe37b290b5759333bb23628b879c87b15c423bfc9",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/origami-light-laptop.jpg",
+          "sha256": "b1a4e268f5f3fa87b6015a3da6564afcb0f1bdee243192524d35b648bfa5ad5e",
+          "bytes": 610025,
+          "of": "87b7bb52a17e9d9877f77cbfe37b290b5759333bb23628b879c87b15c423bfc9",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/origami-light-tablet.jpg",
+          "sha256": "c0271cc675eadccd068aac849c743b9f8cdfc4ceec82ac5135e715d874d4c118",
+          "bytes": 513214,
+          "of": "87b7bb52a17e9d9877f77cbfe37b290b5759333bb23628b879c87b15c423bfc9",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/origami-light-640.jpg",
+          "sha256": "efdb81d145682eb5595a50a696d29af89ec239cc7e4a27ac6270f18af36cdc8f",
+          "bytes": 4933,
+          "of": "87b7bb52a17e9d9877f77cbfe37b290b5759333bb23628b879c87b15c423bfc9",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "phone": {
+          "path": "wallpapers/phone/origami-light.jpg",
+          "sha256": "6b0159c8cefd85fbbb85590efdd46df9d58410a38fd985d357813bd8484d9a0f",
+          "bytes": 971105,
+          "size": [
+            1440,
+            3120
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/origami-dark.jpg",
+          "sha256": "6d763451a066ea2b9bdb6e0518e61468af8266288f3acb2b58832a311dafd3b9",
+          "bytes": 1658507,
+          "size": [
+            3840,
+            2160
+          ]
+        },
+        "2560": {
+          "path": "web/origami-dark-2560.jpg",
+          "sha256": "06ec916429a61b6d5eb209ada7afe013bd5de6d4a5748e731200c269634ab72d",
+          "bytes": 575246,
+          "of": "6d763451a066ea2b9bdb6e0518e61468af8266288f3acb2b58832a311dafd3b9",
+          "size": [
+            2560,
+            1440
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "1920": {
+          "path": "web/origami-dark-1920.jpg",
+          "sha256": "ce9297fe49eb98f9c8bb466238d8e5139a1244feb74979b1b0ef82899069aa5e",
+          "bytes": 269092,
+          "of": "6d763451a066ea2b9bdb6e0518e61468af8266288f3acb2b58832a311dafd3b9",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/origami-dark-laptop.jpg",
+          "sha256": "f3471f89ae86b29b67b007c1db60d020f9f274cd20a8ed7d766dc50af3d440ac",
+          "bytes": 520781,
+          "of": "6d763451a066ea2b9bdb6e0518e61468af8266288f3acb2b58832a311dafd3b9",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/origami-dark-tablet.jpg",
+          "sha256": "44505c57cc4033ec9f7869b22d8523ca036953b5f5af4ee13c1eeeaf27b2ba6c",
+          "bytes": 438024,
+          "of": "6d763451a066ea2b9bdb6e0518e61468af8266288f3acb2b58832a311dafd3b9",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/origami-dark-640.jpg",
+          "sha256": "c4a89168f96f505f36bbe24b8aa8c7a26eefa87e3c0a0b730cfeaa6349dd0715",
+          "bytes": 4543,
+          "of": "6d763451a066ea2b9bdb6e0518e61468af8266288f3acb2b58832a311dafd3b9",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            72,
+            50
+          ]
+        },
+        "phone": {
+          "path": "wallpapers/phone/origami-dark.jpg",
+          "sha256": "c5a3459a7e19e9bb5367783fbc7f484134200df8a13a2eed59f7aebf09ab7502",
+          "bytes": 893221,
+          "size": [
+            1440,
+            3120
+          ]
+        }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 14.5
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 15.2
+        }
+      }
     }
   ]
 }
