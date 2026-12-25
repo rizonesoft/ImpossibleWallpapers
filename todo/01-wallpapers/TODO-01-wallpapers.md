@@ -365,7 +365,7 @@ The outside review (§1) found faults in `tools/common/`, which Impossible Icons
 - [ ] Adopt the answer to `1798143274963978-173098`, checks that pass without checking. Done when: `python3 tools/drift.py --live-only` without `--built` is refused, and a lost script address stops `tools/website.py`. Cheaper substitute: reading the code.
 - [ ] Adopt the answer to `1798143275025030-bb5a54`, the browser check and the menu. Done when: `tools/common/browser/check.mjs` works on two pages at a time and finds a lost picture below the fold, and Escape closes the menu. Cheaper substitute: a second copy of the check.
 - [ ] Adopt the answer to `1798145094070929-90e63d`, a trace of each scenario that fails. Done when: a `tools/browser/product.mjs` that says one fault leaves one trace that `npx playwright show-trace` opens, and a run without a fault leaves none. Cheaper substitute: the line of text alone.
-- [ ] Adopt the answer to `1798151217365504-ab18f5`, the token that travels with a redirect. Done when: a request of `tools/common/drift.py` that is sent on to another host carries no `Authorization`. Cheaper substitute: a list of trusted hosts beside it.
+- [x] Adopt the answer to `1798151217365504-ab18f5`, the token that travels with a redirect. Done when: a request of `tools/common/drift.py` that is sent on to another host carries no `Authorization`. Cheaper substitute: a list of trusted hosts beside it.
 - [ ] Commit: `family: the repaired shared tools`
 
 **Test checkpoint:** `bosun run -- python3 -m unittest discover -s tests` exits 0, and `python3 tools/drift.py` names `site kit` as `in step`.
