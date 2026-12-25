@@ -10,7 +10,7 @@ Each design is one idea in two lights. The night picture is not the day picture 
 | **Faultline** | Stone split by a vein of copper | The left; the surface is rough everywhere |
 | **Strata** | Six folded hills with gold rims | The sky, upper left |
 | **Aurora** | Northern light that comes from the horizon over low hills | The left half, all sky |
-| **Origami** | One sheet of paper in large folds, with no picture on it at all | The large plane at the left |
+| **Origami** | Folded paper, lit from the upper left by day and from the lower right by night | The left plane |
 
 ## Which one is best with many icons?
 

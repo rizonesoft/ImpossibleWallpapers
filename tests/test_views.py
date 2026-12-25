@@ -497,6 +497,9 @@ class Written(Folder):
         right = [p.read_bytes() for p in both]
         self.picture("dark", Image.new("RGB", SIZE, "#303030"))     # a new picture and its digest; the labels are the ones of the old picture
         old = [p.read_bytes() for p in both]
+        # tools/drift.py writes over a file only as git here has it
+        for words in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-qm", "all"]):
+            subprocess.run(["git", *words], cwd=self.root, check=True)
 
         def look(*words):
             done = subprocess.run([sys.executable, "-B", "tools/drift.py", "--report", "report", *words], cwd=self.root, capture_output=True, text=True)

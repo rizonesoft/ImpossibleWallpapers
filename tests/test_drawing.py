@@ -41,7 +41,7 @@ def away(one, other):
     """How far two pictures are from each other at the worst place, in levels, without their grain: means of 7 by 7 pixels."""
     apart = numpy.asarray(one, numpy.float32) - numpy.asarray(other, numpy.float32)
     for way in (0, 1):
-        run = numpy.cumsum(apart, way, numpy.float64)
+        run = numpy.cumsum(numpy.pad(apart, [(1, 0) if way == n else (0, 0) for n in (0, 1, 2)]), way, numpy.float64)
         apart = (run[7:] - run[:-7] if way == 0 else run[:, 7:] - run[:, :-7]) / 7
     return float(numpy.abs(apart).max())
 
@@ -51,6 +51,15 @@ def edges(picture):
     grey = numpy.asarray(picture.convert("L").resize((picture.width // 12, picture.height // 12), Image.Resampling.BOX), float)
     much = numpy.hypot(*numpy.gradient(grey))
     return much > numpy.percentile(much, 90)
+
+
+class Measures(unittest.TestCase):
+    def test_one_changed_row_at_the_edge_is_seen(self):
+        black = Image.new("RGB", (8, 8))
+        for box in ((0, 0, 8, 1), (0, 7, 8, 8), (0, 0, 1, 8), (7, 0, 8, 8)):
+            other = black.copy()
+            other.paste((255, 255, 255), box)
+            self.assertAlmostEqual(away(black, other), 255 / 7, 3, box)
 
 
 class Drawn:
@@ -89,7 +98,7 @@ class Drawn:
             # In its own place it fits best, and not a little beside it.
             near, far = edges(day)[2:-2, 2:-2], edges(night)
             fits = {(down, across): (near & numpy.roll(far, (down, across), (0, 1))[2:-2, 2:-2]).sum() for down in (-1, 0, 1) for across in (-1, 0, 1)}
-            self.assertEqual(max(fits, key=fits.get), (0, 0), (self.design, kind, fits))
+            self.assertGreater(fits.pop((0, 0)), max(fits.values()), (self.design, kind, fits))
             # The day made darker keeps the order of light and dark everywhere. A night of its own does not.
             a, b = (numpy.asarray(p.convert("L").resize((64, 64)), float).ravel() for p in (day, night))
             self.assertLess(numpy.corrcoef(a, b)[0, 1], .9, (self.design, kind))
@@ -123,8 +132,9 @@ class Origami(Drawn, unittest.TestCase):
             far = numpy.linalg.solve(numpy.stack([ways[0], -ways[1]], 1), [bx - ax, by - ay])[0]
             return (ax + far * ways[0][0]) * high / wide + .5, ay + far * ways[0][1] + .5
         self.assertIsNone(self.inside(meet))
-        self.assertIn("wide at", self.inside(lambda wide, high: (.97, .5)))     # at the edge a cut loses it
-        self.assertIn("-phone at", self.inside(lambda wide, high: (.05, .5) if high > wide else (.7, .5)))
+        # Places that the whole picture shows well, and that one cut loses.
+        self.assertRegex(self.inside(lambda wide, high: (.23, .5)), r"wide at \(1920, 1440\)")
+        self.assertRegex(self.inside(lambda wide, high: (.5, .17)), r"-phone at \(1080, 1920\)")
 
 
 class Every(unittest.TestCase):

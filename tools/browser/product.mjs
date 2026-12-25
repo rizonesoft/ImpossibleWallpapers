@@ -113,9 +113,10 @@ export default async function ({browser, engine, address, say, note}) {
   const pick = async id => { await page.click(`.pick label:has([value=${id}])`); await shows(id); };
   const phoneShows = async (id, on = page) => {
     const want = ['light', 'dark'].map(m => '/' + (walls[id][m].phone ?? walls[id][m].tablet)), has = !!walls[id].light.phone;
+    await on.locator('.pho').first().scrollIntoViewIfNeeded();     // its pictures are lazy: they come when a visitor comes near
+    await on.waitForFunction(() => [...document.querySelectorAll('.pho img')].every(i => i.complete && i.naturalWidth), null, {timeout: 8000}).catch(() => say(`${engine}: the phone stays empty for ${id}`));
     const got = await on.evaluate(async () => {
       const images = [...document.querySelectorAll('.pho img')], at = images[0].getBoundingClientRect(), seen = i => i.getClientRects().length > 0;
-      await Promise.all(images.map(i => i.decode()));
       return {src: images.map(i => i.getAttribute('src')), size: images.map(i => `${i.naturalWidth} x ${i.naturalHeight}`), cut: Math.max(...images.map(i => Math.abs(i.naturalWidth / i.naturalHeight - at.width / at.height))),
         middle: images.every(i => getComputedStyle(i).objectPosition === '50% 50%'), wide: seen(document.getElementById('wide')), links: [...document.querySelectorAll('#tall a')].filter(seen).map(a => [a.getAttribute('href'), a.download, a.getAttribute('aria-label')]), text: document.getElementById('tall').textContent};
     });
@@ -132,13 +133,17 @@ export default async function ({browser, engine, address, say, note}) {
   for (const width of [390, 1280]) {
     await page.setViewportSize({width, height: 844});
     const {rows, cut} = await page.evaluate(() => {
-      const rows = {}, cut = [];
+      const rows = new Map(), cut = [];
       for (const tile of document.querySelectorAll('.pick label')) {
         const r = tile.getBoundingClientRect();
-        rows[Math.round(r.top)] = (rows[Math.round(r.top)] || 0) + 1;
-        if (r.left < 0 || r.right > innerWidth || r.width < 60 || tile.scrollWidth > tile.clientWidth) cut.push(tile.textContent.trim());
+        rows.set(Math.round(r.top), (rows.get(Math.round(r.top)) || 0) + 1);
+        const text = document.createRange();
+        text.selectNodeContents(tile.lastChild);     // the name, below its picture and inside its tile
+        const name = text.getBoundingClientRect(), above = tile.querySelector('span').getBoundingClientRect().bottom;
+        const out = name.height < 10 || name.top < above || name.bottom > r.bottom + 1 || name.left < r.left - 1 || name.right > r.right + 1;
+        if (out || r.left < 0 || r.right > innerWidth || r.width < 60 || tile.scrollWidth > tile.clientWidth) cut.push(tile.textContent.trim());
       }
-      return {rows: Object.values(rows), cut};
+      return {rows: [...rows.values()], cut};
     });
     const few = Math.ceil(ids.length / 2), want = width > 800 && ids.length <= 6 ? [ids.length] : [few, ids.length - few];
     if (rows.join() !== want.join() || cut.length) say(`${engine}: at ${width} the tiles stand in rows of ${rows}, not ${want}${cut.length ? ', and these are cut off: ' + cut : ''}`);
