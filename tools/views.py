@@ -21,7 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, suppress
 from io import BytesIO
 from pathlib import Path
@@ -239,14 +239,19 @@ def folder(root, place):
     try:
         there.parent.mkdir(parents=True, exist_ok=True)
         for left in there.parent.glob(f"{HALF}*"):     # of a run that was killed; one runs at a time, and a folder of anybody else has no such mark
-            if (left / HALF).is_file():
-                shutil.rmtree(left)
+            if (left / HALF).is_file():     # the mark goes last, so clearing that breaks off as well is done again
+                for one in left.iterdir():
+                    if one.name != HALF:
+                        one.unlink()
+                (left / HALF).unlink()
+            with suppress(OSError):     # only an empty one goes
+                left.rmdir()
         made = Path(tempfile.mkdtemp(prefix=HALF, dir=there.parent))
         (made / HALF).touch()
         yield made
-        (made / HALF).unlink()
         made.chmod(0o755)
         made.rename(there)
+        (there / HALF).unlink()     # last: without the mark the next run would not know a half folder
     except BaseException:
         if made:
             shutil.rmtree(made, ignore_errors=True)
@@ -330,11 +335,12 @@ def same(listed, root, commit, shown=None):
         times = detail(new, old.size) / max(0.1, detail(enlarged(old, new.size), old.size))     # a plain picture has none at all
         return None, f"{path}: {value:.2g} apart, {f'{times:.1f} times the detail of an enlarged file' if times >= 1.25 else 'no more detail than an enlarged file'}"
     with ThreadPoolExecutor(2) as pool:
-        seen = []
-        for one in pool.map(look, [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]):
-            seen.append(one)
-            if sys.stderr.isatty():     # somebody waits
-                print(f"{len(seen)} of {2 * len(listed['pairs'])}: {one[0] or one[1]}", file=sys.stderr)
+        each = [pool.submit(look, (p["id"], mode)) for p in listed["pairs"] for mode in ("light", "dark")]
+        if sys.stderr.isatty():     # somebody waits, and is told of each as it is done
+            for number, done in enumerate(as_completed(each), 1):
+                fault, line = done.result()
+                print(f"{number} of {len(each)}: {fault or line}", file=sys.stderr)
+        seen = [one.result() for one in each]
     here = {f"wallpapers/{p['id']}-{mode}.jpg" for p in listed["pairs"] for mode in ("light", "dark")}
     gone = sorted(path for path in held if path.endswith(".jpg") and path not in here)
     return [fault for fault, _ in seen if fault] + [f"{path} is in {commit}, and not here" for path in gone], [line for _, line in seen if line]

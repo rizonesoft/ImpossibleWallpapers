@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
@@ -478,6 +479,48 @@ class Surface(Folder):
         Image.new("RGB", (8, 8)).save(self.root / "samples/small.jpg")
         self.assertEqual(self.go("--surface", "samples/small.jpg", "--faults", "build/small")[0], 1)     # too small to have a place
 
+    def test_a_run_that_is_killed_anywhere_is_cleared_by_the_next(self):
+        """Killed at each call that changes the disk, once while it makes the folder and once more while it clears what is left."""
+        class Killed(BaseException):
+            pass
+        few = Image.new("RGB", (64, 64))
+        few.paste("#FFFFFF", (30, 0, 64, 64))
+        build, here = self.root / "build", {"one.png": few, "two.png": few}
+
+        def make(at):
+            """at: the call that never happens. Nothing after it does either: the process is gone, so nothing is cleaned."""
+            left = [at]
+
+            def dying(real):
+                def call(*words, **more):
+                    if left[0] <= 0:
+                        raise Killed
+                    left[0] -= 1
+                    return real(*words, **more) if left[0] else (_ for _ in ()).throw(Killed())
+                return call
+            with mock.patch.object(Path, "unlink", dying(Path.unlink)), mock.patch.object(Path, "rename", dying(Path.rename)), mock.patch.object(Path, "touch", dying(Path.touch)), \
+                    mock.patch.object(Image.Image, "save", dying(Image.Image.save)), mock.patch.object(views.shutil, "rmtree", dying(shutil.rmtree)), mock.patch.object(Path, "rmdir", dying(Path.rmdir)):
+                try:
+                    with views.folder(self.root, "build/new") as made:
+                        for name, picture in here.items():
+                            picture.save(made / name)
+                    return True
+                except Killed:
+                    return False
+        first = 1
+        while not make(first):
+            again = 1
+            while not (build / "new").exists() and not make(again):
+                again += 1
+                self.assertLess(again, 30)
+            if (build / "new").exists() and (build / "new" / views.HALF).exists():     # whole, only the mark was left
+                (build / "new" / views.HALF).unlink()
+            self.assertEqual(sorted(p.name for p in (build / "new").iterdir()), ["one.png", "two.png"], first)
+            self.assertEqual([p.name for p in build.iterdir()], ["new"], first)
+            shutil.rmtree(build)
+            first += 1
+        self.assertGreater(first, 4)
+
     def test_a_bad_file_is_refused_by_every_command(self):
         sound = original("silk-dark")
         out = BytesIO()
@@ -543,7 +586,18 @@ class Surface(Folder):
             subprocess.run(["git", *words], cwd=self.root, check=True)
         with mock.patch.object(sys, "argv", ["views.py", "--same"]), redirect_stderr(Terminal()) as said, redirect_stdout(StringIO()):
             self.assertEqual(views.main(), 0)
-        self.assertEqual(said.getvalue(), "".join(f"{n} of 2: wallpapers/{self.name}-{mode}.jpg: 0 apart, as large as before\n" for n, mode in ((1, "light"), (2, "dark"))))
+        self.assertEqual(sorted(line.partition(": ")[2] for line in said.getvalue().splitlines()), [f"wallpapers/{self.name}-{mode}.jpg: 0 apart, as large as before" for mode in ("dark", "light")])
+        self.assertEqual([line[:6] for line in said.getvalue().splitlines()], ["1 of 2", "2 of 2"])
+        real, second, told = views.original, threading.Event(), Terminal()
+
+        def slow(listed, root, name, mode):     # the first one waits until the second was told
+            if mode == "light":
+                self.assertTrue(second.wait(60), "the second was not told while the first was at work")
+            return real(listed, root, name, mode)
+        told.write = lambda words: (StringIO.write(told, words), "-dark.jpg" in words and second.set())[0]
+        with mock.patch.object(sys, "argv", ["views.py", "--same"]), mock.patch.object(views, "original", slow), redirect_stderr(told), redirect_stdout(StringIO()):
+            self.assertEqual(views.main(), 0)
+        self.assertRegex(told.getvalue(), rf"^1 of 2: wallpapers/{self.name}-dark.jpg")
 
     def test_a_file_is_named_inside_this_folder(self):
         for path in ("../picture.jpg", "/etc/hostname", "wallpapers/../../x.jpg"):
