@@ -38,7 +38,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [x] |
 | 4 | §4 | Room for originals at 4K, and tools that compare and show | §3 | [x] |
 | 5 | §5 | Room for tall pictures, made for phones | §4 | [x] |
-| 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [ ] |
+| 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [x] |
 | 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [ ] |
 | 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [ ] |
 | 9 | §9 | Pictures that follow the day | §4 | [ ] |
@@ -233,9 +233,12 @@ A curtain of light over a low horizon: cold green and violet by night, a pale mo
 - [x] Add it to `manifest.json` with `"phone": true`, its colours and its focus, and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0; the laptop and the tablet cut keep the ribbon; the website offers the originals at 3840 x 2160, the cut at 2560 x 1440 and the tall ones; no other design changes a byte; `README.md` counts Aurora and shows it; and the browser check, on a website built for it, finds the phone of every design right, Aurora with its tall pictures. The tiles stand in full rows at 390 and 1280 pixels. Cheaper substitute: files without a row.
 - [x] Look at it in all views of `tools/views.py --out`, and measure its labels. Done when: `docs/quality.md` holds the label and its contrast for both lights and says what the look found, and `docs/sizes.md` says which design has a 4K original and tall pictures. Cheaper substitute: the whole picture alone.
 - [x] Show it on the existing private page "Impossible Wallpapers progress": first, large, by day and by night, with the commit that brought its files, which is pushed first, and every older entry kept. Done when: the page, read back, has both pictures and that commit, and is private. Cheaper substitute: a file that the operator has to find.
-- [ ] Commit: `wallpapers: Aurora, for the day and for the night`
+- [x] Commit: `wallpapers: Aurora, for the day and for the night`
 
 **Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --check` exit 0, `python3 -m unittest tests.test_wallpapers tests.test_drawing tests.test_release` exits 0 and fails when one of the new files is changed, and `python3 tools/website.py --out build/site`, into a folder that was not there, and `tools/common/browser/all.sh build/site` exit 0.
+
+> **Verified:** 2026-12-25 | §6 | f55ce7de1020236ea189f1503c2b7d3a2bb3f6d9
+> **Review:** `docs/reviews/d01-t01-s6.json`
 
 ## 7. Origami, folded planes of one sheet
 
