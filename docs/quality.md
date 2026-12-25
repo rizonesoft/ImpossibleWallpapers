@@ -2,7 +2,7 @@
 
 | What | Has to be |
 | --- | --- |
-| Original | 2560 x 1440 or larger, JPEG, no turned or tagged picture |
+| Original | 2560 x 1440 or larger, 16:9, both lights the same size, JPEG, no turned or tagged picture |
 | Pair | The same composition for the day and for the night |
 | Surface | No seam, no 8-pixel blocks, no steps in a soft gradient, seen at full size |
 | Edge | Nothing cut off that looks like a mistake |
@@ -43,7 +43,11 @@ Each picture is laid on a desktop in 17 views: whole, at Full HD, and filled, st
 
 Faultline is grain everywhere. A seam of 4 levels hides in it, and so do steps once the picture is saved, from the measure and from the eye.
 
-A fault is named with its place: the picture, the view, the icon and the pixel for a label, the column or the row for a seam, and the first pixel for steps. `python3 tools/views.py --surface wallpapers/silk-dark.jpg` looks at one file.
+A fault is named with its place: the picture, the view, the icon and the pixel for a label, the column or the row for a seam, and the first pixel for steps. `python3 tools/views.py --surface wallpapers/silk-dark.jpg` looks at one file. With `--faults build/faults`, `--check`, `--surface` and `--same` also cut out each place, 256 pixels wide and high, into that new folder; the name of a file says the picture, the view, the fault and the pixel.
+
+## Is a new original still the same picture?
+
+`python3 tools/views.py --same v1.0.0` compares each original with the one of that commit; without a commit it takes the last one. The new one is scaled to the old size, and the worst square of 16 pixels decides. A file that was only enlarged is 1 to 4 levels of 255 away, one with a part moved by 8 pixels 42 at least, and the limit is 12. For a larger original it also says how much detail stands there that the old size cannot hold, as a multiple of what an enlarged file has; below 1.25 it says that there is no more. A design that the commit does not have is named and passes, and one that is gone since is a fault. Each command ends with 0 when all is well, 1 for a fault and 2 when it cannot measure.
 
 ## What did the first look find?
 

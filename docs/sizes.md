@@ -2,7 +2,8 @@
 
 | File | Pixels | Shape | For |
 | --- | --- | --- | --- |
-| `wallpapers/<design>-<light or dark>.jpg` | 2560 x 1440 | 16:9 | The original; monitors |
+| `wallpapers/<design>-<light or dark>.jpg` | 2560 x 1440 or larger | 16:9 | The original; monitors |
+| `web/<design>-<light or dark>-2560.jpg` | 2560 x 1440 | 16:9 | Monitors, when the original is larger |
 | `web/<design>-<light or dark>-1920.jpg` | 1920 x 1080 | 16:9 | Full HD monitors |
 | `web/<design>-<light or dark>-laptop.jpg` | 2304 x 1440 | 16:10 | Most laptops |
 | `web/<design>-<light or dark>-tablet.jpg` | 1920 x 1440 | 4:3 | Tablets |
@@ -14,7 +15,11 @@ The laptop and the tablet file keep the whole height and lose a part of the side
 
 ## Is there a larger one?
 
-Not yet. Nothing here is enlarged: a picture is either drawn at a size or cut from a larger one. On a 4K monitor the original is shown at one and a half times its size.
+Not yet. On a 4K monitor an original of 2560 x 1440 is shown at one and a half times its size. [`manifest.json`](../manifest.json) has the `size` of every file.
+
+## Was anything enlarged?
+
+Three designs, before they came here: Vesper, Tideglass and Faultline were made at 1672 x 941 and enlarged to 2560 x 1440 on 12 December 2026. Of Silk and Strata only the files at 2560 x 1440 are known. The cuts are never enlarged: each is as large as the part of the original it shows, or smaller.
 
 ## How are the cuts made?
 

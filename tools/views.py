@@ -5,6 +5,10 @@
     python3 tools/views.py --write             measure again and write the labels into both
     python3 tools/views.py --surface [files]   only the surface, of the originals or of these JPEGs of this folder
     python3 tools/views.py --out build/views   draw the views, to look at
+    python3 tools/views.py --same [commit]     each original still is the picture of that commit (HEAD), and how much sharper it is
+
+With --faults build/faults, --check, --surface and --same also cut out the place of each fault into that new folder, at its own
+size; --same puts the old picture, enlarged, and the difference beside it.
 
 A desktop shows a picture whole, at Full HD, filled, stretched, fitted, centred or tiled. In each view the worst pixel under
 the first five icons at the left says how well a white and a dark label can be read, without a shadow. The better one goes
@@ -14,14 +18,16 @@ not fill the screen the desktop chooses the colour, so that is not measured.
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
+from contextlib import contextmanager, suppress
+from io import BytesIO
 from pathlib import Path
 
 import numpy
-from PIL import Image
+from PIL import Image, ImageChops
 
 import cuts
 from common.readme import renew
@@ -36,6 +42,8 @@ LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
+SHOWN = 256     # pixels on a side, of the place of a fault that is cut out
+APART = 12     # levels of 255 between an original and the one it replaces, in the worst cell of 16 pixels
 
 
 def lay(size, screen, way):
@@ -108,20 +116,26 @@ def lowest(picture):
 
 
 def label(picture):
-    """({"colour": the better label, "contrast": its lowest}, what is wrong with it or None)"""
+    """({"colour": the better label, "contrast": its lowest}, what is wrong with it or None, [(view, what, pixel)] of the fault)"""
     worst = lowest(picture)
     colour = max(worst, key=lambda name: worst[name][0])
     cut = lambda value: int(value * 10 + 1e-9) / 10     # never rounded up to a pass
     if worst[colour][0] >= READABLE:
-        return {"colour": colour, "contrast": cut(worst[colour][0])}, None
+        return {"colour": colour, "contrast": cut(worst[colour][0])}, None, []
     places = " and ".join(f"a {LABELS[name]} one reaches {cut(ratio)}:1 at {x}, {y} under icon {icon} in {view}" for name, (ratio, (x, y), icon, view) in worst.items())
-    return None, f"has no label that can be read everywhere: {places}, not {READABLE}:1"
+    return None, f"has no label that can be read everywhere: {places}, not {READABLE}:1", [(view, f"{LABELS[name]}-label", at) for name, (_, at, _, view) in worst.items()]
+
+
+def cells(values, side):
+    """The mean of each square with this side. What is left over at the right and at the bottom counts to no square."""
+    high, wide = (n // side for n in values.shape[:2])
+    return values[:high * side, :wide * side].reshape(high, side, wide, side, -1).mean((1, 3))
 
 
 def surface(picture):
-    """How much each fault of a surface shows, and where: {name: (value, place)}."""
+    """How much each fault of a surface shows, and where: {name: (value, place in words, a pixel where it is seen)}."""
     grey = numpy.asarray(picture.convert("L"), dtype=numpy.int16)
-    found = dict.fromkeys(LIMITS, (0.0, ""))
+    found, side = dict.fromkeys(LIMITS, (0.0, "", (0, 0))), SMALLEST
     for one, way, line in ((grey, "across", "column"), (grey.T, "down", "row")):
         d = numpy.diff(one, axis=1)
         soft = numpy.abs(d)
@@ -134,18 +148,24 @@ def surface(picture):
         level = lambda at: numpy.logical_and.reduce([quiet[:, at + k:at + k + n] for k in range(5)]) & (numpy.abs(one[:, at:at + n] - one[:, at + 5:at + 5 + n]) <= 1)
         step = level(0) & (soft[:, 5:5 + n] >= 4) & (soft[:, 5:5 + n] <= 16) & level(6)
         y, x = numpy.unravel_index(step.argmax(), step.shape)
-        first = (x + 6, y) if way == "across" else (y, x + 6)
-        for name, value, place in (("blocks", mean(at) / max(0.05, mean(~at)), way), ("a seam", jumps.max(), f"at {line} {int(jumps.argmax()) + 1}"),
-                                   ("steps", 100 * step.mean(), f"{way}, the first at {int(first[0])}, {int(first[1])}")):
-            found[name] = max(found[name], (float(value), place))
+        most = cells(numpy.where(at, 7, -1) * (soft * calm), side - 1)[..., 0]     # where the grid stands out
+        seam = int(jumps.argmax())
+        row = cells(numpy.abs(d[:, seam:seam + 1] - numpy.median(d[:, seam])).repeat(side - 1, 1), side - 1)[:, 0, 0].argmin()     # where the seam is as clear as anywhere
+        middle = lambda n: int(n) * (side - 1) + side // 2
+        turn = lambda x, y: (int(x), int(y)) if way == "across" else (int(y), int(x))
+        by, bx = numpy.unravel_index(most.argmax(), most.shape)
+        first = turn(x + 6, y)
+        for name, value, place, pixel in (("blocks", mean(at) / max(0.05, mean(~at)), way, turn(middle(bx), middle(by))), ("a seam", jumps.max(), f"at {line} {seam + 1}", turn(seam + 1, middle(row))),
+                                          ("steps", 100 * step.mean(), f"{way}, the first at {first[0]}, {first[1]}", first)):
+            found[name] = max(found[name], (float(value), place, pixel))
     return found
 
 
 def flaws(picture):
-    """What is wrong with the surface, in words. The limits lie between the originals and what was spoilt on purpose: docs/quality.md."""
+    """[(what is wrong with the surface, its name, a pixel where it is seen)]. The limits lie between the originals and what was spoilt on purpose: docs/quality.md."""
     if min(picture.size) < SMALLEST:
-        return ["is {} x {}, too small to be measured: {} pixels on each side at least".format(*picture.size, SMALLEST)]
-    return [f"has {name} {place} ({value:.3g}, the limit is {LIMITS[name]})" for name, (value, place) in surface(picture).items() if value > LIMITS[name]]
+        return [("is {} x {}, too small to be measured: {} pixels on each side at least".format(*picture.size, SMALLEST), "size", (0, 0))]
+    return [(f"has {name} {place} ({value:.3g}, the limit is {LIMITS[name]})", name.removeprefix("a "), pixel) for name, (value, place, pixel) in surface(picture).items() if value > LIMITS[name]]
 
 
 def original(listed, root, name, mode):
@@ -161,12 +181,36 @@ def original(listed, root, name, mode):
     return path, picture
 
 
-def measure(listed, root, read=True):
-    """({design: {light or dark: its label}}, what is wrong with a label, what is wrong with a surface). read: with the labels."""
+def around(picture, x, y):
+    left, top = (max(0, min(at - SHOWN // 2, whole - SHOWN)) for at, whole in zip((x, y), picture.size))
+    return picture.crop((left, top, min(left + SHOWN, picture.width), min(top + SHOWN, picture.height)))
+
+
+def places(name, picture, where):
+    """{name of a file: the place of a fault at its own size}. where: [(view, what, pixel)]."""
+    if not where:
+        return {}
+    drawn, wanted = {}, {view for view, _, _ in where}
+    for view, shown, _, _ in views(picture):
+        if view in wanted:
+            drawn[view] = shown
+        if len(drawn) == len(wanted):     # "whole" comes first, and the others are drawn for nothing then
+            break
+    found = {}
+    for view, what, (x, y) in where:
+        found[f"{name}-{view}-{what}-{x}-{y}.png"] = around(drawn[view], x, y)
+    return found
+
+
+def measure(listed, root, read=True, shown=None):
+    """({design: {light or dark: its label}}, what is wrong with a label, what is wrong with a surface). read: with the labels. shown: takes the places of the faults."""
     def look(one):
         path, picture = original(listed, root, *one)
-        good, bad = label(picture) if read else (None, None)
-        return good, [f"{path} {bad}"] if bad else [], [f"{path} {flaw}" for flaw in flaws(picture)]
+        good, bad, where = label(picture) if read else (None, None, [])
+        found = flaws(picture)
+        if shown is not None:
+            shown.update(places("-".join(one), picture, where + [("whole", what, at) for _, what, at in found if what != "size"]))
+        return good, [f"{path} {bad}"] if bad else [], [f"{path} {words}" for words, _, _ in found]
     each = [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]
     with ThreadPoolExecutor(2) as pool:
         seen = []
@@ -180,30 +224,95 @@ def measure(listed, root, read=True):
     return found, [f for _, faults, _ in seen for f in faults], [f for _, _, faults in seen for f in faults]
 
 
-def out(listed, root, place):
-    """Every view of every picture, in a new folder, whole or not at all."""
+@contextmanager
+def folder(root, place):
+    """A new folder under build/, there whole or not at all."""
     there = inside(root, str(place), "build")
     if there.exists():
-        raise Refused(f"{place} exists already; the views are drawn into a new folder")
-    new, count, made = [p for p in there.parents if not p.exists()], 0, None
+        raise Refused(f"{place} exists already; name a new folder")
+    new, made = [p for p in there.parents if not p.exists()], None
     try:
         there.parent.mkdir(parents=True, exist_ok=True)
         made = Path(tempfile.mkdtemp(prefix=".views-", dir=there.parent))
-        for pair in listed["pairs"]:
-            for mode in ("light", "dark"):
-                for view, picture, _, _ in views(original(listed, root, pair["id"], mode)[1]):
-                    picture.save(made / f"{pair['id']}-{mode}-{view}.png", compress_level=1)
-                    count += 1
+        yield made
         made.chmod(0o755)
         made.rename(there)
     except BaseException:
         if made:
             shutil.rmtree(made, ignore_errors=True)
-        for folder in new:     # the innermost first; one that somebody else uses by now stays
+        for one in new:     # the innermost first; one that somebody else uses by now stays
             with suppress(OSError):
-                folder.rmdir()
+                one.rmdir()
         raise
+
+
+def out(listed, root, place):
+    """Every view of every picture, in a new folder."""
+    count = 0
+    with folder(root, place) as made:
+        for pair in listed["pairs"]:
+            for mode in ("light", "dark"):
+                for view, picture, _, _ in views(original(listed, root, pair["id"], mode)[1]):
+                    picture.save(made / f"{pair['id']}-{mode}-{view}.png", compress_level=1)
+                    count += 1
     return count
+
+
+def apart(new, old):
+    """(how far the picture is from the one it replaces, in the worst cell of 16 pixels; the middle of that cell in the new one)"""
+    each = numpy.abs(numpy.asarray(new.resize(old.size, Image.Resampling.LANCZOS), numpy.int16) - numpy.asarray(old, numpy.int16))
+    worst = cells(each, 16).max(2)
+    y, x = numpy.unravel_index(worst.argmax(), worst.shape)
+    return float(worst[y, x]), tuple(int((n * 16 + 8) * a / b) for n, a, b in zip((x, y), new.size, old.size))
+
+
+def detail(picture, size):
+    """What stands in the picture that this smaller size cannot hold, where there is most of it, in levels."""
+    grey = picture.convert("L")
+    above = numpy.asarray(grey, numpy.float32) - numpy.asarray(grey.resize(size, Image.Resampling.LANCZOS).resize(grey.size, Image.Resampling.LANCZOS), numpy.float32)
+    return float(numpy.percentile(numpy.sqrt(cells(above * above, 32)), 99))
+
+
+def enlarged(picture, size):
+    """Only made larger, and saved as an original is."""
+    out = BytesIO()
+    picture.resize(size, Image.Resampling.BICUBIC).save(out, "JPEG", quality=95, subsampling=0)
+    return Image.open(out).convert("RGB")
+
+
+def same(listed, root, commit, shown=None):
+    """(what is another picture than at that commit or gone since, a line for each original). shown: takes the places of the faults."""
+    git = lambda *words: subprocess.run(["git", *words], cwd=root, capture_output=True)
+    at = git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}").stdout.decode().strip()
+    if not at:
+        raise Refused(f"{commit!r} is no commit of this repository")
+
+    def look(one):
+        path, new = original(listed, root, *one)
+        if not git("ls-tree", "--name-only", at, "--", path).stdout:
+            return None, f"{path}: not in {commit}, so there is nothing to compare"
+        held = git("show", f"{at}:{path}")
+        if held.returncode:
+            raise Refused(f"{path} cannot be read in {commit}: {held.stderr.decode(errors='replace').strip()}")
+        old = cuts.picture(BytesIO(held.stdout), f"{path} of {commit}")
+        if new.width * old.height != new.height * old.width or new.width < old.width:
+            return "{} is {} x {}, and {} x {} in {}".format(path, *new.size, *old.size, commit), None
+        value, place = apart(new, old)
+        if value > APART:
+            if shown is not None:
+                here, there = around(new, *place), around(old.resize(new.size, Image.Resampling.BICUBIC), *place)
+                for what, picture in (("new", here), ("old", there), ("difference", ImageChops.difference(here, there))):
+                    shown[f"{'-'.join(one)}-{what}-{place[0]}-{place[1]}.png"] = picture
+            return f"{path} is another picture than in {commit}: {value:.3g} apart at {place[0]}, {place[1]}, the limit is {APART}", None
+        if new.size == old.size:
+            return None, f"{path}: {value:.2g} apart, as large as before"
+        times = detail(new, old.size) / detail(enlarged(old, new.size), old.size)
+        return None, f"{path}: {value:.2g} apart, {f'{times:.1f} times the detail of an enlarged file' if times >= 1.25 else 'no more detail than an enlarged file'}"
+    with ThreadPoolExecutor(2) as pool:
+        seen = list(pool.map(look, [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]))
+    here = {f"wallpapers/{p['id']}-{mode}.jpg" for p in listed["pairs"] for mode in ("light", "dark")}
+    gone = [path for path in git("ls-tree", "-r", "-z", "--name-only", at, "--", "wallpapers/").stdout.decode().split("\0") if path.endswith(".jpg") and path not in here]
+    return [fault for fault, _ in seen if fault] + [f"{path} is in {commit}, and not here" for path in gone], [line for _, line in seen if line]
 
 
 def differences(name, here, right):
@@ -239,17 +348,35 @@ def main():
     what.add_argument("--write", action="store_true")
     what.add_argument("--surface", nargs="*", metavar="FILE")
     what.add_argument("--out", type=Path)
+    what.add_argument("--same", nargs="?", const="HEAD", metavar="COMMIT")
+    parser.add_argument("--faults", type=Path, metavar="FOLDER")
     given = parser.parse_args()
+    if given.faults and (given.write or given.out):
+        parser.error("--faults goes with --check, --surface or --same")
     try:
+        if given.faults and inside(ROOT, str(given.faults), "build").exists():     # before a minute of measuring
+            raise Refused(f"{given.faults} exists already; name a new folder")
+        shown = {} if given.faults else None
         if given.surface:
-            found = [f"{path} {flaw}" for path in given.surface for flaw in flaws(cuts.picture(inside(ROOT, path, "."), path))]
+            found = []
+            for path in given.surface:
+                picture = cuts.picture(inside(ROOT, path, "."), path)
+                bad = flaws(picture)
+                found += [f"{path} {words}" for words, _, _ in bad]
+                if shown is not None:
+                    shown.update(places(path.removesuffix(".jpg").replace("/", "-"), picture, [("whole", what, at) for _, what, at in bad if what != "size"]))
             done = f"{len(given.surface)} surfaces are sound"
         elif given.out:
             print(f"{out(cuts.read(ROOT), ROOT, given.out)} views in {given.out}")
             return 0
+        elif given.same:
+            found, lines = same(cuts.read(ROOT), ROOT, given.same, shown)
+            done = "\n".join(lines)
+            if found and lines:
+                print(done)
         else:
             listed = cuts.read(ROOT)
-            seen, unread, found = measure(listed, ROOT, given.surface is None)
+            seen, unread, found = measure(listed, ROOT, given.surface is None, shown)
             done = f"{2 * len(seen)} surfaces are sound"
             if given.surface is None:
                 found = unread + found
@@ -265,6 +392,11 @@ def main():
                         cuts.place(ROOT / "manifest.json", lambda beside: beside.write_text(json.dumps(listed, indent=2) + "\n"))
                     if given.write and new != old:
                         cuts.place(ROOT / "docs/quality.md", lambda beside: beside.write_text(new))
+        if shown:
+            with folder(ROOT, given.faults) as made:
+                for name, picture in shown.items():
+                    picture.save(made / name)
+            found.append(f"{len(shown)} places in {given.faults}")
     except (Refused, OSError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2

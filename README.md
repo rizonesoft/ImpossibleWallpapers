@@ -39,7 +39,7 @@
 ## Which designs are there?
 
 <!-- made:counts -->
-**5 designs, 10 pictures.** Every original is 2560 x 1440 pixels. The default is Silk, dark.
+**5 designs, 10 pictures.** Every original has 2560 x 1440 pixels. The default is Silk, dark.
 <!-- /made:counts -->
 
 <!-- made:release -->
@@ -82,7 +82,7 @@
 
 - **Made in pairs.** Day and night share one composition, so a desktop that turns dark in the evening stays the same place.
 - **Room for icons.** Every design is quiet on the left, where icons stand.
-- **Never enlarged.** Each size is cut from the original around the part that matters.
+- **Cut, not stretched.** Each smaller size is cut from the original around the part that matters.
 - **The same everywhere.** Impossible OS, the websites and the banners of the family take these files, and [`manifest.json`](manifest.json) has the digest of each, so a copy that differs is found.
 
 ## What is in this repository?

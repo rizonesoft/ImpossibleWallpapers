@@ -28,11 +28,11 @@ class Wallpapers(unittest.TestCase):
 
     def test_every_file_is_the_one_the_manifest_names(self):
         done = run(ROOT, "tools/cuts.py")
-        self.assertEqual((done.returncode, done.stdout.strip()), (0, f"{len(self.listed['pairs']) * 2 * (1 + len(self.listed['cuts']))} pictures match"))
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, f"{sum(len(p[m]) for p in self.listed['pairs'] for m in ('light', 'dark'))} pictures match"))
 
     def test_every_design_is_a_pair_and_the_default_is_one(self):
         for pair in self.listed["pairs"]:
-            self.assertEqual([set(pair[m]) for m in ("light", "dark")], [{"master", *self.listed["cuts"]}] * 2, pair["id"])
+            self.assertEqual([set(pair[m]) for m in ("light", "dark")], [{"master", *cuts.made(self.listed, pair[m]["master"]["size"])} for m in ("light", "dark")], pair["id"])
         self.assertIn(self.listed["default"]["pair"], [p["id"] for p in self.listed["pairs"]])
 
     def test_a_cut_keeps_its_focus_and_is_never_enlarged(self):
@@ -109,7 +109,7 @@ class Broken(unittest.TestCase):
         path = self.root / self.last[mode][name]["path"]
         self.last[mode][name] |= {"sha256": cuts.digest(path), "bytes": path.stat().st_size}
         if name == "master":
-            for cut in self.listed["cuts"]:
+            for cut in set(self.last[mode]) - {"master"}:
                 self.last[mode][cut]["of"] = cuts.digest(path)
         self.save()
 
@@ -180,6 +180,81 @@ class Broken(unittest.TestCase):
         self.save()
         self.refused("manifest.json: it has no right 'default'", ["tools/readme.py"], ["tools/readme.py", "--write"])
 
+    def larger(self, *size, modes=("light", "dark")):
+        """The last design with originals of another size."""
+        for mode in modes:
+            path = self.root / f"wallpapers/{self.last['id']}-{mode}.jpg"
+            cuts.picture(ROOT / path.relative_to(self.root), "it").resize(size).save(path, "JPEG", quality=90)
+
+    def test_a_design_at_4k_stands_beside_one_that_is_smaller(self):
+        self.larger(3840, 2160)
+        self.save()
+        done = run(self.root, "tools/cuts.py", "--write")
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "22 pictures match"), done.stderr)
+        listed = cuts.read(self.root)
+        first, last = listed["pairs"]
+        self.assertEqual((listed["master"], first["dark"]["master"]["size"], last["dark"]["master"]["size"]), ([2560, 1440], [2560, 1440], [3840, 2160]))
+        self.assertEqual((first["dark"].get("2560"), last["dark"]["2560"]["path"]), (None, f"web/{last['id']}-dark-2560.jpg"))
+        self.assertEqual(cuts.picture(self.root / last["dark"]["2560"]["path"], "it").size, (2560, 1440))
+        for words in (["tools/readme.py", "--write"], ["tools/website.py", "--out", "build/site"]):
+            done = run(self.root, *words)
+            self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Every original has 2560 x 1440 or more pixels.", (self.root / "README.md").read_text())
+        page = (self.root / "build/site/index.html").read_text()
+        self.assertIn("The largest is the original at 2560 x 1440 or larger;", page)
+        for pair, size, has in ((first, "3840 x 2160", False), (first, "2560 x 1440", True), (last, "3840 x 2160", True), (last, "2560 x 1440", True)):
+            links = re.findall(rf'<a href="/([^"]+)" download aria-label="{pair["title"]} for the night, {size}">', page)
+            self.assertEqual(len(links), int(has), (pair["id"], size))
+            for path in links:
+                self.assertEqual("{} x {}".format(*cuts.picture(self.root / "build/site" / path, "it").size), size)
+        import release
+        (self.root / "CHANGELOG.md").write_text("# Changes\n\n## 9.9.9\n\nA test.\n")
+        with mock.patch.object(release, "current", return_value=("9.9.9", "", "A test.")):
+            _, files = release.contents(self.root)
+        with zipfile.ZipFile(BytesIO(files[f"impossible-wallpapers-{last['id']}-9.9.9.zip"])) as archive:
+            self.assertIn(f"{last['id']}-dark-2560.jpg", archive.namelist())
+        # The size of a row is the one of its file, and a cut that the original already is has no row.
+        last["dark"]["master"]["size"] = last["light"]["master"]["size"] = [5120, 2880]
+        self.assertIn(f"wallpapers/{last['id']}-dark.jpg is 3840 x 2160, not 5120 x 2880", cuts.faults(listed, self.root))
+        first["dark"]["2560"] = first["dark"]["1920"]
+        self.assertIn(f"manifest.json: {first['id']} has a row '2560' by dark, and its original is that size", cuts.faults(listed, self.root))
+        for size in (None, [3840], [3840.0, 2160], "3840 x 2160"):
+            last["dark"]["master"]["size"] = size
+            self.assertIn(f"manifest.json: the original of {last['id']} by dark has no size: python3 tools/cuts.py --write", cuts.faults(listed, self.root))
+
+    def test_an_original_grows_and_shrinks_again_through_a_broken_run(self):
+        real = Path.replace
+
+        def full(new, out):
+            if out.name == "manifest.json":
+                raise OSError(28, "No space left on device")
+            return real(new, out)
+        mine = {self.root / f"web/{self.last['id']}-{mode}-2560.jpg" for mode in ("light", "dark")}
+        for size, count in (((3840, 2160), 22), ((2560, 1440), 20)):
+            self.larger(*size)
+            before = (self.root / "manifest.json").read_bytes()
+            with mock.patch.object(Path, "replace", full), self.assertRaises(OSError):
+                cuts.write(cuts.read(self.root), self.root)
+            self.assertEqual((self.root / "manifest.json").read_bytes(), before)
+            self.assertTrue(all(path.is_file() for path in mine))     # made on the way up, still there on the way down
+            done = run(self.root, "tools/cuts.py", "--write")
+            self.assertEqual((done.returncode, done.stdout.strip()), (0, f"{count} pictures match"), done.stderr)
+        self.assertFalse(any(path.exists() for path in mine))
+
+    def test_an_original_of_a_wrong_size_is_refused_before_a_cut_is_made(self):
+        for size, modes, why in (((1920, 1080), ("light", "dark"), "is 1920 x 1080, and an original has 2560 x 1440 at least"), ((3840, 2400), ("light", "dark"), "is 3840 x 2400, not of the shape of 2560 x 1440"),
+                                 ((3840, 2160), ("dark",), "differ in size: 2560 x 1440 and 3840 x 2160")):
+            for path in self.paths():
+                shutil.copy(ROOT / path, self.root / path)
+            self.larger(*size, modes=modes)
+            self.refused(why, ["tools/cuts.py", "--write"])
+            for mode in modes:
+                self.last[mode]["master"]["size"] = list(size)
+            named = "the two originals of" if "differ" in why else why
+            self.assertTrue(any(named in fault for fault in cuts.faults(self.listed, self.root)), why)
+            self.listed = json.loads((self.root / "manifest.json").read_bytes())
+            self.last = self.listed["pairs"][-1]
+
     def test_another_pillow_is_named(self):
         with mock.patch.object(cuts.Image, "__version__", "1.0"):
             self.assertRaisesRegex(Refused, "Pillow 1.0 is not the one of requirements.txt", cuts.faults, self.listed, self.root)
@@ -188,7 +263,7 @@ class Broken(unittest.TestCase):
         self.listed = json.loads((ROOT / "manifest.json").read_bytes())     # all five designs
         self.last = self.listed["pairs"][-1]
         self.last["focus"] = [20, 50]
-        count, real, asked = 2 * len(self.listed["cuts"]), Path.replace, []
+        count, real, asked = 2 * (len(self.last["dark"]) - 1), Path.replace, []
         for at in (1, count, count + 1):     # a cut, the last cut, the manifest
             for path in self.paths():
                 shutil.copy(ROOT / path, self.root / path)
@@ -240,10 +315,10 @@ class Downloads(unittest.TestCase):
             want = {}
             for pair in listed["pairs"]:
                 for mode, day in (("light", "day"), ("dark", "night")):
-                    for name in ("master", "1920", "laptop", "tablet"):
-                        size = listed["master"] if name == "master" else listed["cuts"][name]["size"]
+                    for name in pair[mode].keys() - {"640"}:
+                        size = pair[mode][name]["size"]
                         want[f"{pair['title']} for the {day}, {size[0]} x {size[1]}"] = pair[mode][name]["sha256"]
-            self.assertEqual((len(links), len(want)), (40, 40))
+            self.assertEqual((len(links), len(want)), (sum(len(p[m]) - 1 for p in listed["pairs"] for m in ("light", "dark")),) * 2)
             self.assertEqual({label: cuts.digest(site / path[1:]) for path, label in links}, want)
             with zipfile.ZipFile(site / "download/impossible-wallpapers.zip") as archive:
                 names = archive.namelist()

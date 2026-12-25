@@ -47,14 +47,15 @@ def build(site):
     first = next(p for p in pairs if p["id"] == listed["default"]["pair"])
     pick = "".join(f'<label><input type="radio" name="design" autocomplete="off" value="{p["id"]}"{" checked" if p is first else ""}><span><img src="/{p["dark"]["640"]["path"]}" alt="" width="640" height="360">'
                    f'<img src="/{p["light"]["640"]["path"]}" alt="" width="640" height="360"></span>{escape(p["title"])}</label>' for p in pairs)
-    offered = {"master": {"size": listed["master"], "for": "Original"}} | {k: v for k, v in listed["cuts"].items() if k != "640"}
+    offered = {"master": {"for": "Original"}} | {k: v for k, v in listed["cuts"].items() if k != "640"}
     screen = lambda kind, cut, label: (f'<figure><div class="s {kind}">' + "".join(
         f'<img src="/{first[mode][cut]["path"]}" alt="" data-mode="{mode}" data-cut="{cut}" loading="lazy" style="object-position:{first["focus"][0]}% {first["focus"][1]}%">' for mode in ("light", "dark"))
         + f"</div><figcaption>{label}</figcaption></figure>")
     cards = []
     for p in pairs:
-        rows = "".join(f'<span><b>{c["size"][0]} x {c["size"][1]}</b> {escape(c["for"])}</span>' + "".join(
-            f'<a href="/{p[mode][name]["path"]}" download aria-label="{escape(p["title"])} for the {day}, {c["size"][0]} x {c["size"][1]}">{day.title()}</a>' for mode, day in (("light", "day"), ("dark", "night"))) for name, c in offered.items())
+        size = lambda name, mode: "{} x {}".format(*p[mode][name]["size"])
+        rows = "".join(f'<span><b>{size(name, "light")}</b> {escape(c["for"])}</span>' + "".join(
+            f'<a href="/{p[mode][name]["path"]}" download aria-label="{escape(p["title"])} for the {day}, {size(name, mode)}">{day.title()}</a>' for mode, day in (("light", "day"), ("dark", "night"))) for name, c in offered.items() if name in p["light"])
         two = "".join(f'<a href="/{p[mode]["master"]["path"]}" aria-label="{escape(p["title"])} for the {day}, over the whole screen"><img src="/{p[mode]["tablet"]["path"]}" alt="" width="1920" height="1440" loading="lazy"></a>'
                       for mode, day in (("light", "day"), ("dark", "night")))
         dots = "".join(f'<li style="background:{c}" title="{c}"><span class="sr">{c}</span></li>' for c in p["colours"])
@@ -64,7 +65,7 @@ def build(site):
     release = (f'<p id="release"><a href="{escape(now["archive"])}">Version {escape(now["version"])} of all originals</a> ({now["size"] / 1e6:.0f} MB, <time>{escape(now["date"])}</time>) never changes: '
                f'<a href="{escape(now["sums"])}">its checksums</a> (<a href="/docs/use/#how-do-i-check-a-download">how to check</a>), and <a href="{escape(now["address"])}">an archive for each design</a>.</p>') if now else ""
     values = dict(release=release, count=count, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
-                  first_light=first["light"]["1920"]["path"], desk=desk(), pick=pick, cards="".join(cards), files=len(originals), master="{} x {}".format(*listed["master"]),
+                  first_light=first["light"]["1920"]["path"], desk=desk(), pick=pick, cards="".join(cards), files=len(originals), master="{} x {}".format(*listed["master"]) + (" or larger" if any(p["light"]["master"]["size"] != listed["master"] for p in pairs) else ""),
                   zip=f'{len(site.files["download/impossible-wallpapers.zip"]) / 1e6:.0f}',
                   screens=screen("wide", "1920", "Monitor, 16:9") + screen("lap", "laptop", "Laptop, 16:10") + screen("tab", "tablet", "Tablet, 4:3") + screen("pho", "tablet", "Phone"))
     main_ = (root / "site/index.html").read_text()

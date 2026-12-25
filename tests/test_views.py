@@ -1,5 +1,6 @@
 """tools/views.py: where a desktop puts a picture, which label can be read on it, and what a spoilt surface shows."""
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -90,7 +91,7 @@ class Places(unittest.TestCase):
                     self.assertTrue(0 <= place[0] < place[2] <= screen[0] and 0 <= place[1] < place[3] <= screen[1], (size, screen, way, place))
         self.assertEqual(views.lay((3000, 2000), SMALL, "fitted"), ((0, 0, 3000, 2000), (0, 42, 1024, 725)))
         self.assertEqual(views.lay((3440, 1440), (1920, 1080), "filled"), ((440, 0, 3000, 1440), (0, 0, 1920, 1080)))
-        self.assertEqual(views.label(Image.new("RGB", (3440, 1440), "#202020")), ({"colour": "#FFFFFF", "contrast": 16.2}, None))
+        self.assertEqual(views.label(Image.new("RGB", (3440, 1440), "#202020")), ({"colour": "#FFFFFF", "contrast": 16.2}, None, []))
 
     def test_every_view_shows_the_right_part(self):
         picture = drawn()
@@ -201,16 +202,16 @@ class Labels(Folder):
 
     def test_four_grounds(self):
         plain = lambda colour: Image.new("RGB", SIZE, colour)
-        self.assertEqual(views.label(plain("#202020")), ({"colour": "#FFFFFF", "contrast": 16.2}, None))
-        self.assertEqual(views.label(plain("#767676")), ({"colour": "#FFFFFF", "contrast": 4.5}, None))     # 4.542
+        self.assertEqual(views.label(plain("#202020")), ({"colour": "#FFFFFF", "contrast": 16.2}, None, []))
+        self.assertEqual(views.label(plain("#767676")), ({"colour": "#FFFFFF", "contrast": 4.5}, None, []))     # 4.542
         self.assertIsNone(views.label(plain("#777777"))[0])     # 4.478, which is 4.5 when it is rounded
         self.assertIn("a white one reaches 4.4:1", views.label(plain("#777777"))[1])
-        self.assertEqual(views.label(plain("#E0E0E0")), ({"colour": "#1B1B1B", "contrast": 13.0}, None))
-        good, bad = views.label(plain("#7A7A7A"))     # 4.29 with white, 4.0 with dark
+        self.assertEqual(views.label(plain("#E0E0E0")), ({"colour": "#1B1B1B", "contrast": 13.0}, None, []))
+        good, bad, _ = views.label(plain("#7A7A7A"))     # 4.29 with white, 4.0 with dark
         self.assertEqual((good, "a white one reaches 4.2:1" in bad, "a dark one reaches 4.0:1" in bad), (None, True, True))
         both = plain("#101010")     # dark at the left, and bright where the smallest screen has its icons when the picture is centred
         ImageDraw.Draw(both).rectangle((700, 300, 1100, 1000), fill="#F0F0F0")
-        good, bad = views.label(both)
+        good, bad, _ = views.label(both)
         self.assertIsNone(good)
         self.assertRegex(bad, r"a white one reaches 1\.1:1 at \d+, \d+ under icon 1 in centred-1024x768 and a dark one reaches 1\.1:1 at \d+, \d+ under icon 1 in ")
 
@@ -390,6 +391,78 @@ class Surface(Folder):
             self.assertNotIn("labels", json.loads((self.root / "manifest.json").read_bytes())["pairs"][0])
             self.picture(mode, Image.new("RGB", SIZE, "#E0E0E0" if mode == "light" else "#202020"))
 
+    def test_the_place_of_each_fault_is_cut_out(self):
+        """Each cut has the fault inside: found there again, at the pixel that the name of the file says."""
+        sound = original("silk-light")
+        pixels = numpy.asarray(sound).astype(int)
+        seam, steps = pixels.copy(), pixels.copy()
+        seam[:, 1300:] -= 4
+        steps[200:700, 1900:2200] = (200 + numpy.arange(300) // 30 * 5)[None, :, None]
+        grid, small = pixels.copy(), BytesIO()
+        Image.fromarray(pixels[800:1200, 400:800].astype("uint8")).save(small, "JPEG", quality=4)
+        grid[800:1200, 400:800] = numpy.asarray(Image.open(small))
+        patch = numpy.full((1440, 2560, 3), 32)
+        patch[300:312, 60:72] = 255
+        for what, made, box in (("seam", seam, (1300, 0, 1301, 1440)), ("steps", steps, (1900, 200, 2200, 700)), ("blocks", grid, (400, 800, 800, 1200)), ("white-label", patch, None)):
+            image = Image.fromarray(made.clip(0, 255).astype("uint8"))
+            self.picture("light", image)
+            folder = f"build/{what}"
+            with mock.patch.dict(views.LIMITS, {"blocks": 1.2 if what == "blocks" else 1.8}):     # one corner of a large picture is not much of all its jumps
+                words = ("--check",) if box is None else ("--surface",) if what == "seam" else ("--surface", f"wallpapers/{self.name}-light.jpg")
+                end, said = self.go(*words, "--faults", folder)
+            self.assertEqual(end, 1, said)
+            files = sorted((self.root / folder).iterdir())
+            self.assertIn(f"{len(files)} places in {folder}\n", said)
+            mine = [f for f in files if f"-{what}-" in f.name]
+            self.assertEqual(len(mine), 1, [f.name for f in files])
+            before, x, y = mine[0].stem.rsplit("-", 2)
+            x, y, cut = int(x), int(y), Image.open(BytesIO(mine[0].read_bytes()))
+            self.assertEqual(cut.size, (256, 256))
+            self.assertIn(f"{self.name}-light-", before)
+            if box is None:     # the patch in the view that the name says, and white in the middle of the cut or where the edge of the screen puts it
+                self.assertEqual(cut.getextrema()[0][1], 255)
+                self.assertRegex(said, rf"a white one reaches [\d.]+:1 at {x}, {y} under icon \d in {before.partition('-light-')[2].removesuffix('-white-label')}")
+                continue
+            self.assertTrue(box[0] - 16 <= x <= box[2] + 16 and box[1] - 16 <= y <= box[3] + 16, (what, x, y))     # half a cell
+            left, top = min(max(0, x - 128), 2560 - 256), min(max(0, y - 128), 1440 - 256)
+            shown = cuts.picture(self.root / f"wallpapers/{self.name}-light.jpg", "it").crop((left, top, left + 256, top + 256))
+            self.assertEqual(cut.tobytes(), shown.tobytes(), what)
+
+    def test_places_go_into_a_new_folder_and_only_when_there_is_a_fault(self):
+        self.assertEqual(self.go("--surface", "--faults", "build/none"), (0, "2 surfaces are sound\n"))
+        self.assertFalse((self.root / "build").exists())
+        (self.root / "build/old").mkdir(parents=True)
+        for folder in ("build/old", "elsewhere", "../build/x", "/tmp/x"):
+            with mock.patch.object(views, "surface", side_effect=AssertionError("measured first")):
+                end, said = self.go("--surface", "--faults", folder)
+            self.assertEqual(end, 2, folder)
+            self.assertRegex(said, "^refused: .*(exists already|is not a file of build/)")
+        for words in (("--write",), ("--out", "build/x")):
+            with self.assertRaises(SystemExit):
+                self.go(*words, "--faults", "build/y")
+        self.assertEqual([p.name for p in (self.root / "build").iterdir()], ["old"])
+        few = Image.new("L", (256, 1)).resize(SIZE)
+        few.putdata([x // 100 * 10 for x in range(2560)] * 1440)
+        self.picture("dark", few.convert("RGB"))     # steps, a seam at each, and a jump on the 8-pixel grid
+        before = self.files()
+        for call in ("save", "rename"):     # a disk that refuses the second file, and the last move
+            real, asked = getattr(Image.Image if call == "save" else Path, call), []
+
+            def refuse(*words, **more):
+                asked.append(1)
+                if len(asked) == (2 if call == "save" else 1):
+                    raise OSError(28, "No space left on device")
+                return real(*words, **more)
+            with mock.patch.object(Image.Image if call == "save" else Path, call, refuse):
+                end, said = self.go("--surface", "--faults", "build/deep/all")
+            self.assertEqual((end, "No space left" in said, self.files() == before, (self.root / "build/deep").exists()), (2, True, True, False), said)
+        end, said = self.go("--surface", "--faults", "build/deep/all")
+        names = sorted(p.name for p in (self.root / "build/deep/all").iterdir())
+        self.assertEqual((end, len(names), "3 places in build/deep/all" in said), (1, 3, True), said)
+        self.assertEqual([n.split("-")[3] for n in names], ["blocks", "seam", "steps"])
+        self.picture("dark", Image.new("RGB", (8, 8)))
+        self.assertEqual(self.go("--surface", f"wallpapers/{self.name}-dark.jpg", "--faults", "build/small")[0], 1)     # too small to have a place
+
     def test_a_bad_file_is_refused_by_every_command(self):
         sound = original("silk-dark")
         out = BytesIO()
@@ -449,6 +522,85 @@ class Surface(Folder):
             end, said = self.go("--surface", path)
             self.assertEqual((end, said), (2, f"refused: {path!r} is not a file of ./\n"))
         self.assertEqual(self.go("--surface", "wallpapers/nobody.jpg")[0], 2)
+
+
+class Same(Folder):
+    """A new original against the one that a commit holds."""
+    def setUp(self):
+        super().setUp()
+        self.old = original("silk-dark").resize(SIZE)
+        self.picture("light", self.old)
+        self.git("init", "-q")
+        self.keep()
+
+    def git(self, *words):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *words], cwd=self.root, check=True, capture_output=True)
+
+    def keep(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "kept")
+
+    def test_another_picture_is_named_with_value_limit_and_place(self):
+        moved = self.old.copy()
+        moved.paste(self.old.crop((1400, 640, 1700, 940)), (1408, 648))
+        for what, image, box in (("mirrored", self.old.transpose(Image.Transpose.FLIP_LEFT_RIGHT), None), ("moved", moved, (1400, 640, 1708, 948)), ("another design", original("vesper-dark"), None)):
+            self.picture("light", image.resize((3840, 2160), Image.Resampling.BICUBIC))
+            end, said = self.go("--same")
+            self.assertEqual(end, 1, what)
+            found = [*re.finditer(rf"(?m)^wallpapers/{self.name}-light.jpg is another picture than in HEAD: ([\d.]+) apart at (\d+), (\d+), the limit is {views.APART}$", said)]
+            self.assertEqual(len(found), 1, said)
+            self.assertGreater(float(found[0][1]), 3 * views.APART, what)
+            x, y = (int(found[0][n]) / 1.5 for n in (2, 3))
+            if box:
+                self.assertTrue(box[0] - 16 <= x <= box[2] + 16 and box[1] - 16 <= y <= box[3] + 16, (x, y))
+            self.assertIn(f"wallpapers/{self.name}-dark.jpg: 0 apart, as large as before", said)
+        self.picture("light", moved)
+        end, said = self.go("--same", "--faults", "build/same")
+        self.assertEqual((end, "3 places in build/same" in said), (1, True), said)
+        place = re.search(r"apart at (\d+), (\d+)", said)
+        x, y = int(place[1]), int(place[2])
+        new, old, seen = (Image.open(BytesIO((self.root / f"build/same/{self.name}-light-{what}-{x}-{y}.png").read_bytes())) for what in ("new", "old", "difference"))
+        box = (x - 128, y - 128, x + 128, y + 128)
+        kept = lambda path: cuts.picture(BytesIO(path) if isinstance(path, bytes) else path, "it").crop(box).tobytes()
+        self.assertEqual(new.tobytes(), kept(self.root / f"wallpapers/{self.name}-light.jpg"))
+        self.assertEqual(old.tobytes(), kept(subprocess.run(["git", "show", f"HEAD:wallpapers/{self.name}-light.jpg"], cwd=self.root, capture_output=True, check=True).stdout))
+        self.assertGreater(max(high for _, high in seen.getextrema()), 100)
+
+    def test_an_enlarged_file_passes_and_has_no_detail(self):
+        larger = self.old.resize((3840, 2160), Image.Resampling.BICUBIC)
+        self.picture("light", larger)
+        end, said = self.go("--same", "HEAD")
+        self.assertEqual(end, 0, said)
+        self.assertRegex(said, rf"wallpapers/{self.name}-light.jpg: [\d.]+ apart, no more detail than an enlarged file\n")
+        pixels = numpy.asarray(larger).astype(int)
+        pixels[600:1100, 1500:2300] += (numpy.indices((500, 800)).sum(0) % 2 * 12 - 6)[..., None]     # finer than the old size can hold
+        self.picture("light", Image.fromarray(pixels.clip(0, 255).astype("uint8")))
+        end, said = self.go("--same", "HEAD")
+        self.assertEqual(end, 0, said)
+        times = re.search(r"light.jpg: [\d.]+ apart, ([\d.]+) times the detail of an enlarged file\n", said)
+        self.assertGreater(float(times[1]), 3)
+
+    def test_what_cannot_be_compared(self):
+        self.assertEqual(self.go("--same", "nobody"), (2, "refused: 'nobody' is no commit of this repository\n"))
+        self.assertEqual(self.go("--same=--all")[0], 2)
+        self.picture("dark", Image.new("RGB", (4000, 1500), "#202020"))
+        self.assertIn(f"wallpapers/{self.name}-dark.jpg is 4000 x 1500, and 2560 x 1440 in HEAD\n", self.go("--same")[1])
+        whole = (self.root / f"wallpapers/{self.name}-dark.jpg").read_bytes()
+        self.git("rm", "-q", "--cached", f"wallpapers/{self.name}-dark.jpg")
+        self.git("commit", "-qm", "without")
+        self.assertEqual(self.go("--same"), (0, f"wallpapers/{self.name}-light.jpg: 0 apart, as large as before\nwallpapers/{self.name}-dark.jpg: not in HEAD, so there is nothing to compare\n"))
+        self.picture("dark", whole[:len(whole) // 2])
+        (self.root / "wallpapers/gone-dark.jpg").write_bytes(whole)
+        self.keep()
+        (self.root / "wallpapers/gone-dark.jpg").unlink()
+        self.picture("dark", whole)
+        end, said = self.go("--same")
+        self.assertEqual((end, "of HEAD is no whole JPEG" in said), (2, True), said)
+        (self.root / "wallpapers/gone-dark.jpg").write_bytes(whole)
+        self.keep()
+        (self.root / "wallpapers/gone-dark.jpg").unlink()
+        end, said = self.go("--same")
+        self.assertEqual((end, "wallpapers/gone-dark.jpg is in HEAD, and not here\n" in said), (1, True), said)
 
 
 if __name__ == "__main__":
