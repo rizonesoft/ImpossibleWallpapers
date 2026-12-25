@@ -74,6 +74,7 @@ jobs:
       - name: Browsers
         run: tools/common/browser/install.sh chromium firefox webkit
       - name: The check itself finds what it is for
+        if: hashFiles('tools/common/browser/check.test.mjs')     # a commit from before it has none
         run: ENGINES=chromium,firefox,webkit node --test tools/common/browser/check.test.mjs
       - name: Test what will be published
         run: node tools/common/browser/check.mjs build/site --all

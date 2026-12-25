@@ -17,35 +17,57 @@ MAIN = ["e", "d", "c", "b", "a"]     # the newest first
 
 class Which(unittest.TestCase):
     def test_a_commit_without_tests_of_its_own_holds_nothing_back(self):
-        self.assertEqual(publish.choose("d", MAIN, {"d", "b"}, "b")[0], "d")
+        self.assertEqual(publish.choose("d", MAIN, {"d": True, "b": True}, "b")[0], "d")
 
     def test_an_older_commit_gives_way(self):
-        self.assertIsNone(publish.choose("b", MAIN, {"d", "b"}, "a")[0])
-        self.assertIsNone(publish.choose("b", MAIN, {"b"}, "c")[0])
+        self.assertIsNone(publish.choose("b", MAIN, {"d": True, "b": True}, "a")[0])
+        self.assertIsNone(publish.choose("b", MAIN, {"b": True}, "c")[0])
 
     def test_the_commit_that_is_online_may_be_published_again(self):
-        self.assertEqual(publish.choose("d", MAIN, {"d"}, "d")[0], "d")
+        self.assertEqual(publish.choose("d", MAIN, {"d": True}, "d")[0], "d")
 
     def test_what_is_not_on_main_is_never_published(self):
-        self.assertIsNone(publish.choose("x", MAIN, {"x"}, "a")[0])
+        self.assertIsNone(publish.choose("x", MAIN, {"x": True}, "a")[0])
 
     def test_by_hand_the_newest_tested_commit_is_taken(self):
-        self.assertEqual(publish.choose("", MAIN, {"c", "a"}, "a")[0], "c")
-        self.assertIsNone(publish.choose("", MAIN, set(), None)[0])
+        self.assertEqual(publish.choose("", MAIN, {"c": True, "a": True}, "a")[0], "c")
+        self.assertIsNone(publish.choose("", MAIN, {}, None)[0])
 
     def test_by_hand_what_drift_published_stays(self):
-        self.assertEqual(publish.choose("", MAIN, {"d"}, "e")[0], "e")
+        self.assertEqual(publish.choose("", MAIN, {"d": True}, "e")[0], "e")
 
     def test_the_last_tests_of_a_commit_count(self):
-        ran = lambda commit, conclusion, hour: {"commit": commit, "conclusion": conclusion, "updated": f"2026-12-25T0{hour}:00:00Z"}
-        self.assertEqual(publish.passed([ran("a", "failure", 3), ran("a", "success", 1), ran("b", "success", 2), ran("b", "cancelled", 1), ran("c", "failure", 1)]), {"b"})
-        self.assertEqual(publish.passed([]), set())
+        ran = lambda commit, conclusion, hour: {"id": 1, "commit": commit, "conclusion": conclusion, "updated": f"2026-12-25T0{hour}:00:00Z"}
+        runs = [ran("a", "failure", 3), ran("a", "success", 1), ran("b", "success", 2), ran("b", "cancelled", 1), ran("c", "failure", 1)]
+        self.assertEqual(publish.verdicts(runs), {"a": False, "b": True, "c": False})
+        same = [ran("a", "success", 1) | {"id": 1}, ran("a", "failure", 1) | {"id": 2}]     # in one second: the later run counts
+        self.assertEqual((publish.verdicts(same), publish.verdicts(same[::-1])), ({"a": False}, {"a": False}))
+
+    def test_a_commit_that_failed_when_it_was_tested_again_is_not_published(self):
+        self.assertIsNone(publish.choose("d", MAIN, {"d": False, "b": True}, "b")[0])     # its run waited meanwhile
+        self.assertEqual(publish.choose("", MAIN, {"d": False, "b": True}, "d")[0], "b")     # by hand, and it is online
+        self.assertEqual(publish.choose("b", MAIN, {"d": False, "b": True}, "d")[0], "b")
+        self.assertEqual(publish.choose("e", MAIN, {"d": True}, "d")[0], "e")     # drift.yml tested it inside its own run
+
+    def test_this_repository_is_asked_for_every_run(self):
+        """The verdicts decide what is published, over more than one page."""
+        said = lambda *words, **more: mock.Mock(stdout="\n".join(MAIN) if words[0][0] == "git" else '{"id": 2, "commit": "d", "conclusion": "failure", "updated": "2"}\n{"id": 1, "commit": "b", "conclusion": "success", "updated": "1"}\n')
+        with tempfile.TemporaryDirectory() as place, mock.patch.object(publish.subprocess, "run", side_effect=said) as asked, mock.patch.object(publish, "published", return_value="a"), \
+                mock.patch.dict(publish.os.environ, {"GITHUB_OUTPUT": place + "/out"}), mock.patch("builtins.print"):
+            with mock.patch.object(sys, "argv", ["publish.py", "d"]):
+                publish.main()
+            self.assertFalse((Path(place) / "out").exists())
+            with mock.patch.object(sys, "argv", ["publish.py", ""]):
+                publish.main()
+            self.assertEqual((Path(place) / "out").read_text(), "commit=b\n")
+        self.assertIn("--paginate", asked.call_args_list[0].args[0])
 
     def test_the_site_says_that_it_was_read_back(self):
         """The issue of drift.yml closes only on this word."""
         text = (ROOT / ".github/workflows/pages.yml").read_text()
         for words in ("value: ${{ jobs.proven.outputs.proven }}", "proven: ${{ steps.back.outputs.proven }}", 'echo proven=yes >> "$GITHUB_OUTPUT"'):
             self.assertEqual(text.count(words), 1, words)
+        self.assertLess(text.index("- id: back"), text.index("--live-only"))
         self.assertLess(text.index("--live-only"), text.index("echo proven=yes"))
 
     def test_the_workflow_asks_this_program(self):

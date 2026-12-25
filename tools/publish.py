@@ -16,21 +16,24 @@ import urllib.request
 from common.shell import ROOT, facts
 
 
-def choose(commit, main, tested, online):
-    """(the commit to publish or None, why). main: its commits, the newest first."""
+def choose(commit, main, tests, online):
+    """(the commit to publish or None, why). main: its commits, the newest first. tests: whether the last tests of a commit passed.
+    One that drift.yml tested inside its own run is not in tests: it is named, or online already."""
+    good = lambda c: tests.get(c, c == online)
     if not commit:
-        commit = next((c for c in main if c in tested or c == online), None)     # online: drift.yml tests inside its own run
+        commit = next((c for c in main if good(c)), None)
         return commit, "the newest commit whose tests passed" if commit else "no commit of main has passed its tests"
     if commit not in main:
         return None, f"{commit} is not on main"
-    newer = next((c for c in main[:main.index(commit)] if c in tested or c == online), None)
+    if not tests.get(commit, True):
+        return None, f"the last tests of {commit} have not passed"
+    newer = next((c for c in main[:main.index(commit)] if good(c)), None)
     return (None, f"{commit} gives way to {newer}, which is newer and tested") if newer else (commit, "its tests passed")
 
 
-def passed(runs):
-    """The commits whose LAST tests passed: one that passed once and failed when it was tested again has not."""
-    last = {run["commit"]: run["conclusion"] for run in sorted(runs, key=lambda run: run["updated"])}
-    return {commit for commit, conclusion in last.items() if conclusion == "success"}
+def verdicts(runs):
+    """Whether the LAST tests of each commit passed: one that passed once and failed when it was tested again has not."""
+    return {run["commit"]: run["conclusion"] == "success" for run in sorted(runs, key=lambda run: (run["updated"], run["id"]))}
 
 
 def published(home):
@@ -46,9 +49,10 @@ def published(home):
 
 def main():
     run = lambda *words: subprocess.run(words, cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    tested = passed(json.loads(run("gh", "api", f"repos/{facts()['repository']}/actions/workflows/tests.yml/runs?branch=main&status=completed&per_page=100",
-                                   "--jq", '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | {commit: .head_sha, conclusion, updated: .updated_at}]')))
-    commit, why = choose(sys.argv[1] if len(sys.argv) > 1 else "", run("git", "rev-list", "HEAD").split(), tested, published(facts()["about"]["homepage"]))
+    runs = run("gh", "api", "--paginate", f"repos/{facts()['repository']}/actions/workflows/tests.yml/runs?branch=main&status=completed&per_page=100",
+               "--jq", '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | {id, commit: .head_sha, conclusion, updated: .updated_at}')
+    tests = verdicts(map(json.loads, runs.splitlines()))
+    commit, why = choose(sys.argv[1] if len(sys.argv) > 1 else "", run("git", "rev-list", "HEAD").split(), tests, published(facts()["about"]["homepage"]))
     print(f"::notice::{commit or 'nothing'} is published: {why}")
     if commit:
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
