@@ -37,7 +37,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 2 | §2 | Releases with a version and checksums | §1 | [x] |
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [x] |
 | 4 | §4 | Room for originals at 4K, and tools that compare and show | §3 | [x] |
-| 5 | §5 | Room for tall pictures, made for phones | §4 | [ ] |
+| 5 | §5 | Room for tall pictures, made for phones | §4 | [x] |
 | 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [ ] |
 | 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [ ] |
 | 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [ ] |
@@ -203,9 +203,12 @@ A phone shows a quarter of a wide picture. The designs of §6 to §8 bring a tal
 - [x] Measure tall pictures in `tools/views.py --check`: the surface as for every original, and the clock. The picture is filled, its middle kept, on phones of 1170 x 2532, 1080 x 2400 and 1080 x 1920. The clock stands between 10 and 90 percent of the width and 8 and 28 percent of the height, whole pixels outwards, and one colour, `#FFFFFF` or `#1B1B1B`, has 3:1 at the worst pixel there on all three, the limit of WCAG 2.2 for large letters. `--faults` cuts out the worst place; `--surface`, `--out` and `--same` take tall pictures too, each checked against its digest like the wide ones. Done when: `tests/test_views.py` passes a quiet picture, refuses one with a feature that lies behind the clock on one of the three phones alone, for each of the three, passes the same feature just outside the box, refuses a ground on which both colours fail and one where each colour passes on another phone, and passes 3:1 while it refuses a shade less; the words name the picture, the phone, both contrasts and the pixel, and the cut shows that place; a planted seam is found; `--out` draws the three phones with their size and pixels; a tall picture that differs from its digest is refused by every command; `--same` passes an unchanged one, names a changed, a removed and a new one, refuses a damaged one in the commit, and passes a commit from before tall pictures; and the measures of the ten wide pictures stay the same. Cheaper substitute: a look without a measure.
 - [x] Show and offer them on the website: the phone on the front page shows the tall picture of a design that has one, whole, also after another design was chosen, and the middle of the tablet picture, called so, for one that has none; under it stand the tall picture for the day and for the night as downloads with their pixels; the list of the design offers them as "Phones". The words of the page and the counts of `README.md` hold for both kinds. Done when: `tests/test_wallpapers.py` and `tests/test_release.py` build with one design that has them and one that has none, find in the ZIP of the website, in the one of the release and in the one of the design exactly the files that belong there, each with the digest of the manifest, `-phone` in the name of a tall one; `tools/browser/product.mjs` passes on a website with both kinds and on the one of today in three engines: it changes to a design with, to one without and back, finds the right file by day and by night, whole and in its size, the download equal to the file shown, and the old pictures kept when a tall one does not come, with a second try that works. Cheaper substitute: the tablet picture in a phone frame.
 - [x] Say in `docs/sizes.md` and `docs/quality.md` what a tall picture is, which size it has, where the clock stands and how it is measured, and that no design has one before §6. Done when: every number there is the one in the code, by a test, and no sentence there, in `README.md`, in `design/SPEC.md` or in `site/index.html` says that every file is cut from the wide original. Cheaper substitute: a promise of phone pictures that are not there.
-- [ ] Commit: `tools: tall pictures for phones have a place`
+- [x] Commit: `tools: tall pictures for phones have a place`
 
 **Test checkpoint:** `python3 -m unittest tests.test_wallpapers tests.test_views tests.test_release` exits 0, `python3 tools/cuts.py` exits 0 with the five designs unchanged, and `tools/common/browser/all.sh` exits 0 on a website with both kinds.
+
+> **Verified:** 2026-12-25 | §5 | 06e3f77eadd54499c28bc54f7b9b6af729446eaa
+> **Review:** `docs/reviews/d01-t01-s5.json`
 
 ## 6. Aurora, light over a dark horizon
 
