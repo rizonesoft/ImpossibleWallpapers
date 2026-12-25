@@ -37,7 +37,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 2 | §2 | Releases with a version and checksums | §1 | [x] |
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [x] |
 | 4 | §4 | Room for originals at 4K, and tools that compare and show | §3 | [x] |
-| 5 | §5 | Phone pictures for the first five designs | §4 | [ ] |
+| 5 | §5 | Room for tall pictures, made for phones | §4 | [ ] |
 | 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [ ] |
 | 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [ ] |
 | 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [ ] |
@@ -47,6 +47,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
 | 13 | §13 | Repairs of the shared tools, adopted | §1 | [ ] |
 | 14 | §14 | Originals at 4K for the first five designs | §4 | [ ] |
+| 15 | §15 | Phone pictures for the first five designs | §5 | [ ] |
 
 ## 1. Outside review of the first version
 
@@ -181,27 +182,30 @@ The designs of §6 to §8 are drawn at 3840 x 2160, while the first five stay at
 > **Verified:** 2026-12-25 | §4 | a0cb650d243b78be96526c5e09f1ec212374d2ad
 > **Review:** `docs/reviews/d01-t01-s4.json`
 
-## 5. Phone pictures for the first five designs
+## 5. Room for tall pictures, made for phones
 
-A phone shows a quarter of a wide picture. Each design gets a tall composition of its own.
+> **Started:** 2026-12-25T05:50Z
+
+A phone shows a quarter of a wide picture. The designs of §6 to §8 bring a tall composition of their own, so the manifest, the checks, the website and the releases have to hold one, and a tool has to say whether the clock can be read on it. The first five have no source from which a tall picture could be drawn, a cut is what this plan refuses, and `design/SPEC.md` forbids to enlarge, so §15 asks the operator for theirs.
 
 **Phase:** 2
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged JPEG, one with a side over 8192 pixels and one that differs from its digest are refused by name, without a traceback. One run writes at a time; a killed run or a full disk leaves each old file whole, and the next run completes what is missing. People who may push here are trusted, but slip.
 
 **Build order:**
 
-1. Make ten pictures at 1440 x 3120. Done when: the main shape is whole in each.
-2. Offer them on the website. Done when: the phone on the page shows them.
+1. Let a design say in `manifest.json` that it has tall pictures. Done when: a missing or changed one is a fault in a test.
+2. Measure the place of the clock. Done when: a tall picture on which no clock can be read is refused in a test.
+3. Show and offer them. Done when: the phone on the page shows the tall picture of a design that has one, in a test.
 
-- [ ] Make the phone pictures of Silk, Vesper and Tideglass in `wallpapers/phone/`. Done when: the clock of iOS and of Android stands on a quiet region in both lights. Cheaper substitute: a cut of the wide picture.
-- [ ] Make the phone pictures of Faultline and Strata. Done when: the same holds. Cheaper substitute: a cut of the wide picture.
-- [ ] Add the kind `phone` to `manifest.json` and `tools/cuts.py`, with its size. Done when: a missing or changed phone picture is a fault in a test. Cheaper substitute: a folder that no check reads.
-- [ ] Show and offer them on the website and in `docs/sizes.md`. Done when: the phone on the front page shows the tall picture and its download is the file shown. Cheaper substitute: the tablet picture in a phone frame.
-- [ ] Commit: `wallpapers: tall pictures for phones`
+- [ ] Let a design carry `"phone": true` in `manifest.json`: it then has `wallpapers/phone/<design>-light.jpg` and `-dark.jpg` at exactly 1440 x 3120, the size that `manifest.json` names once as `phone`, and `tools/cuts.py --write` gives each a row `phone` with path, digest, bytes and size. A design without the word has none and stays as it is. Done when: `tests/test_wallpapers.py` accepts one design with and one without, and names as a fault a missing tall picture, a changed one, one of another size, a damaged one, one light alone, a row without the word, and a file in `wallpapers/phone/` that no design has; a run of `--write` that the disk breaks off leaves the old manifest, and the next completes it. Cheaper substitute: a folder that no check reads.
+- [ ] Measure tall pictures in `tools/views.py --check`: the surface as for every original, and the clock, filled on phones of 1170 x 2532, 1080 x 2400 and 1080 x 1920. The clock stands between 10 and 90 percent of the width and 8 and 28 percent of the height, and a white or a dark one has 3:1 at the worst pixel there on all three, the limit of WCAG 2.2 for large letters. `--faults` cuts out the worst place, and `--surface`, `--out` and `--same` take tall pictures too; `--same` passes a commit from before a design had them and says so. Done when: `tests/test_views.py` passes a quiet picture, refuses one with white and black behind the clock and names the picture, the phone, both contrasts and the pixel, and finds a planted seam in a tall picture. Cheaper substitute: a look without a measure.
+- [ ] Show and offer them on the website: the phone on the front page shows the tall picture of a design that has one, whole, also after another design was chosen; the list of the design offers it with its pixels as "Phones"; both ZIPs of the website and `tools/release.py` hold them under a name of their own. Done when: `tests/test_wallpapers.py` and `tests/test_release.py` build with one design that has them and one that has none, the browser check changes between both kinds in three engines, and the file that is offered is the one shown. Cheaper substitute: the tablet picture in a phone frame.
+- [ ] Say in `docs/sizes.md` and `docs/quality.md` what a tall picture is, which size it has, where the clock stands and how it is measured, and that no design has one before §6. Done when: every number there is the one in the code, by a test. Cheaper substitute: a promise of phone pictures that are not there.
+- [ ] Commit: `tools: tall pictures for phones have a place`
 
-**Test checkpoint:** `python3 tools/cuts.py` exits 0 and names a missing phone picture as a fault.
+**Test checkpoint:** `python3 -m unittest tests.test_wallpapers tests.test_views tests.test_release` exits 0 and `python3 tools/cuts.py` exits 0 with the five designs unchanged.
 
 ## 6. Aurora, light over a dark horizon
 
@@ -410,6 +414,28 @@ A 4K monitor enlarges the first five originals by half. No larger master exists:
 - [ ] Commit: `wallpapers: the first five at 4K`
 
 **Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --same v1.0.0` exit 0 with ten originals of 3840 x 2160.
+
+## 15. Phone pictures for the first five designs
+
+A phone shows a quarter of a wide picture, and the first five have no tall one. The smoke of Vesper, the glass of Tideglass and the stone of Faultline came as finished pictures; nothing that could draw a tall composition was kept, a cut loses the shape, and `design/SPEC.md` forbids to enlarge.
+
+**Question for the operator:** where do the tall pictures of the first five come from? Either new ones are made with a picture generator that the operator names and pays, in the style of today's, or these five keep the middle of the wide picture on phones and this section is withdrawn.
+
+**Phase:** 2
+**Needs:** owner-decision
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+
+**Build order:**
+
+1. Write the answer of the operator into `docs/designs.md`. Done when: it says how the pictures were made.
+2. Make ten pictures at 1440 x 3120. Done when: the main shape is whole in each.
+
+- [ ] Make the phone pictures of Silk, Vesper and Tideglass in `wallpapers/phone/`. Done when: `tools/views.py --check` passes with them and each was looked at in full size beside the wide one. Cheaper substitute: a cut of the wide picture.
+- [ ] Make the phone pictures of Faultline and Strata. Done when: the same holds. Cheaper substitute: a cut of the wide picture.
+- [ ] Commit: `wallpapers: tall pictures of the first five for phones`
+
+**Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --check` exit 0 with five designs that have tall pictures.
 
 ## Verification
 
