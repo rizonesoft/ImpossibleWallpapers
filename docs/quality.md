@@ -3,7 +3,7 @@
 | What | Has to be |
 | --- | --- |
 | Original | 2560 x 1440 or larger, 16:9, both lights the same size, JPEG, no turned or tagged picture |
-| Tall original | 1440 x 3120, for a design that has them: both lights, a composition of its own with the main shape whole, a clock that can be read at 3:1 |
+| Tall original | 1440 x 3120, both lights, a composition of its own, its main shape whole, a clock of 3:1 |
 | Pair | The same composition for the day and for the night |
 | Surface | No seam, no 8-pixel blocks, no steps in a soft gradient, seen at full size |
 | Edge | Nothing cut off that looks like a mistake |
@@ -48,7 +48,7 @@ A tall picture is filled, its middle kept, on phones of 1170 x 2532, 1080 x 2400
 | --- | --- | --- | --- | --- |
 | Blocks | Jumps on the 8-pixel grid against all others | 1.8 | 1.54 at most | 1.96 at least, saved at quality 30 |
 | Seam | The middle jump along a whole row or column | 3.5 | 3 at most | 4, one half made 4 levels darker |
-| Steps | Level, a jump of 4 to 16, level, in percent | 0.006 | 0.0034 at most | 0.011 at least, cut to 32 levels and saved again |
+| Steps | Level, a jump of 4 to 16, level, in percent | 0.006 | 0.0034 at most | 0.011 at least, cut to 32 levels |
 
 Faultline is grain everywhere. A seam of 4 levels hides in it, and so do steps once the picture is saved, from the measure and from the eye.
 

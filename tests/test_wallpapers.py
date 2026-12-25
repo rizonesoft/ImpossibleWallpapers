@@ -460,6 +460,12 @@ class Broken(unittest.TestCase):
 
 
 class Documents(unittest.TestCase):
+    def test_no_row_of_a_table_is_too_long_to_read(self):
+        for path in (ROOT / "README.md", *(ROOT / "docs").glob("*.md")):
+            for n, line in enumerate(path.read_text().splitlines(), 1):
+                if line.startswith("| "):
+                    self.assertLessEqual(len(line), 120, f"{path.name}:{n}")
+
     def test_what_is_said_of_tall_pictures_is_what_the_tools_do(self):
         sizes, quality = ((ROOT / f"docs/{name}.md").read_text() for name in ("sizes", "quality"))
         tall = "{} x {}".format(*cuts.TALL)

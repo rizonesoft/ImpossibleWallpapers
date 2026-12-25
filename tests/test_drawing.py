@@ -13,8 +13,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 import cuts
 import drawing
 import views
+from draw import paint
 
 SAME = .5     # measured: a committed file has .69 of the grain, the same one enlarged from half its size .31, and one moved by a pixel .10
+NEAR = 3.5     # measured: a committed file is 2 levels away, and one whose shapes stand a pixel beside their place 5 at least
 PAIRS = {pair["id"]: pair for pair in json.loads((ROOT / "manifest.json").read_bytes())["pairs"]}
 
 
@@ -35,6 +37,12 @@ def alike(one, other):
     return float((a * b).sum() / numpy.sqrt((a * a).sum() * (b * b).sum()))
 
 
+def away(one, other):
+    """How far two pictures are from each other at the worst place, in levels, without their grain."""
+    a, b = (numpy.stack([numpy.asarray(c.filter(ImageFilter.BoxBlur(3)), numpy.float32) for c in p.split()], -1) for p in (one, other))
+    return float(numpy.abs(a - b)[8:-8, 8:-8].max())
+
+
 def edges(picture):
     """Where a picture changes most."""
     grey = numpy.asarray(picture.convert("L").resize((picture.width // 12, picture.height // 12), Image.Resampling.BOX), float)
@@ -47,17 +55,23 @@ class Drawn:
     design = None
 
     def test_the_program_draws_the_committed_files_and_no_others(self):
-        """At their own size. The grain comes from the program, so a file from anywhere else does not have it."""
-        for name, drawn in drawing.pictures(self.design):
-            there = committed(name)
+        """At their own size. The grain says that the file comes from the program, and the rest that the program still draws the same."""
+        names = []
+        for name, values in drawing.drawn(self.design):
+            names.append(name)
+            drawn, there = paint.picture(values), committed(name)
             self.assertEqual(there.size, drawn.size, name)
             self.assertGreater(alike(drawn, there), SAME, name)
-            self.assertLess(numpy.abs(numpy.asarray(drawn, numpy.int16) - numpy.asarray(there, numpy.int16)).mean(), 1.5, name)
+            self.assertLess(away(drawn, there), NEAR, name)
+            for way in (0, 1):     # the shapes move, and the grain stays
+                self.assertGreater(away(paint.picture(numpy.roll(values, 1, way)), there), NEAR, (name, way))
             enlarged = there.resize((there.width // 2, there.height // 2), Image.Resampling.BOX).resize(there.size, Image.Resampling.LANCZOS)
             moved = there.transform(there.size, Image.Transform.AFFINE, (1, 0, 1, 0, 1, 0))
             other = committed("silk-dark.jpg").resize(there.size)
-            for what, wrong in (("enlarged", enlarged), ("moved by a pixel", moved), ("another picture", other)):
+            darker = committed(name.replace("-dark", "-light") if "-dark" in name else name.replace("-light", "-dark")).point(lambda v: v // 3)
+            for what, wrong in (("the other light made darker", darker), ("enlarged", enlarged), ("moved by a pixel", moved), ("another picture", other)):
                 self.assertLess(alike(drawn, wrong), SAME, (name, what))
+        self.assertCountEqual(names, [f"{self.design}-{end}.jpg" for end in ("dark", "dark-phone", "light", "light-phone")])
 
     def test_no_cut_shows_the_squares_of_a_jpeg(self):
         for mode in ("light", "dark"):
@@ -121,6 +135,11 @@ class Command(unittest.TestCase):
     def test_what_it_does_not_do(self):
         end, said = self.go("aurora", "--out", ROOT / "wallpapers/new")
         self.assertEqual((end, "lies in wallpapers/" in said, (ROOT / "wallpapers/new").exists()), (1, True, False))
+        (self.place / "disk").mkdir()
+        (self.place / "wallpapers").symlink_to(self.place / "disk")     # the pictures of a checkout on another disk
+        with mock.patch.object(drawing, "ROOT", self.place):
+            end, said = self.go("aurora", "--out", self.place / "wallpapers/new")
+        self.assertEqual((end, "lies in wallpapers/" in said, list((self.place / "disk").iterdir())), (1, True, []))
         self.assertEqual(self.go("silk", "--out", self.place / "silk")[0], 2)     # nothing here can draw it
         (self.place / "file").write_text("")
         end, said = self.go("aurora", "--out", self.place / "file/new")

@@ -54,7 +54,7 @@
 | [Tideglass][3]<br>A wave of glass with light playing under it. | ![Tideglass, day][3d] | ![Tideglass, night][3n] |
 | [Faultline][4]<br>Stone, split by a vein of copper. | ![Faultline, day][4d] | ![Faultline, night][4n] |
 | [Strata][5]<br>Hills of folded paper, one behind the other. | ![Strata, day][5d] | ![Strata, night][5n] |
-| [Aurora][6]<br>A ribbon of light over low hills, green below and violet above. | ![Aurora, day][6d] | ![Aurora, night][6n] |
+| [Aurora][6]<br>A ribbon of northern light over low hills. | ![Aurora, day][6d] | ![Aurora, night][6n] |
 
 [1]: https://wallpapers.impossibleos.co/#silk
 [1d]: web/silk-light-640.jpg

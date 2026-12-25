@@ -9,7 +9,7 @@ Each design is one idea in two lights. The night picture is not the day picture 
 | **Tideglass** | A wave of glass, with light playing under it | The upper left |
 | **Faultline** | Stone split by a vein of copper | The left; the surface is rough everywhere |
 | **Strata** | Six folded hills with gold rims | The sky, upper left |
-| **Aurora** | A ribbon of northern light that comes from the horizon and passes over low hills | The left half, all sky |
+| **Aurora** | Northern light that comes from the horizon over low hills | The left half, all sky |
 
 ## Which one is best with many icons?
 
