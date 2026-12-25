@@ -27,7 +27,7 @@ Sections: 4 | Checklist items: 24
 
 ### Phase 2: Sharper and more designs
 
-Sections: 6 | Checklist items: 33
+Sections: 6 | Checklist items: 34
 
 | Status | Reference   | Deliverable                                               | Needs          | Items |
 | ------ | ----------- | --------------------------------------------------------- | -------------- | ----- |
@@ -36,7 +36,7 @@ Sections: 6 | Checklist items: 33
 | [ ]    | D01 T01 §6  | Aurora, light over a dark horizon                         | none           | 6     |
 | [ ]    | D01 T01 §7  | Origami, folded planes of one sheet                       | none           | 6     |
 | [ ]    | D01 T01 §8  | Lumen, the impossible logo as light                       | none           | 6     |
-| [ ]    | D01 T01 §14 | Originals at 4K for the first five designs                | owner-decision | 4     |
+| [ ]    | D01 T01 §14 | Originals at 4K for the first five designs                | owner-decision | 5     |
 
 ### Phase 3: Every system and every design its page
 
@@ -57,4 +57,4 @@ Sections: 1 | Checklist items: 2
 
 Progress: 3/14 verified sections, 1 ready to run now.
 
-Checklist: 32/84 items completed (includes Commit items).
+Checklist: 32/85 items completed (includes Commit items).

@@ -461,9 +461,13 @@ class Surface(Folder):
             with mock.patch.object(Image.Image if call == "save" else Path, call, refuse):
                 end, said = self.go("--surface", "--faults", "build/deep/all")
             self.assertEqual((end, "No space left" in said, self.files() == before, (self.root / "build/deep").exists()), (2, True, True, False), said)
-        (self.root / "build/deep/.views-killed").mkdir(parents=True)
+        for left in (".views-unfinished-killed", ".views-review", ".views-unfinished-mine"):
+            (self.root / "build/deep" / left).mkdir(parents=True)
+            (self.root / "build/deep" / left / "one.png").touch()
+        (self.root / "build/deep/.views-unfinished-killed/.views-unfinished-").touch()
         end, said = self.go("--surface", "--faults", "build/deep/all")
-        self.assertEqual([p.name for p in (self.root / "build/deep").iterdir()], ["all"])     # what a killed run left is gone
+        self.assertEqual(sorted(p.name for p in (self.root / "build/deep").rglob("*") if p.suffix != ".png" or p.name == "one.png"),
+                         [".views-review", ".views-unfinished-mine", "all", "one.png", "one.png"])     # what a killed run left is gone, and nothing else
         names = sorted(p.name for p in (self.root / "build/deep/all").iterdir())
         self.assertEqual((end, len(names), "3 places in build/deep/all" in said), (1, 3, True), said)
         self.assertEqual([n.split("-")[3] for n in names], ["blocks", "seam", "steps"])
@@ -523,11 +527,11 @@ class Surface(Folder):
         self.assertIn("is 2560 x 1500, not of the shape of 2560 x 1440", self.go("--surface")[1])
         self.picture("dark", Image.new("RGB", SIZE, "#202020"))
         listed = json.loads((self.root / "manifest.json").read_bytes())
-        for size in ([3840, 2160], 2560, None):
+        for size in ([3840, 2160], [2560.0, 1440.0], 2560, None):
             listed["pairs"][0]["dark"]["master"]["size"] = size
             self.save(listed)
             for words in (("--check",), ("--out", "build/views"), ("--surface", f"wallpapers/{self.name}-dark.jpg")):
-                self.assertEqual(self.go(*words), (2, f"refused: wallpapers/{self.name}-dark.jpg is 2560 x 1440, and the manifest says {json.dumps(size)}: python3 tools/cuts.py --write\n"))
+                self.assertEqual(self.go(*words), (2, f"refused: wallpapers/{self.name}-dark.jpg {'is 2560 x 1440, and the manifest says [3840, 2160]' if size == [3840, 2160] else 'has no size'}: python3 tools/cuts.py --write\n"))
 
     def test_who_waits_sees_each_picture(self):
         class Terminal(StringIO):
@@ -535,6 +539,11 @@ class Surface(Folder):
         with mock.patch.object(sys, "argv", ["views.py", "--surface"]), redirect_stderr(Terminal()) as said, redirect_stdout(StringIO()):
             self.assertEqual(views.main(), 0)
         self.assertEqual(said.getvalue(), f"1 of 2: {self.name}-light\n2 of 2: {self.name}-dark\n")
+        for words in (("init", "-q"), ("add", "-A"), ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "kept")):
+            subprocess.run(["git", *words], cwd=self.root, check=True)
+        with mock.patch.object(sys, "argv", ["views.py", "--same"]), redirect_stderr(Terminal()) as said, redirect_stdout(StringIO()):
+            self.assertEqual(views.main(), 0)
+        self.assertEqual(said.getvalue(), "".join(f"{n} of 2: wallpapers/{self.name}-{mode}.jpg: 0 apart, as large as before\n" for n, mode in ((1, "light"), (2, "dark"))))
 
     def test_a_file_is_named_inside_this_folder(self):
         for path in ("../picture.jpg", "/etc/hostname", "wallpapers/../../x.jpg"):

@@ -82,7 +82,7 @@
 
 - **Made in pairs.** Day and night share one composition, so a desktop that turns dark in the evening stays the same place.
 - **Room for icons.** Every design is quiet on the left, where icons stand.
-- **Cut, not stretched.** Each smaller size is cut from the original around the part that matters.
+- **Cut, not stretched.** Each smaller size is cut from the original around the part that matters. Three originals (Vesper, Tideglass and Faultline) were [enlarged from 1672 x 941](docs/sizes.md#was-anything-enlarged) before they came here.
 - **The same everywhere.** Impossible OS, the websites and the banners of the family take these files, and [`manifest.json`](manifest.json) has the digest of each, so a copy that differs is found.
 
 ## What is in this repository?

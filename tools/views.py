@@ -42,6 +42,7 @@ LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
+HALF = ".views-unfinished-"     # begins the name of a folder that is being made, and is a file in it until it is whole
 SHOWN = 256     # pixels on a side, of the place of a fault that is cut out
 APART = 12     # levels of 255 between an original and the one it replaces, in the worst cell of 16 pixels
 
@@ -178,7 +179,7 @@ def original(listed, root, name, mode):
     picture = cuts.picture(there, path)
     if not isinstance(row, dict) or row.get("path") != path or row.get("sha256") != digest(there.read_bytes()):
         raise Refused(f"{path} differs from the manifest: python3 tools/cuts.py --write")
-    if fault := cuts.wrong(picture.size, listed):
+    if fault := cuts.wrong(picture.size, listed) or cuts.wrong(row.get("size"), listed):
         raise Refused(f"{path} {fault}")
     if row.get("size") != list(picture.size):
         raise Refused("{} is {} x {}, and the manifest says {}: python3 tools/cuts.py --write".format(path, *picture.size, json.dumps(row.get("size"))))
@@ -237,10 +238,13 @@ def folder(root, place):
     new, made = [p for p in there.parents if not p.exists()], None
     try:
         there.parent.mkdir(parents=True, exist_ok=True)
-        for left in there.parent.glob(".views-*"):     # of a run that was killed; one runs at a time
-            shutil.rmtree(left)
-        made = Path(tempfile.mkdtemp(prefix=".views-", dir=there.parent))
+        for left in there.parent.glob(f"{HALF}*"):     # of a run that was killed; one runs at a time, and a folder of anybody else has no such mark
+            if (left / HALF).is_file():
+                shutil.rmtree(left)
+        made = Path(tempfile.mkdtemp(prefix=HALF, dir=there.parent))
+        (made / HALF).touch()
         yield made
+        (made / HALF).unlink()
         made.chmod(0o755)
         made.rename(there)
     except BaseException:
@@ -326,7 +330,11 @@ def same(listed, root, commit, shown=None):
         times = detail(new, old.size) / max(0.1, detail(enlarged(old, new.size), old.size))     # a plain picture has none at all
         return None, f"{path}: {value:.2g} apart, {f'{times:.1f} times the detail of an enlarged file' if times >= 1.25 else 'no more detail than an enlarged file'}"
     with ThreadPoolExecutor(2) as pool:
-        seen = list(pool.map(look, [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]))
+        seen = []
+        for one in pool.map(look, [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]):
+            seen.append(one)
+            if sys.stderr.isatty():     # somebody waits
+                print(f"{len(seen)} of {2 * len(listed['pairs'])}: {one[0] or one[1]}", file=sys.stderr)
     here = {f"wallpapers/{p['id']}-{mode}.jpg" for p in listed["pairs"] for mode in ("light", "dark")}
     gone = sorted(path for path in held if path.endswith(".jpg") and path not in here)
     return [fault for fault, _ in seen if fault] + [f"{path} is in {commit}, and not here" for path in gone], [line for _, line in seen if line]

@@ -401,6 +401,7 @@ A 4K monitor enlarges the first five originals by half. No larger master exists:
 2. Make the ten pictures at 3840 x 2160 and renew the cuts. Done when: all sizes come from the new originals.
 
 - [ ] Write the exception into `design/SPEC.md`, and how the pictures were made into `docs/designs.md`: the sizes they came in, the models with their licence and digest, the recipe, and that the finest detail is made up. Done when: no sentence there or on the website says otherwise. Cheaper substitute: a claim of new drawings.
+- [ ] Let `tools/views.py --same` take one design by its name, and give a fourth cut with `--faults` in which small differences are made strong. Done when: a test names one design and only its two originals are read, and a difference of 2 levels is 100 at least in the new cut while the exact one stays. Cheaper substitute: all ten pictures for each try.
 - [ ] Make Silk, Vesper, Tideglass, Faultline and Strata at 3840 x 2160 in both lights in `wallpapers/`. Done when: `tools/views.py --same v1.0.0` passes and prints more detail than an enlarged file for each, `tools/views.py --check` passes, and each was looked at in full size beside today's. Cheaper substitute: a plainly enlarged file.
 - [ ] Tell each importer with `helio ask`, after the push, that sharper files are ready. Done when: each has a request with the commit and the digests, and its number stands in the run file; their commits belong to D01 T01 §11. Cheaper substitute: waiting until they notice.
 - [ ] Commit: `wallpapers: the first five at 4K`

@@ -40,6 +40,8 @@ def pillow(root=ROOT):
 def wrong(size, listed):
     """What is wrong with the size of an original, or None."""
     least = listed["master"]
+    if not (isinstance(size, (list, tuple)) and len(size) == 2 and all(type(n) is int for n in size)):
+        return "has no size: python3 tools/cuts.py --write"
     if size[0] < least[0] or size[1] < least[1]:
         return "is {} x {}, and an original has {} x {} at least".format(*size, *least)
     if size[0] * least[1] != size[1] * least[0]:
@@ -167,11 +169,9 @@ def faults(listed, root=ROOT):
         for mode in ("light", "dark"):
             files, master = pair[mode], f"wallpapers/{pair['id']}-{mode}.jpg"
             size = files["master"].get("size") if isinstance(files.get("master"), dict) else None
-            if not (isinstance(size, list) and len(size) == 2 and all(type(n) is int for n in size)):
-                found.append(f"manifest.json: the original of {pair['id']} by {mode} has no size: python3 tools/cuts.py --write")
-                size = listed["master"]
-            elif fault := wrong(size, listed):
+            if fault := wrong(size, listed):
                 found.append(f"manifest.json: the original of {pair['id']} by {mode} {fault}")
+                size = listed["master"] if "has no size" in fault else size
             sizes, have = made(listed, size), {}
             found += [f"manifest.json: {pair['id']} has a row {name!r} by {mode} that is no size" for name in files if name != "master" and name not in listed["cuts"]]
             found += [f"manifest.json: {pair['id']} has a row {name!r} by {mode}, and its original is that size" for name in files if name in listed["cuts"] and name not in sizes]

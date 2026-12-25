@@ -10,6 +10,8 @@
 | Labels | A quiet region at the left, where icons stand: one colour of label reaches 4.5:1 in every view |
 | Origin | Made for Impossible OS; no photograph or picture of anybody else |
 
+The originals of Vesper, Tideglass and Faultline were enlarged from 1672 x 941 before they came here, so they are softer at full size than 2560 x 1440 could be: [was anything enlarged?](sizes.md#was-anything-enlarged)
+
 `python3 tools/cuts.py` decodes every picture, compares it with [`manifest.json`](../manifest.json) and makes every cut again from its original. `python3 tools/views.py --check` measures the labels and the surface. A person looks at each original at full size, for its edge and for what no measure finds.
 
 ## Which label can be read on which picture?
