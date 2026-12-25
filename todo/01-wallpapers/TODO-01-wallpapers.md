@@ -272,6 +272,8 @@ One sheet of paper folded into large planes, warm white by day and graphite by n
 
 ## 8. Lumen, the impossible logo as light
 
+> **Started:** 2026-12-25T21:58Z
+
 The impossible shape of the family's logo, bent from one ribbon of light in an empty room, by the drawing rules of Impossible Brand: the design that says whose desktop it is. The operator sees it on the page "Impossible Wallpapers progress" as soon as it is finished, and says so if it has to go.
 
 **Phase:** 2
