@@ -277,21 +277,26 @@ class Written(Folder):
             self.assertEqual(self.go("--write")[0], 0)
             self.assertEqual([p.read_text() for p in both], right)
         night = lambda **more: lambda pair: pair["labels"]["dark"].update(more)
-        labels = f"manifest.json: the labels of {self.name} are not the measured ones: python3 tools/views.py --write\n"
+        labels = lambda *faults: "".join(f"manifest.json: labels of {self.name}, {fault}: python3 tools/views.py --write\n" for fault in faults)
+        light, dark = '{"colour": "#1B1B1B", "contrast": 13.0}', '{"colour": "#FFFFFF", "contrast": 16.2}'
+        contrast = lambda here: (night(contrast=here), [f"dark contrast is {json.dumps(here)}, measured is 16.2"])
         table = "docs/quality.md: the table of the labels is not the measured one: python3 tools/views.py --write\n"
-        for change in (night(colour="#1B1B1B"), night(contrast=16.1), night(contrast="16.2"), night(contrast=True), night(contrast=None), night(colour=None), night(colour=["#FFFFFF"]), night(more=1),
-                       lambda pair: pair.pop("labels"), lambda pair: pair["labels"].pop("dark"), lambda pair: pair.update(labels=[]), lambda pair: pair.update(labels={"light": 1, "dark": 2})):
+        for change, faults in ((night(colour="#1B1B1B"), ['dark colour is "#1B1B1B", measured is "#FFFFFF"']), contrast(16.1), contrast("16.2"), contrast(True), contrast(None), (night(colour=["#FFFFFF"]), ['dark colour is ["#FFFFFF"], measured is "#FFFFFF"']),
+                               (night(more=1), ["dark more is 1, measured is missing"]), (night(more=None), ["dark more is null, measured is missing"]), (lambda pair: pair["labels"]["dark"].pop("contrast"), ["dark contrast is missing, measured is 16.2"]), (night(colour=0, contrast=5), ['dark colour is 0, measured is "#FFFFFF"', "dark contrast is 5, measured is 16.2"]),
+                               (lambda pair: pair["labels"].update(noon=1), ["noon is 1, and there is no such light"]), (lambda pair: pair["labels"].pop("dark"), [f"dark is null, measured is {dark}"]),
+                               (lambda pair: pair.pop("labels"), [f"light is null, measured is {light}", f"dark is null, measured is {dark}"]), (lambda pair: pair.update(labels=[]), [f"light is null, measured is {light}", f"dark is null, measured is {dark}"]),
+                               (lambda pair: pair.update(labels={"light": 1, "dark": 2}), [f"light is 1, measured is {light}", f"dark is 2, measured is {dark}"])):
             listed = json.loads(right[0])
             change(listed["pairs"][0])
             self.save(listed)
-            refused(labels)
+            refused(labels(*faults))
         both[1].write_text(right[1].replace("16.2:1", "9.0:1"))     # what a run leaves that broke off between the two
         refused(table)
         self.save(listed)
         both[1].write_text(right[1].replace("16.2:1", "9.0:1"))
-        refused(labels + table)
-        for old, new in (("<!-- /made:labels -->", ""), ("<!-- made:labels -->", "<!-- made:labels --> "), ("<!-- made:labels -->", "<!-- made:labels -->\n\n<!-- made:labels -->")):
-            both[1].write_text(right[1].replace(old, new))
+        refused(labels(*faults) + table)
+        for old, new in (("<!-- /made:labels -->", ""), ("<!-- made:labels -->", "<!-- made:labels --> "), ("<!-- made:labels -->", "<!-- made:labels -->\n\n<!-- made:labels -->"), (None, None)):
+            both[1].write_text(right[1].replace(old, new) if old else right[1].replace("<!-- made:", "<!-- x").replace("<!-- /made:", "<!-- made:").replace("<!-- x", "<!-- /made:"))     # last: the two changed over
             for word in ("--check", "--write"):
                 end, said = self.go(word)
                 self.assertEqual((end, "docs/quality.md has no place for the labels" in said), (2, True))
@@ -423,6 +428,21 @@ class Surface(Folder):
             end, said = self.go("--surface", "wallpapers/strip.jpg")
             self.assertEqual(end, int(bool(what)), size)
             self.assertIn(f"wallpapers/strip.jpg {what}" if what else "1 surfaces are sound", said)
+
+    def test_an_original_that_is_too_small_is_refused_by_every_command(self):
+        for size in ((8192, 1), (2559, 1440), (2560, 1439)):
+            self.picture("dark", Image.new("RGB", size, "#202020"))
+            before = self.files()
+            for words in (("--check",), ("--write",), ("--surface",), ("--out", "build/views")):
+                self.assertEqual(self.go(*words), (2, f"refused: wallpapers/{self.name}-dark.jpg is {size[0]} x {size[1]}, and an original has 2560 x 1440 at least\n"), words)
+            self.assertEqual(self.files(), before)
+
+    def test_who_waits_sees_each_picture(self):
+        class Terminal(StringIO):
+            isatty = lambda _: True
+        with mock.patch.object(sys, "argv", ["views.py", "--surface"]), redirect_stderr(Terminal()) as said, redirect_stdout(StringIO()):
+            self.assertEqual(views.main(), 0)
+        self.assertEqual(said.getvalue(), f"1 of 2: {self.name}-light\n2 of 2: {self.name}-dark\n")
 
     def test_a_file_is_named_inside_this_folder(self):
         for path in ("../picture.jpg", "/etc/hostname", "wallpapers/../../x.jpg"):

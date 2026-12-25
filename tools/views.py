@@ -156,6 +156,8 @@ def original(listed, root, name, mode):
     picture = cuts.picture(there, path)
     if not isinstance(row, dict) or row.get("path") != path or row.get("sha256") != digest(there.read_bytes()):
         raise Refused(f"{path} differs from the manifest: python3 tools/cuts.py --write")
+    if picture.width < cuts.LEAST[0] or picture.height < cuts.LEAST[1]:
+        raise Refused("{} is {} x {}, and an original has {} x {} at least".format(path, *picture.size, *cuts.LEAST))
     return path, picture
 
 
@@ -167,7 +169,11 @@ def measure(listed, root, read=True):
         return good, [f"{path} {bad}"] if bad else [], [f"{path} {flaw}" for flaw in flaws(picture)]
     each = [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]
     with ThreadPoolExecutor(2) as pool:
-        seen = list(pool.map(look, each))
+        seen = []
+        for one in pool.map(look, each):
+            seen.append(one)
+            if sys.stderr.isatty():     # somebody waits
+                print("{} of {}: {}-{}".format(len(seen), len(each), *each[len(seen) - 1]), file=sys.stderr)
     found = {}
     for (name, mode), (good, _, _) in zip(each, seen):
         found.setdefault(name, {})[mode] = good
@@ -200,10 +206,27 @@ def out(listed, root, place):
     return count
 
 
+def differences(name, here, right):
+    """What manifest.json says of a design and what is measured, field by field. As JSON: 5 is not 5.0, nor true 1."""
+    say = lambda value: json.dumps(value, sort_keys=True)
+    at = lambda fields, field: say(fields[field]) if field in fields else "missing"
+    found = []
+    for mode in right:
+        old = here.get(mode) if isinstance(here, dict) else None
+        if not isinstance(old, dict):
+            found.append(f"{mode} is {say(old)}, measured is {say(right[mode])}")
+            continue
+        found += [f"{mode} {field} is {at(old, field)}, measured is {at(right[mode], field)}" for field in sorted({*old, *right[mode]}) if at(old, field) != at(right[mode], field)]
+    if isinstance(here, dict):
+        found += [f"{key} is {say(here[key])}, and there is no such light" for key in here if key not in right]
+    return [f"manifest.json: labels of {name}, {fault}: python3 tools/views.py --write" for fault in found]
+
+
 def table(seen, listed):
     """docs/quality.md as it is, and with the measured labels."""
     old = (ROOT / "docs/quality.md").read_text()
-    if any(old.count(f"\n<!-- {mark}made:labels -->\n") != 1 for mark in ("", "/")):
+    begin, end = (f"\n<!-- {mark}made:labels -->\n" for mark in ("", "/"))
+    if old.count(begin) != 1 or old.count(end) != 1 or old.index(begin) > old.index(end):
         raise Refused("docs/quality.md has no place for the labels: <!-- made:labels --> and <!-- /made:labels -->, each on a line of its own")
     rows = [f"| {p['title']}, {day} | `{seen[p['id']][mode]['colour']}` | {seen[p['id']][mode]['contrast']}:1 |" for p in listed["pairs"] for mode, day in (("light", "day"), ("dark", "night"))]
     return old, renew(old, {"labels": "| Picture | Label | Lowest contrast |\n| --- | --- | --- |\n" + "\n".join(rows)})
@@ -230,13 +253,12 @@ def main():
             done = f"{2 * len(seen)} surfaces are sound"
             if given.surface is None:
                 found = unread + found
-                stale = [p["id"] for p in listed["pairs"] if json.dumps(p.get("labels"), sort_keys=True) != json.dumps(seen[p["id"]], sort_keys=True)]     # 5 is not 5.0, nor true 1
+                stale = [] if found else [fault for p in listed["pairs"] for fault in differences(p["id"], p.get("labels"), seen[p["id"]])]
                 done = f"{2 * len(seen)} pictures measured in {2 + len(SCREENS) * len(WAYS)} views each"
                 if not found:
                     old, new = table(seen, listed)
                     if given.check:
-                        found = [f"manifest.json: the labels of {name} are not the measured ones: python3 tools/views.py --write" for name in stale]
-                        found += ["docs/quality.md: the table of the labels is not the measured one: python3 tools/views.py --write"] if new != old else []
+                        found = stale + (["docs/quality.md: the table of the labels is not the measured one: python3 tools/views.py --write"] if new != old else [])
                     if given.write and stale:
                         for pair in listed["pairs"]:
                             pair["labels"] = seen[pair["id"]]
