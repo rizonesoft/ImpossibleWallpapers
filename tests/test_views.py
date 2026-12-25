@@ -479,7 +479,7 @@ class Surface(Folder):
         class Killed(BaseException):
             pass
         build, one = self.root / "build", Image.new("RGB", (8, 8))
-        for kept in (".views", ".views-unfinished", ".views-unfinished-review", "other"):     # folders of somebody else, two of them with a file
+        for kept in (".views", ".views-unfinished", ".views-" + "0" * 32, "other"):     # folders of somebody else, two of them with a file
             (build / kept).mkdir(parents=True)
         for kept in (".views", "other"):     # the first is what somebody may have named after --out
             (build / kept / "one.png").touch()
@@ -499,6 +499,7 @@ class Surface(Folder):
             with ExitStack() as patched:
                 for name in ("mkdir", "unlink", "rmdir", "rename"):
                     patched.enter_context(mock.patch.object(os, name, dying(getattr(os, name))))
+                patched.enter_context(mock.patch.object(Path, "write_text", dying(Path.write_text)))
                 patched.enter_context(mock.patch.object(Image.Image, "save", dying(Image.Image.save)))
                 try:
                     with views.folder(self.root, "build/new") as made:
@@ -522,12 +523,27 @@ class Surface(Folder):
                 self.assertEqual(sorted(p.name for p in (build / "new").iterdir()), ["0.png", "1.png", "2.png"], (full, first))
                 shutil.rmtree(build / "new")
                 self.assertEqual(sorted(build.rglob("*")), others, (full, first))
+                views.clear(self.root)     # killed after the move, only the record is left, and the next run begins with this
                 self.assertFalse((self.root / views.HALF).exists())
                 if ended != "killed":
                     break
             self.assertGreater(first, 4)
         self.assertEqual(seen, {"killed", "whole", "full"})
-        self.assertEqual(subprocess.run(["git", "check-ignore", "-q", views.HALF + "/"], cwd=ROOT).returncode, 0)
+        self.assertEqual(subprocess.run(["git", "check-ignore", "-q", views.HALF], cwd=ROOT).returncode, 0)
+        for content in ("", "build/.views-12", "build/other", "wallpapers", "../x", "build/../wallpapers/.views-" + "0" * 32, "build/.views-" + "f" * 32):     # a record cut short, one by hand, one whose folder is gone
+            (self.root / views.HALF).write_text(content)
+            before = self.files().keys() - {views.HALF}
+            self.assertIn(make(99), ("whole",), content)
+            shutil.rmtree(build / "new")
+            self.assertEqual(self.files().keys(), before, content)
+        real = os.rename
+
+        def apart(old, new, **more):     # build/ is a disk of its own: nothing moves in from outside or out again
+            if (build in Path(old).parents) != (build in Path(new).parents):
+                raise OSError(18, "Invalid cross-device link")
+            return real(old, new, **more)
+        with mock.patch.object(os, "rename", apart):
+            self.assertEqual(make(99), "whole")
         for place in (views.HALF, views.HALF + "/deep", "build"):
             self.assertRaises(Refused, views.folder(self.root, place).__enter__)
 

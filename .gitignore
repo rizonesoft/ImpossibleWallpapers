@@ -4,5 +4,5 @@ __pycache__/
 node_modules/
 
 .private/
-# tools/views.py makes a folder here before it goes to build/
-/.views-unfinished/
+# the name of the folder that tools/views.py is making
+/.views-unfinished

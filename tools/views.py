@@ -17,6 +17,8 @@ not fill the screen the desktop chooses the colour, so that is not measured.
 """
 import argparse
 import json
+import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -41,7 +43,7 @@ LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
-HALF = ".views-unfinished"     # where a folder is made: this tool's own, and beside build/, where no --out or --faults could ever write. What a killed run left goes when the next begins
+HALF = ".views-unfinished"     # a file beside build/ with the name of the folder that is being made, written before there is one
 SHOWN = 256     # pixels on a side, of the place of a fault that is cut out
 APART = 12     # levels of 255 between an original and the one it replaces, in the worst cell of 16 pixels
 
@@ -228,22 +230,34 @@ def measure(listed, root, read=True, shown=None):
     return found, [f for _, faults, _ in seen for f in faults], [f for _, _, faults in seen for f in faults]
 
 
+def clear(root):
+    """Take away the folder that a killed run left. HALF names it by 32 random digits, so it can be nobody else's; HALF goes last, so this can be killed too."""
+    half = root / HALF
+    if half.is_file():
+        name = half.read_text(errors="replace")
+        if re.fullmatch(r"build/((?!\.\./)[^/]+/)*\.views-[0-9a-f]{32}", name) and (left := inside(root, name, "build")).is_dir():     # one that is cut short was killed before its folder was made
+            shutil.rmtree(left)
+        half.unlink()
+
+
 @contextmanager
 def folder(root, place):
-    """A new folder under build/, made in HALF and moved to its place in one step, so it is there whole or not at all."""
-    there, half = inside(root, str(place), "build"), root / HALF
+    """A new folder under build/, made beside its place, so on the same disk, and moved there in one step: whole or not at all."""
+    there = inside(root, str(place), "build")
     if there.exists():
         raise Refused(f"{place} exists already; name a new folder")
-    new = [p for p in there.parents if not p.exists()]
+    clear(root)
+    new, made = [p for p in there.parents if not p.exists()], there.parent / f".views-{secrets.token_hex(16)}"
     try:
-        if half.exists():
-            shutil.rmtree(half)
+        (root / HALF).write_text(str(made.relative_to(root.resolve())))
         there.parent.mkdir(parents=True, exist_ok=True)
-        half.mkdir()
-        yield half
-        half.rename(there)
+        made.mkdir()
+        yield made
+        made.rename(there)
+        (root / HALF).unlink()
     except BaseException:
-        shutil.rmtree(half, ignore_errors=True)
+        with suppress(OSError):
+            clear(root)
         for one in new:     # the innermost first; one that somebody else uses by now stays
             with suppress(OSError):
                 one.rmdir()
