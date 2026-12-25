@@ -120,25 +120,27 @@ Who installs or imports the wallpapers by hand needs one file with a version. A 
 
 ## 3. Views of a desktop, measured for every design
 
-Impossible Brand proved the first five designs with the drawing code of Impossible OS. Here the proof is made again without that code, so that every new design gets it on every push.
+> **Started:** 2026-12-25T00:01:58Z
+
+Impossible Brand proved the first five designs with the drawing code of Impossible OS. Here the proof is made again without that code, so that every new design gets it on every push. Whoever draws icons on a picture reads from `manifest.json` which colour of label can be read there.
 
 **Phase:** 1
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+**Threat model:** Linux with Python 3.13 or newer, and Pillow and numpy as `requirements.txt` pins them. Pictures are read from this repository only; a damaged JPEG, or one with a side over 8192, is refused before it is decoded whole. The repository holds no links. One run writes at a time; a killed run, a full disk or a refused picture leaves `manifest.json` and `docs/quality.md` as they were. People who may push here are trusted, but slip.
 
 **Build order:**
 
-1. Draw the seven views with `tools/views.py`. Done when: each design has its views in `build/views`.
-2. Measure the ground under the labels. Done when: `docs/quality.md` holds the numbers.
+1. Draw the views with `tools/views.py`. Done when: `--out build/views` makes 17 views of each picture.
+2. Measure the ground under the labels and the surface. Done when: `manifest.json` holds the labels and `docs/quality.md` the table.
 
-- [ ] Write `tools/views.py`: whole, Full HD, filled, stretched, fitted, centred and tiled, at 1024 x 768, 1920 x 1080 and 3840 x 2160. Done when: the sizes and offsets agree with the table of the old report in the history of `docs/quality/wallpapers.md`. Cheaper substitute: the browser as the judge.
-- [ ] Measure the contrast of white and of dark labels in the icon column of each view. Done when: Silk by night passes 4.5:1 with white labels in every view, as it did before, and a planted bright patch fails. Cheaper substitute: a look by eye.
-- [ ] Find steps in soft gradients, 8-pixel blocks and seams in `tools/views.py --surface`. Done when: a picture saved at quality 30 is refused in a test and all masters pass. Cheaper substitute: file size as the measure.
-- [ ] Write the table of `docs/quality.md` with `tools/readme.py`, and each design's label colour into `manifest.json`. Done when: an importer reads which label colour belongs to each picture. Cheaper substitute: a table typed by hand.
+- [ ] Write `tools/views.py`: each picture whole, at Full HD, and filled, stretched, fitted, centred and tiled on 1024 x 768, 1920 x 1080 and 3840 x 2160; `--out` draws them into a folder under `build/` only. Done when: `tests/test_views.py` finds the parts and places of the old report (`docs/quality/wallpapers.md` at `2bd25c6`: filled takes 320 pixels from each side, fitted has 96 rows of black above, centred begins at 768 and 336, and at 3840 x 2160 stands at 640 and 360) and compares pixels of a drawn test picture in every way of laying it, with tiles that begin again at 2560 and 1440. Cheaper substitute: the browser as the judge.
+- [ ] Measure in `tools/views.py` the contrast (WCAG 2.2) of white `#FFFFFF` and of dark `#1B1B1B` labels at the worst pixel under the first five icons at the left, in each of the 17 views, twice as large at 3840 x 2160; the ground beside a picture belongs to the desktop and is not measured. Done when: Silk by night takes white labels with at least 4.5:1 in every view, as it did before; every picture has a colour that does, or is refused by name with exit 1; known pairs of colours give the ratios of the standard; and a bright patch of 5 pixels under one label makes the check fail. Cheaper substitute: a look by eye.
+- [ ] Find 8-pixel blocks, seams and steps in soft gradients in `tools/views.py --surface`, for the originals or for the files that are named, with limits that `docs/quality.md` explains by the values of the ten originals and of spoilt ones. Done when: `tests/test_views.py` has a picture saved at quality 30, one cut to 32 levels, and one with a half made 4 levels darker, along and across, refused each by the name of its fault, and all originals pass. Cheaper substitute: file size as the measure.
+- [ ] Write each picture's label colour and lowest contrast into `labels` of its design in `manifest.json` with `tools/views.py --write`, the table of `docs/quality.md` from it with `tools/readme.py`, and into `docs/use.md` how a program reads it. `version` of the manifest stays, because nothing that was there changes. Done when: `python3 tools/views.py --check` and the rows `labels` and `readme` of `family.json` name a colour, a contrast or a table that is not the measured one, a design without `labels` and a value of a wrong kind, on every push through the tests; and a picture that is refused leaves both files as they were. Cheaper substitute: a table typed by hand.
 - [ ] Commit: `views: every design measured under a desktop`
 
-**Test checkpoint:** `python3 tools/views.py --check` exits 0 and fails on a planted bright patch under the icon column.
+**Test checkpoint:** `python3 tools/views.py --check` exits 0 and fails on a planted bright patch under the icon column; `python3 -m unittest tests.test_views` exits 0.
 
 ## 4. Originals at 4K for the first five designs
 
