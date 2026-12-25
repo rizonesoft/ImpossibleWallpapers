@@ -1,5 +1,6 @@
 """tools/views.py: where a desktop puts a picture, which label can be read on it, and what a spoilt surface shows."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -7,7 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
 from unittest import mock
@@ -483,6 +484,53 @@ class Surface(Folder):
             few.save(made / "one.png")
             self.assertFalse((self.root / "build/new").exists())
         self.assertEqual(sorted(str(p.relative_to(self.root / "build")) for p in (self.root / "build").rglob("*")), ["mine", "mine/one.png", "new", "new/one.png"])
+
+    def test_a_run_that_is_killed_anywhere_costs_one_more_run(self):
+        """Killed at each call that changes the disk, also while it cleans up after a full disk; the next run ends well."""
+        class Killed(BaseException):
+            pass
+        build, few = self.root / "build", Image.new("RGB", (8, 8))
+        (build / "mine").mkdir(parents=True)
+        (build / "mine/one.png").touch()
+
+        def run(at, full=False):
+            left = [at]
+
+            def dying(real):
+                def call(*words, **more):
+                    left[0] -= 1
+                    if left[0] <= 0:     # nor does anything after it happen
+                        raise Killed
+                    return real(*words, **more)
+                return call
+            with ExitStack() as patched:
+                for name in ("mkdir", "unlink", "rmdir", "rename"):
+                    patched.enter_context(mock.patch.object(os, name, dying(getattr(os, name))))
+                patched.enter_context(mock.patch.object(Image.Image, "save", dying(Image.Image.save)))
+                try:
+                    with views.folder(self.root, "build/new") as made:
+                        few.save(made / "one.png")
+                        if full:
+                            raise OSError(28, "No space left on device")
+                        few.save(made / "two.png")
+                    return "whole"
+                except Killed:
+                    return "killed"
+                except OSError:
+                    return "full"
+        for full, end in ((False, "whole"), (True, "full")):
+            for at in range(1, 40):
+                ended = run(at, full)
+                if (build / "new").exists():     # it is there whole or not at all
+                    self.assertEqual(ended, "whole")
+                else:
+                    self.assertEqual(run(99), "whole", (full, at))
+                self.assertEqual(sorted(str(p.relative_to(build)) for p in build.rglob("*")), ["mine", "mine/one.png", "new", "new/one.png", "new/two.png"], (full, at))
+                shutil.rmtree(build / "new")
+                if ended == end:
+                    break
+            self.assertEqual(ended, end)
+            self.assertGreater(at, 4)
 
     def test_a_place_that_cannot_be_used_is_refused_by_name(self):
         (self.root / "build").mkdir()
