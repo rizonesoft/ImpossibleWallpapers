@@ -34,8 +34,10 @@ def grain(picture):
 
 
 def alike(one, other):
-    """How far two pictures have the same grain: 1 the same, 0 none of it."""
+    """How far two pictures have the same grain: 1 the same, 0 none of it. A hard edge is no grain, and any copy has it at the same place."""
     a, b = grain(one), grain(other)
+    calm = (abs(a) < 8) & (abs(b) < 8)
+    a, b = a[calm], b[calm]
     return float((a * b).sum() / numpy.sqrt((a * a).sum() * (b * b).sum()))
 
 
@@ -62,6 +64,12 @@ class Measures(unittest.TestCase):
             other = black.copy()
             other.paste((255, 255, 255), box)
             self.assertAlmostEqual(away(black, other), 255 / 7, 3, box)
+
+    def test_hard_edges_do_not_pass_for_grain(self):
+        shape = numpy.kron(numpy.indices((12, 12)).sum(0) % 2, numpy.ones((25, 25))) * 90 + 80
+        one, two = (Image.fromarray((shape + numpy.random.default_rng(seed).normal(0, 1.2, shape.shape)).round().astype("uint8")).convert("RGB") for seed in (1, 2))
+        self.assertGreater(alike(one, one), .99)
+        self.assertLess(alike(one, two), .1)
 
 
 class Drawn:
