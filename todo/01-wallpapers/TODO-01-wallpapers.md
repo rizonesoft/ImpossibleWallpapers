@@ -212,26 +212,29 @@ A phone shows a quarter of a wide picture. The designs of §6 to §8 bring a tal
 
 ## 6. Aurora, light over a dark horizon
 
+> **Started:** 2026-12-25T13:13Z
+
 A curtain of light over a low horizon: cold green and violet by night, a pale morning by day. The operator sees it on the page "Impossible Wallpapers progress" as soon as it is finished, and says so if it has to go.
 
 **Phase:** 2
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+**Threat model:** Linux with Python 3.13, Pillow and numpy in the versions of `requirements.txt`. The program draws from its own numbers and reads no file from outside; it writes into a new folder that is named, and never into `wallpapers/`. Pictures are read from this repository only; a damaged JPEG, one with a side over 8192 pixels and one that differs from its digest are refused by name. One run writes at a time and a killed run leaves the old files. Visitors use the website in Chromium, Firefox and WebKit.
 
 **Build order:**
 
-1. Make the day and the night picture at 3840 x 2160 and the phone cut of both. Done when: they pass `docs/quality.md`.
+1. Draw the day and the night picture at 3840 x 2160 and at 1440 x 3120. Done when: they pass `docs/quality.md`.
 2. Put it into `manifest.json` with its cuts. Done when: the website shows it.
 
-- [ ] Write the idea, the light and the quiet region of Aurora in `docs/designs.md` before the picture is made. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
-- [ ] Make `wallpapers/aurora-light.jpg` and `wallpapers/aurora-dark.jpg` at 3840 x 2160 with one composition. Done when: laid over each other the main edges of both agree, and no seam, block or step is seen at full size. Cheaper substitute: the day picture made darker.
-- [ ] Make the phone pictures of Aurora as a composition of their own at 1440 x 3120. Done when: the main shape is whole and the clock of a phone stands on a quiet region. Cheaper substitute: a narrow cut that loses the shape.
-- [ ] Add it to `manifest.json` and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0 and the website offers it. Cheaper substitute: files without a row.
-- [ ] Look at it in `tools/views.py` in all seven views with white and dark labels. Done when: `docs/quality.md` holds the result for both lights. Cheaper substitute: the whole picture alone.
+- [ ] Write the idea, the light and the quiet region of Aurora in `docs/designs.md` before the picture is in `wallpapers/`. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
+- [ ] Draw `wallpapers/aurora-light.jpg` and `wallpapers/aurora-dark.jpg` at 3840 x 2160 with one composition, and keep the program that draws them: `python3 tools/drawing.py aurora --out <new folder>`. Done when: the ribbon and the hills stand at the same place by day and by night, by a test that compares their edges; `python3 tools/views.py --check` finds no seam, block or step; a person sees none at full size; and a test draws both small and finds the committed picture in them. Cheaper substitute: the day picture made darker, or a file whose source nobody has.
+- [ ] Draw the phone pictures of Aurora as a composition of their own at 1440 x 3120. Done when: the turn of the ribbon that makes the design is whole in all three phones of `tools/views.py`, and its clock check passes by day and by night. Cheaper substitute: a narrow cut that loses the shape.
+- [ ] Add it to `manifest.json` with `"phone": true`, its colours and its focus, and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0; the laptop and the tablet cut keep the ribbon; the website offers the originals at 3840 x 2160, the cut at 2560 x 1440 and the tall ones; and no other design changes a byte. Cheaper substitute: files without a row.
+- [ ] Look at it in all views of `tools/views.py --out`, and measure its labels. Done when: `docs/quality.md` holds the label and its contrast for both lights and says what the look found, and `docs/sizes.md` says which design has a 4K original and tall pictures. Cheaper substitute: the whole picture alone.
+- [ ] Show it on the page "Impossible Wallpapers progress", large, by day and by night, with its commit. Done when: the page has it and is private. Cheaper substitute: a file that the operator has to find.
 - [ ] Commit: `wallpapers: Aurora, for the day and for the night`
 
-**Test checkpoint:** `python3 tools/cuts.py` exits 0 and `python3 -m unittest tests.test_wallpapers` fails when one of the new files is changed.
+**Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --check` exit 0, `python3 -m unittest tests.test_wallpapers tests.test_drawing tests.test_release` exits 0 and fails when one of the new files is changed, and `tools/common/browser/all.sh build/site` exits 0.
 
 ## 7. Origami, folded planes of one sheet
 
@@ -240,21 +243,22 @@ One sheet of paper folded into large planes, warm white by day and graphite by n
 **Phase:** 2
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+**Threat model:** Linux with Python 3.13, Pillow and numpy in the versions of `requirements.txt`. The program draws from its own numbers and reads no file from outside; it writes into a new folder that is named, and never into `wallpapers/`. Pictures are read from this repository only; a damaged JPEG, one with a side over 8192 pixels and one that differs from its digest are refused by name. One run writes at a time and a killed run leaves the old files. Visitors use the website in Chromium, Firefox and WebKit.
 
 **Build order:**
 
-1. Make the day and the night picture at 3840 x 2160 and the phone cut of both. Done when: they pass `docs/quality.md`.
+1. Draw the day and the night picture at 3840 x 2160 and at 1440 x 3120. Done when: they pass `docs/quality.md`.
 2. Put it into `manifest.json` with its cuts. Done when: the website shows it.
 
-- [ ] Write the idea, the light and the quiet region of Origami in `docs/designs.md` before the picture is made. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
-- [ ] Make `wallpapers/origami-light.jpg` and `wallpapers/origami-dark.jpg` at 3840 x 2160 with one composition. Done when: laid over each other the main edges of both agree, and no seam, block or step is seen at full size. Cheaper substitute: the day picture made darker.
-- [ ] Make the phone pictures of Origami as a composition of their own at 1440 x 3120. Done when: the main shape is whole and the clock of a phone stands on a quiet region. Cheaper substitute: a narrow cut that loses the shape.
-- [ ] Add it to `manifest.json` and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0 and the website offers it. Cheaper substitute: files without a row.
-- [ ] Look at it in `tools/views.py` in all seven views with white and dark labels. Done when: `docs/quality.md` holds the result for both lights. Cheaper substitute: the whole picture alone.
+- [ ] Write the idea, the light and the quiet region of Origami in `docs/designs.md` before the picture is in `wallpapers/`. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
+- [ ] Draw `wallpapers/origami-light.jpg` and `wallpapers/origami-dark.jpg` at 3840 x 2160 with one composition, and keep the program that draws them: `python3 tools/drawing.py origami --out <new folder>`. Done when: the ribbon and the hills stand at the same place by day and by night, by a test that compares their edges; `python3 tools/views.py --check` finds no seam, block or step; a person sees none at full size; and a test draws both small and finds the committed picture in them. Cheaper substitute: the day picture made darker, or a file whose source nobody has.
+- [ ] Draw the phone pictures of Origami as a composition of their own at 1440 x 3120. Done when: the turn of the ribbon that makes the design is whole in all three phones of `tools/views.py`, and its clock check passes by day and by night. Cheaper substitute: a narrow cut that loses the shape.
+- [ ] Add it to `manifest.json` with `"phone": true`, its colours and its focus, and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0; the laptop and the tablet cut keep the ribbon; the website offers the originals at 3840 x 2160, the cut at 2560 x 1440 and the tall ones; and no other design changes a byte. Cheaper substitute: files without a row.
+- [ ] Look at it in all views of `tools/views.py --out`, and measure its labels. Done when: `docs/quality.md` holds the label and its contrast for both lights and says what the look found, and `docs/sizes.md` says which design has a 4K original and tall pictures. Cheaper substitute: the whole picture alone.
+- [ ] Show it on the page "Impossible Wallpapers progress", large, by day and by night, with its commit. Done when: the page has it and is private. Cheaper substitute: a file that the operator has to find.
 - [ ] Commit: `wallpapers: Origami, for the day and for the night`
 
-**Test checkpoint:** `python3 tools/cuts.py` exits 0 and `python3 -m unittest tests.test_wallpapers` fails when one of the new files is changed.
+**Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --check` exit 0, `python3 -m unittest tests.test_wallpapers tests.test_drawing tests.test_release` exits 0 and fails when one of the new files is changed, and `tools/common/browser/all.sh build/site` exits 0.
 
 ## 8. Lumen, the impossible logo as light
 
@@ -263,21 +267,22 @@ The impossible shape of the family's logo, bent from one ribbon of light in an e
 **Phase:** 2
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+**Threat model:** Linux with Python 3.13, Pillow and numpy in the versions of `requirements.txt`. The program draws from its own numbers and reads no file from outside; it writes into a new folder that is named, and never into `wallpapers/`. Pictures are read from this repository only; a damaged JPEG, one with a side over 8192 pixels and one that differs from its digest are refused by name. One run writes at a time and a killed run leaves the old files. Visitors use the website in Chromium, Firefox and WebKit.
 
 **Build order:**
 
-1. Make the day and the night picture at 3840 x 2160 and the phone cut of both. Done when: they pass `docs/quality.md`.
+1. Draw the day and the night picture at 3840 x 2160 and at 1440 x 3120. Done when: they pass `docs/quality.md`.
 2. Put it into `manifest.json` with its cuts. Done when: the website shows it.
 
-- [ ] Write the idea, the light and the quiet region of Lumen in `docs/designs.md` before the picture is made. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
-- [ ] Make `wallpapers/lumen-light.jpg` and `wallpapers/lumen-dark.jpg` at 3840 x 2160 with one composition. Done when: laid over each other the main edges of both agree, and no seam, block or step is seen at full size. Cheaper substitute: the day picture made darker.
-- [ ] Make the phone pictures of Lumen as a composition of their own at 1440 x 3120. Done when: the main shape is whole and the clock of a phone stands on a quiet region. Cheaper substitute: a narrow cut that loses the shape.
-- [ ] Add it to `manifest.json` and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0 and the website offers it. Cheaper substitute: files without a row.
-- [ ] Look at it in `tools/views.py` in all seven views with white and dark labels. Done when: `docs/quality.md` holds the result for both lights. Cheaper substitute: the whole picture alone.
+- [ ] Write the idea, the light and the quiet region of Lumen in `docs/designs.md` before the picture is in `wallpapers/`. Done when: one sentence tells it apart from every other design. Cheaper substitute: a picture that finds its name later.
+- [ ] Draw `wallpapers/lumen-light.jpg` and `wallpapers/lumen-dark.jpg` at 3840 x 2160 with one composition, and keep the program that draws them: `python3 tools/drawing.py lumen --out <new folder>`. Done when: the ribbon and the hills stand at the same place by day and by night, by a test that compares their edges; `python3 tools/views.py --check` finds no seam, block or step; a person sees none at full size; and a test draws both small and finds the committed picture in them. Cheaper substitute: the day picture made darker, or a file whose source nobody has.
+- [ ] Draw the phone pictures of Lumen as a composition of their own at 1440 x 3120. Done when: the turn of the ribbon that makes the design is whole in all three phones of `tools/views.py`, and its clock check passes by day and by night. Cheaper substitute: a narrow cut that loses the shape.
+- [ ] Add it to `manifest.json` with `"phone": true`, its colours and its focus, and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0; the laptop and the tablet cut keep the ribbon; the website offers the originals at 3840 x 2160, the cut at 2560 x 1440 and the tall ones; and no other design changes a byte. Cheaper substitute: files without a row.
+- [ ] Look at it in all views of `tools/views.py --out`, and measure its labels. Done when: `docs/quality.md` holds the label and its contrast for both lights and says what the look found, and `docs/sizes.md` says which design has a 4K original and tall pictures. Cheaper substitute: the whole picture alone.
+- [ ] Show it on the page "Impossible Wallpapers progress", large, by day and by night, with its commit. Done when: the page has it and is private. Cheaper substitute: a file that the operator has to find.
 - [ ] Commit: `wallpapers: Lumen, for the day and for the night`
 
-**Test checkpoint:** `python3 tools/cuts.py` exits 0 and `python3 -m unittest tests.test_wallpapers` fails when one of the new files is changed.
+**Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --check` exit 0, `python3 -m unittest tests.test_wallpapers tests.test_drawing tests.test_release` exits 0 and fails when one of the new files is changed, and `tools/common/browser/all.sh build/site` exits 0.
 
 ## 9. Pictures that follow the day
 

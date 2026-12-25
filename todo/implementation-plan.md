@@ -27,15 +27,15 @@ Sections: 4 | Checklist items: 25
 
 ### Phase 2: Sharper and more designs
 
-Sections: 7 | Checklist items: 37
+Sections: 7 | Checklist items: 40
 
 | Status | Reference   | Deliverable                                               | Needs          | Items |
 | ------ | ----------- | --------------------------------------------------------- | -------------- | ----- |
 | [x]    | D01 T01 §4  | Room for originals at 4K, and tools that compare and show | none           | 6     |
 | [x]    | D01 T01 §5  | Room for tall pictures, made for phones                   | none           | 5     |
-| [ ]    | D01 T01 §6  | Aurora, light over a dark horizon                         | none           | 6     |
-| [ ]    | D01 T01 §7  | Origami, folded planes of one sheet                       | none           | 6     |
-| [ ]    | D01 T01 §8  | Lumen, the impossible logo as light                       | none           | 6     |
+| [ ]    | D01 T01 §6  | Aurora, light over a dark horizon                         | none           | 7     |
+| [ ]    | D01 T01 §7  | Origami, folded planes of one sheet                       | none           | 7     |
+| [ ]    | D01 T01 §8  | Lumen, the impossible logo as light                       | none           | 7     |
 | [ ]    | D01 T01 §14 | Originals at 4K for the first five designs                | owner-decision | 5     |
 | [ ]    | D01 T01 §15 | Phone pictures for the first five designs                 | owner-decision | 3     |
 
@@ -58,4 +58,4 @@ Sections: 1 | Checklist items: 2
 
 Progress: 5/15 verified sections, 4 ready to run now.
 
-Checklist: 38/90 items completed (includes Commit items).
+Checklist: 38/93 items completed (includes Commit items).
