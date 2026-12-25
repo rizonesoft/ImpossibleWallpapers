@@ -36,7 +36,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 1 | §1 | Outside review of the first version | -- | [x] |
 | 2 | §2 | Releases with a version and checksums | §1 | [x] |
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [x] |
-| 4 | §4 | Originals at 4K for the first five designs | §3 | [ ] |
+| 4 | §4 | Room for originals at 4K, and tools that compare and show | §3 | [ ] |
 | 5 | §5 | Phone pictures for the first five designs | §4 | [ ] |
 | 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [ ] |
 | 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [ ] |
@@ -46,6 +46,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
 | 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
 | 13 | §13 | Repairs of the shared tools, adopted | §1 | [ ] |
+| 14 | §14 | Originals at 4K for the first five designs | §4 | [ ] |
 
 ## 1. Outside review of the first version
 
@@ -149,36 +150,33 @@ Impossible Brand proved the first five designs with the drawing code of Impossib
 > **Verified:** 2026-12-25 | §3 | f4fa3d7296bf6e97c2efef8dd41d8e979068d6e9
 > **Review:** `docs/reviews/d01-t01-s3.json`
 
-## 4. Originals at 4K for the first five designs
+## 4. Room for originals at 4K, and tools that compare and show
 
-The first five originals are 2560 x 1440, and a 4K monitor enlarges them. Each is made again at 3840 x 2160 with the same composition; the file names and the smaller sizes stay, so importers notice nothing but sharper pictures.
+> **Started:** 2026-12-25T02:42Z
 
-No larger master exists: Vesper, Tideglass and Faultline came as 1672 x 941 (Impossible Brand, `bcc9eb8`), Strata and Silk only at 2560 x 1440, and nothing that could draw them again was kept. So today's picture stays the tone and the colour, and a model for super resolution gives the fine structure that was never recorded. That detail is made up, and the documents say so.
+**Corrected 2026-12-25:** re-planned with `todo-graph.py replan`; the build first began at 2026-12-25T02:29Z; its review chain is kept as `docs/reviews/01-wallpapers/D01-T01-s4-chain1.md`.
 
-> **Started:** 2026-12-25T02:29Z
+The designs of §6 to §8 are drawn at 3840 x 2160, while the first five stay at 2560 x 1440, so the manifest has to hold originals of two sizes. The tools learn to say whether a new original still is the picture it replaces, and to show the place of a fault. The first five at 4K are a matter of their own: they can only be enlarged, which `design/SPEC.md` forbids, so §14 asks the operator.
 
 **Phase:** 2
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only, `--same` also from one of its commits; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files, and no half folder. The model runs once, outside this repository; its result is checked like any picture, and no weight or library of it is kept here. People who may push here are trusted, but slip.
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only, `--same` also from one of its commits; a damaged JPEG, one with a side over 8192 pixels and one that differs from its digest are refused by name, without a traceback. One run writes at a time; a killed run or a full disk leaves each old file whole and no half folder, and the next run completes what is missing. People who may push here are trusted, but slip.
 
 **Build order:**
 
-1. Make the ten pictures at 3840 x 2160. Done when: scaled to 2560 x 1440 they agree with today's.
-2. Renew the cuts and the manifest. Done when: all sizes come from the new originals.
+1. Give each original its own size in `manifest.json`. Done when: a 4K design stands beside one of 2560 x 1440, with all its cuts, in a test.
+2. Write `--same` and `--faults`. Done when: a planted fault of each kind is named and cut out.
+3. Correct what the documents say of enlarging. Done when: no sentence promises more than the files hold.
 
-- [ ] Write `tools/views.py --same [COMMIT]`: each original, scaled to the size it had at that commit (`HEAD` when none is named), against the one it replaces, with a limit that a sketch on the first design sets; it also prints how much detail stands above what that size can hold. Done when: `tests/test_views.py` has it refuse a mirrored picture, one with a moved shape and another design, each with the value, the limit and the place, pass one that was only enlarged and print no detail for it, name a design that the commit does not have, and refuse a commit that is not there. Cheaper substitute: two pictures side by side.
-- [ ] Let `tools/views.py --check` and `--surface` cut out the place of each fault at its own size into a new folder under `build/` when `--faults` names one, with the name of the picture, the view and the pixel in the file's name. Done when: `tests/test_views.py` finds a planted patch, blocks, a seam and a step inside the cut that belongs to it, and a folder that exists or stands outside `build/` is refused. Cheaper substitute: looking for the place in 170 views.
-- [ ] Make Silk again at 3840 x 2160 in both lights, `wallpapers/silk-light.jpg` and `wallpapers/silk-dark.jpg`. Done when: scaled down it differs from today's by less than the limit that `tools/views.py --same` sets, and the detail that it prints is above that of an enlarged file, looked at in full size beside it. Cheaper substitute: an enlarged file.
-- [ ] Make Vesper and Tideglass again the same way. Done when: the same holds for all four pictures. Cheaper substitute: an enlarged file.
-- [ ] Make Faultline and Strata again the same way. Done when: the same holds for all four pictures. Cheaper substitute: an enlarged file.
-- [ ] Say how they were made in `docs/designs.md` and `docs/sizes.md`: the sizes they came in, the models with their licence and digest, the recipe, and that the finest detail is made up. Done when: no sentence there or on the website says that nothing was enlarged. Cheaper substitute: a claim of new drawings.
-- [ ] Raise the least size of an original to 3840 x 2160 in `tools/cuts.py` and `docs/quality.md`. Done when: a smaller original is refused by `tools/cuts.py` and `tools/views.py` in a test. Cheaper substitute: a sentence that no tool holds.
-- [ ] Keep the 2560 x 1440 size as a cut of its own in `manifest.json`. Done when: an importer that names today's size still finds it. Cheaper substitute: a size that disappears.
-- [ ] Tell each importer with `helio ask` that sharper files are ready. Done when: each importer has a request with the commit and the digests, and its number stands in the run file; the answers and commits of the importers belong to D01 T01 §11. Cheaper substitute: waiting until they notice.
-- [ ] Commit: `wallpapers: the first five at 4K`
+- [ ] Write the size of each original into its row of `manifest.json` with `tools/cuts.py --write`; `master` stays 2560 x 1440 and is the least that every original has. Done when: `tests/test_wallpapers.py` accepts one design at 3840 x 2160 beside one at 2560 x 1440, and refuses an original below that least, one of another shape, and a row with a size that is not the one of its file. Cheaper substitute: one size for all, which would hold the new designs back.
+- [ ] Add the cut `2560` (2560 x 1440) to `manifest.json`, made as `web/<design>-<light or dark>-2560.jpg` for an original that is larger, because an original of that size is that file already. Done when: a test finds it for the 4K design only, and `tools/website.py`, `tools/release.py` and `tools/readme.py` build with both: the page offers each size with its true pixels, and the archive of a design holds it. Cheaper substitute: a 4K file for every screen.
+- [ ] Write `tools/views.py --same [COMMIT]`: each original, scaled to the size it had at that commit (`HEAD` when none is named), against the one it replaces, with a limit that a sketch on the first designs sets; it also prints how much detail stands above what the old size can hold. Done when: `tests/test_views.py` has it refuse a mirrored picture, one with a moved shape and another design, each with the value, the limit and the place, pass one that was only enlarged and say that it has no more detail, name a design that the commit does not have, and refuse a commit that is not there and a damaged picture in it. Cheaper substitute: two pictures side by side.
+- [ ] Let `tools/views.py --check` and `--surface` cut out the place of each fault at its own size into a new folder under `build/` when `--faults` names one, with the name of the picture, the view, the fault and the pixel in the file's name. Done when: `tests/test_views.py` finds a planted patch, blocks, a seam and a step inside the cut that belongs to it, and a cut for each of several faults; a run without a fault makes no folder; a folder that exists or stands outside `build/`, and a disk that refuses, are refused and leave everything as it was; and the command still ends with 1 for the fault. Cheaper substitute: looking for the place in 170 views.
+- [ ] Say in `docs/sizes.md`, `docs/quality.md` and `README.md` which originals were enlarged before they came here: Vesper, Tideglass and Faultline from 1672 x 941. Done when: no sentence there or in `site/index.html` says that nothing was enlarged, and what is said of the cuts stays true. Cheaper substitute: a promise that the files do not keep.
+- [ ] Commit: `tools: originals of two sizes, compared and shown`
 
-**Test checkpoint:** `python3 tools/cuts.py` exits 0 with a master of 3840 x 2160, and `python3 tools/views.py --same v1.0.0` exits 0 and fails on a mirrored picture.
+**Test checkpoint:** `python3 -m unittest tests.test_wallpapers tests.test_views` exits 0, `python3 tools/cuts.py` exits 0, and `python3 tools/views.py --same v1.0.0` exits 0 with ten originals.
 
 ## 5. Phone pictures for the first five designs
 
@@ -383,6 +381,31 @@ The outside review (§1) found faults in `tools/common/`, which Impossible Icons
 - [ ] Commit: `family: the repaired shared tools`
 
 **Test checkpoint:** `bosun run -- python3 -m unittest discover -s tests` exits 0, and `python3 tools/drift.py` names `site kit` as `in step`.
+
+## 14. Originals at 4K for the first five designs
+
+A 4K monitor enlarges the first five originals by half. No larger master exists: Vesper, Tideglass and Faultline came as 1672 x 941 (Impossible Brand, `bcc9eb8`) and were enlarged to 2560 x 1440 there, Silk and Strata are known at 2560 x 1440 only, and nothing that could draw them again was kept. `design/SPEC.md` says "Nothing is enlarged".
+
+**Question for the operator:** may the first five be enlarged with a model for super resolution, whose finest detail is made up? If yes, `design/SPEC.md` gets that exception and the documents say how they were made. If no, they stay at 2560 x 1440, or five new designs drawn at 4K take their place, and this section is withdrawn.
+
+**What a sketch showed (2026-12-25):** Real-ESRGAN (BSD-3-Clause) and SwinIR (Apache-2.0) alone shift colours and draw dark lines beside bright edges. With the tone and colour of today's file, only the structure below 3 pixels from the model, and each pixel held between the values around it, neither was seen on six places. Nothing of it is in this repository.
+
+**Phase:** 2
+**Needs:** owner-decision
+**Surface:** no
+**Threat model:** Linux with Python 3.13 and Pillow. The model runs once, outside this repository; its result is checked like any picture, and no weight or library of it is kept here. One run writes at a time; a killed run leaves each old file whole, and the next completes what is missing. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Write the answer of the operator into `design/SPEC.md`. Done when: the rule and the plan agree.
+2. Make the ten pictures at 3840 x 2160 and renew the cuts. Done when: all sizes come from the new originals.
+
+- [ ] Write the exception into `design/SPEC.md`, and how the pictures were made into `docs/designs.md`: the sizes they came in, the models with their licence and digest, the recipe, and that the finest detail is made up. Done when: no sentence there or on the website says otherwise. Cheaper substitute: a claim of new drawings.
+- [ ] Make Silk, Vesper, Tideglass, Faultline and Strata at 3840 x 2160 in both lights in `wallpapers/`. Done when: `tools/views.py --same v1.0.0` passes and prints more detail than an enlarged file for each, `tools/views.py --check` passes, and each was looked at in full size beside today's. Cheaper substitute: a plainly enlarged file.
+- [ ] Tell each importer with `helio ask`, after the push, that sharper files are ready. Done when: each has a request with the commit and the digests, and its number stands in the run file; their commits belong to D01 T01 §11. Cheaper substitute: waiting until they notice.
+- [ ] Commit: `wallpapers: the first five at 4K`
+
+**Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --same v1.0.0` exit 0 with ten originals of 3840 x 2160.
 
 ## Verification
 
