@@ -1264,6 +1264,213 @@
           "contrast": 15.2
         }
       }
+    },
+    {
+      "id": "lumen",
+      "title": "Lumen",
+      "line": "The impossible logo, made of light.",
+      "about": "A white room by day, which the light of the logo tints. By night the logo is the only lamp, and the floor gives it back. Drawn at 4K, with a tall picture for phones.",
+      "focus": [
+        80,
+        50
+      ],
+      "approved": "2026-12-26",
+      "phone": true,
+      "colours": [
+        "#5ce6f7",
+        "#1b6fe0",
+        "#0a0d1c"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/lumen-light.jpg",
+          "sha256": "1cc0b05717a705cdf1c93e55f01e2adccb9eb987961ca87fe914f079f0254657",
+          "bytes": 1815275,
+          "size": [
+            3840,
+            2160
+          ]
+        },
+        "2560": {
+          "path": "web/lumen-light-2560.jpg",
+          "sha256": "9c9003a738524b80613f7dce6c16224e4c261a010bc25ccd60a9be764243e8ad",
+          "bytes": 679655,
+          "of": "1cc0b05717a705cdf1c93e55f01e2adccb9eb987961ca87fe914f079f0254657",
+          "size": [
+            2560,
+            1440
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "1920": {
+          "path": "web/lumen-light-1920.jpg",
+          "sha256": "05fa72100fd20afa411d2c1b712d8d203d90e581bd8bb2596f9a0b75617e14ef",
+          "bytes": 336039,
+          "of": "1cc0b05717a705cdf1c93e55f01e2adccb9eb987961ca87fe914f079f0254657",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/lumen-light-laptop.jpg",
+          "sha256": "2e49fc640970566aa1d4f956be01c031b9d951bfbcc6acafd291109163274a68",
+          "bytes": 623883,
+          "of": "1cc0b05717a705cdf1c93e55f01e2adccb9eb987961ca87fe914f079f0254657",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/lumen-light-tablet.jpg",
+          "sha256": "52cec737078c6c48148a78c79bba1a0d10324f26ad4ef92805a078b3ddd4f9ee",
+          "bytes": 541140,
+          "of": "1cc0b05717a705cdf1c93e55f01e2adccb9eb987961ca87fe914f079f0254657",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/lumen-light-640.jpg",
+          "sha256": "60f318c9587ab8123c60cef0130b607856cfa3a9d27cdae5049b1442f87293f3",
+          "bytes": 8475,
+          "of": "1cc0b05717a705cdf1c93e55f01e2adccb9eb987961ca87fe914f079f0254657",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "phone": {
+          "path": "wallpapers/phone/lumen-light.jpg",
+          "sha256": "7ba6bbbba88e2bc9dcb9df42b38f2508487a53118de06b7ebb77bfc2f95c16fe",
+          "bytes": 1037294,
+          "size": [
+            1440,
+            3120
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/lumen-dark.jpg",
+          "sha256": "1be1fd1ace0202b2d9f8cbad34a3f7e9fe377297ebcb7237af2db394dd471efd",
+          "bytes": 1829462,
+          "size": [
+            3840,
+            2160
+          ]
+        },
+        "2560": {
+          "path": "web/lumen-dark-2560.jpg",
+          "sha256": "24cee8d34c8cc7ab50fff46b6bd51e9fa5f3f01da27b085804057fd62a6c6ee8",
+          "bytes": 697751,
+          "of": "1be1fd1ace0202b2d9f8cbad34a3f7e9fe377297ebcb7237af2db394dd471efd",
+          "size": [
+            2560,
+            1440
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "1920": {
+          "path": "web/lumen-dark-1920.jpg",
+          "sha256": "89dc4b633654a8a9e9268ac4ac658f7ed946964dae00243db5854165b06032b9",
+          "bytes": 350211,
+          "of": "1be1fd1ace0202b2d9f8cbad34a3f7e9fe377297ebcb7237af2db394dd471efd",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/lumen-dark-laptop.jpg",
+          "sha256": "51dadc7b91fbfbef111f69a94189729470ea29b133cdf61aedf3e2f3046a58d5",
+          "bytes": 631728,
+          "of": "1be1fd1ace0202b2d9f8cbad34a3f7e9fe377297ebcb7237af2db394dd471efd",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/lumen-dark-tablet.jpg",
+          "sha256": "e0967685aafec2bc594f474a9ae20cadbff59c79595ec45f37b93e71aa597316",
+          "bytes": 545207,
+          "of": "1be1fd1ace0202b2d9f8cbad34a3f7e9fe377297ebcb7237af2db394dd471efd",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/lumen-dark-640.jpg",
+          "sha256": "43b259a88810b532ef0a8f3ff413f23004fae614c4d24d98b13633de70878bc5",
+          "bytes": 9527,
+          "of": "1be1fd1ace0202b2d9f8cbad34a3f7e9fe377297ebcb7237af2db394dd471efd",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            80,
+            50
+          ]
+        },
+        "phone": {
+          "path": "wallpapers/phone/lumen-dark.jpg",
+          "sha256": "91b44bdf5c4c61d4deaf2b97396873936a0459e826d5d93a2cdaa84e7c36b2d6",
+          "bytes": 1037420,
+          "size": [
+            1440,
+            3120
+          ]
+        }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 13.5
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 13.5
+        }
+      }
     }
   ]
 }

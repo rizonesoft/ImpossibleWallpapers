@@ -1,12 +1,14 @@
 import json
+import re
 import sys
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest import mock
 
 import numpy
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -104,7 +106,7 @@ class Drawn:
             self.assertLess(numpy.corrcoef(a, b)[0, 1], .9, (self.design, kind))
 
 
-    def inside(self, heart):
+    def inside(self, heart, room=.15):
         """The place that makes the design, (left, top) of a wide or a tall picture from 0 to 1, is in every cut and on every phone, with room around it."""
         listed = json.loads((ROOT / "manifest.json").read_bytes())
         shown = [("", tuple(about["size"]), PAIRS[self.design]["focus"]) for about in listed["cuts"].values()] + [("-phone", phone, (50, 50)) for phone in views.PHONES]
@@ -112,7 +114,7 @@ class Drawn:
             size, (x, y) = drawing.SIZES[kind], heart(*drawing.SIZES[kind])
             left, top, right, bottom = cuts.box(size, screen, focus)
             for at in ((x * size[0] - left) / (right - left), (y * size[1] - top) / (bottom - top)):
-                if not .15 < at < .85:
+                if not room < at < 1 - room:
                     return f"{kind or 'wide'} at {screen}: {at:.2f}"
 
 
@@ -135,6 +137,53 @@ class Origami(Drawn, unittest.TestCase):
         # Places that the whole picture shows well, and that one cut loses.
         self.assertRegex(self.inside(lambda wide, high: (.23, .5)), r"wide at \(1920, 1440\)")
         self.assertRegex(self.inside(lambda wide, high: (.5, .17)), r"-phone at \(1080, 1920\)")
+
+
+class Lumen(Drawn, unittest.TestCase):
+    design = "lumen"
+
+    def test_it_is_the_logo_of_the_family(self):
+        """tests/logo.svg is the file of Impossible Brand. Its four ribbons divide the square of the logo, so they also say which one goes over which."""
+        from draw import lumen
+        ribbons = re.findall(r'<path d="([^"]+)" fill="url\(#logo-[trbl]\)"', (ROOT / "tests/logo.svg").read_text())
+        self.assertEqual(ribbons, [drawing for drawing, *_ in lumen.RIBBONS.values()])
+        shape = Image.new("L", (368, 368))
+        for number, drawing in enumerate(ribbons, 1):
+            ImageDraw.Draw(shape).polygon(lumen.outline(drawing), fill=number)
+        shape = numpy.array(shape)
+        top, left = shape[96, 96], shape[272, 96]
+        crossed, short = shape.copy(), shape.copy()
+        crossed[240:304, 64:128], short[200:240, 64:128] = top, 0     # at the lower left, where the left ribbon goes over the top one
+        self.assertNotEqual(top, left)
+
+        def far(values, shape):
+            """How far the colours are from one colour for each ribbon and one for the ground."""
+            return sum(((values[shape == n] - values[shape == n].mean(0)) ** 2).sum() for n in range(5))
+        for name in (f"lumen-{mode}{kind}.jpg" for kind in ("", "-phone") for mode in ("light", "dark")):
+            there = committed(name)
+            size, middle, high, _ = lumen.place(*there.size)
+            values = numpy.asarray(there.resize((368, 368), Image.Resampling.BOX, box=(middle - size / 2, high - size / 2, middle + size / 2, high + size / 2)), float)
+            for what, wrong in (("crosses the other way", crossed), ("a ribbon is cut short", short), ("seen in a mirror", shape[:, ::-1]), ("moved", numpy.roll(shape, 4, 1))):
+                self.assertGreater(far(values, wrong), far(values, shape), (name, what))
+
+    def corners(self, aside=0, down=0):
+        """What ends the logo at the four sides, as places in a picture. Moved aside or down by a part of the picture, it is a logo that stands elsewhere."""
+        from draw import lumen
+        points = numpy.array([point for drawing, *_ in lumen.RIBBONS.values() for point in lumen.outline(drawing)])
+
+        def at(index):
+            def heart(wide, high):
+                size, middle, top, _ = lumen.place(wide, high)
+                x, y = points[index] / 368 - .5
+                return (middle + x * size) / wide + aside, (top + y * size) / high + down
+            return heart
+        return [at(i) for i in (*points.argmin(0), *points.argmax(0))]
+
+    def test_the_whole_logo_is_in_every_cut_and_on_every_phone(self):
+        self.assertEqual([self.inside(corner, .05) for corner in self.corners()], [None] * 4)
+        # Logos that the whole picture shows well, and that a cut or a phone cuts off.
+        self.assertRegex(self.inside(self.corners(aside=-.35)[0], .05), r"wide at \(1920, 1440\)")
+        self.assertRegex(self.inside(self.corners(down=.2)[3], .05), r"-phone at \(1080, 1920\)")
 
 
 class Every(unittest.TestCase):
@@ -160,7 +209,12 @@ class Command(unittest.TestCase):
         return end, "".join(call.args[0] for call in said.write.call_args_list)
 
     def test_four_files_or_none(self):
-        out, real, saved = self.place / "new/aurora", Image.Image.save, []
+        for design in drawing.DESIGNS:
+            with self.subTest(design):
+                self.four_or_none(design)
+
+    def four_or_none(self, design):
+        out, real, saved = self.place / f"{design}/new", Image.Image.save, []
 
         def full(picture, path, **how):
             saved.append(path)
@@ -168,18 +222,20 @@ class Command(unittest.TestCase):
                 raise OSError(28, "No space left on device")
             real(picture, path, **how)
         with mock.patch.object(Image.Image, "save", full):
-            end, said = self.go("aurora", "--out", out)
+            end, said = self.go(design, "--out", out)
         self.assertEqual((end, "No space left on device" in said, list(out.parent.iterdir())), (1, True, []))
-        self.assertEqual(self.go("aurora", "--out", out), (0, ""))
+        self.assertEqual(self.go(design, "--out", out), (0, ""))
         files = {p.name: p.read_bytes() for p in out.iterdir()}
-        self.assertEqual(sorted(files), ["aurora-dark-phone.jpg", "aurora-dark.jpg", "aurora-light-phone.jpg", "aurora-light.jpg"])
-        end, said = self.go("aurora", "--out", out)
+        self.assertEqual(sorted(files), [f"{design}-{end}.jpg" for end in ("dark-phone", "dark", "light-phone", "light")])
+        self.assertEqual({name: Image.open(BytesIO(data)).size for name, data in files.items()}, {f"{design}-{mode}{kind}.jpg": size for kind, size in drawing.SIZES.items() for mode in ("light", "dark")})
+        end, said = self.go(design, "--out", out)
         self.assertEqual((end, "exists already" in said), (1, True))
         self.assertEqual({p.name: p.read_bytes() for p in out.iterdir()}, files)
 
     def test_what_it_does_not_do(self):
-        end, said = self.go("aurora", "--out", ROOT / "wallpapers/new")
-        self.assertEqual((end, "lies in wallpapers/" in said, (ROOT / "wallpapers/new").exists()), (1, True, False))
+        for design in drawing.DESIGNS:
+            end, said = self.go(design, "--out", ROOT / "wallpapers/new")
+            self.assertEqual((end, "lies in wallpapers/" in said, (ROOT / "wallpapers/new").exists()), (1, True, False), design)
         (self.place / "disk").mkdir()
         (self.place / "wallpapers").symlink_to(self.place / "disk")     # the pictures of a checkout on another disk
         with mock.patch.object(drawing, "ROOT", self.place):

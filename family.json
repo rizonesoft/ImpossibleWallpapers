@@ -188,6 +188,14 @@
       }
     },
     {
+      "name": "logo in Lumen",
+      "kind": "copy",
+      "owner": "rizonesoft/ImpossibleBrand",
+      "files": {
+        "tests/logo.svg": "identity/logo.svg"
+      }
+    },
+    {
       "name": "icons of the preview",
       "kind": "copy",
       "owner": "rizonesoft/ImpossibleIcons",

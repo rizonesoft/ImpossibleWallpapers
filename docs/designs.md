@@ -11,6 +11,7 @@ Each design is one idea in two lights. The night picture is not the day picture 
 | **Strata** | Six folded hills with gold rims | The sky, upper left |
 | **Aurora** | Northern light that comes from the horizon over low hills | The left half, all sky |
 | **Origami** | Folded paper, lit from the upper left by day and from the lower right by night | The left plane |
+| **Lumen** | The impossible shape of the family's logo, made of light, over the floor of an empty room | The left half, a bare wall |
 
 ## Which one is best with many icons?
 
