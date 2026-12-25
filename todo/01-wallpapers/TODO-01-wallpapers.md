@@ -120,7 +120,9 @@ Who installs or imports the wallpapers by hand needs one file with a version. A 
 
 ## 3. Views of a desktop, measured for every design
 
-> **Started:** 2026-12-25T00:01:58Z
+> **Started:** 2026-12-25T00:46Z
+
+**Corrected 2026-12-25:** re-planned with `todo-graph.py replan`; the build first began at 2026-12-25T00:01:58Z; its review chain is kept as `docs/reviews/01-wallpapers/D01-T01-s3-chain1.md`.
 
 Impossible Brand proved the first five designs with the drawing code of Impossible OS. Here the proof is made again without that code, so that every new design gets it on every push. Whoever draws icons on a picture reads from `manifest.json` which colour of label can be read there.
 
