@@ -13,14 +13,16 @@ async function choose(id, keep) {
   const mine = ++asked;
   name(id, keep);
   // All pictures of a design change at once: the old ones stay until the new ones can be drawn, and for good when one cannot.
-  const small = [...document.querySelectorAll('.screens img')], of = i => '/' + walls[id][i.dataset.mode][i.dataset.cut];
+  const small = [...document.querySelectorAll('.screens img')], w = walls[id], of = i => '/' + (w[i.dataset.mode][i.dataset.cut] ?? w[i.dataset.mode].tablet);
   const need = new Set(['light', 'dark'].map(mode => '/' + walls[id][mode]['1920']).concat(small.map(of)));
   const next = [...need].map(src => Object.assign(new Image(), {src}));
   const came = await Promise.all(next.map(i => i.decode())).then(() => true, () => false);
   if (mine !== asked) return;
   if (came) {
     $('day').src = next[0].src; $('night').src = next[1].src; glass.dataset.shows = shown = id;
-    for (const img of small) { img.src = of(img); img.style.objectPosition = walls[id].focus; }
+    for (const img of small) { img.src = of(img); img.style.objectPosition = w.focus; }
+    $('tall').hidden = !($('wide').hidden = !!w.light.phone);
+    for (const a of $('tall').querySelectorAll('a')) { a.href = '/' + (w[a.dataset.mode].phone ?? w[a.dataset.mode].tablet); a.download = `${id}-${a.dataset.mode}-phone.jpg`; a.setAttribute('aria-label', `${w.title} for phones, ${a.textContent.toLowerCase()}`); }
   }
   else { if (shown) name(shown); $('line').textContent = `${walls[id].title} could not be loaded. Choose it again to retry.`; }
 }

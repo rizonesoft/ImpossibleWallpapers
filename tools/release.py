@@ -86,8 +86,8 @@ def contents(root):
         raise Refused("; ".join(found[:20]))
     licence, files = {"LICENSE.txt": (root / "LICENSE").read_bytes()}, {}
     bytes_of = lambda row: inside(root, row["path"], row["path"].partition("/")[0]).read_bytes()
-    named = lambda row: row["path"].rpartition("/")[2]
-    files[f"impossible-wallpapers-{version}.zip"] = archive(licence | {named(r): bytes_of(r) for p in listed["pairs"] for r in (p["light"]["master"], p["dark"]["master"])})
+    named = lambda row: cuts.title(row["path"])
+    files[f"impossible-wallpapers-{version}.zip"] = archive(licence | {named(r): bytes_of(r) for p in listed["pairs"] for mode in ("light", "dark") for r in (p[mode][name] for name in cuts.originals(p, mode))})
     for pair in listed["pairs"]:
         files[f"impossible-wallpapers-{slug(pair['id'])}-{version}.zip"] = archive(licence | {named(r): bytes_of(r) for mode in ("light", "dark") for r in pair[mode].values()})
     files[SUMS] = "".join(f"{digest(files[name])}  {name}\n" for name in sorted(files)).encode()

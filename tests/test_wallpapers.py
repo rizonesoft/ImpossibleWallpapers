@@ -13,6 +13,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import cuts
+import release
+import views
 import website
 from PIL import Image
 from common.shell import Refused
@@ -32,7 +34,7 @@ class Wallpapers(unittest.TestCase):
 
     def test_every_design_is_a_pair_and_the_default_is_one(self):
         for pair in self.listed["pairs"]:
-            self.assertEqual([set(pair[m]) for m in ("light", "dark")], [{"master", *cuts.made(self.listed, pair[m]["master"]["size"])} for m in ("light", "dark")], pair["id"])
+            self.assertEqual([set(pair[m]) for m in ("light", "dark")], [{*cuts.originals(pair, m), *cuts.made(self.listed, pair[m]["master"]["size"])} for m in ("light", "dark")], pair["id"])
         self.assertIn(self.listed["default"]["pair"], [p["id"] for p in self.listed["pairs"]])
 
     def test_a_cut_keeps_its_focus_and_is_never_enlarged(self):
@@ -84,6 +86,24 @@ class Broken(unittest.TestCase):
         for words in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x"]):     # the website names its commit
             subprocess.run(["git", *words], cwd=self.root, check=True)
 
+    def give(self, *modes, image=None):
+        """The last design gets tall pictures, and the manifest is written with the tool."""
+        self.last["phone"] = True
+        (self.root / "wallpapers/phone").mkdir(exist_ok=True)
+        for mode in modes or ("light", "dark"):
+            (image or Image.new("RGB", (1440, 3120), "#E0E0E0" if mode == "light" else "#202020")).save(self.tall(mode), quality=90)
+        self.save()
+
+    def tall(self, mode):
+        return self.root / f"wallpapers/phone/{self.last['id']}-{mode}.jpg"
+
+    def written(self):
+        done = run(self.root, "tools/cuts.py", "--write")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.listed = json.loads((self.root / "manifest.json").read_bytes())
+        self.last = self.listed["pairs"][-1]
+        return done.stdout.strip()
+
     def paths(self):
         return [row["path"] for pair in self.listed["pairs"] for mode in ("light", "dark") for row in pair[mode].values()]
 
@@ -91,7 +111,7 @@ class Broken(unittest.TestCase):
         (self.root / "manifest.json").write_text(json.dumps(self.listed, indent=2) + "\n")
 
     def state(self):
-        return {str(p.relative_to(self.root)): cuts.digest(p) for f in ("wallpapers", "web", "manifest.json") for p in ([self.root / f] if f.endswith("json") else (self.root / f).iterdir())}
+        return {str(p.relative_to(self.root)): cuts.digest(p) for f in ("wallpapers", "web", "manifest.json") for p in ([self.root / f] if f.endswith("json") else (self.root / f).rglob("*")) if p.is_file()}
 
     def refused(self, name, *commands):
         """Each command names the fault, without a traceback, and leaves every file as it was."""
@@ -259,6 +279,133 @@ class Broken(unittest.TestCase):
             self.listed = json.loads((self.root / "manifest.json").read_bytes())
             self.last = self.listed["pairs"][-1]
 
+    def test_a_design_with_tall_pictures_beside_one_without(self):
+        wide = self.state()
+        self.give()
+        self.refused(f"wallpapers/phone/{self.last['id']}-light.jpg differs from the manifest", ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])     # only --write takes a new one
+        self.assertEqual(self.written(), "22 pictures match")
+        self.assertEqual(self.last["dark"]["phone"], {"path": f"wallpapers/phone/{self.last['id']}-dark.jpg", "sha256": cuts.digest(self.tall("dark")), "bytes": self.tall("dark").stat().st_size, "size": [1440, 3120]})
+        self.assertNotIn("phone", self.listed["pairs"][0]["light"])
+        sound = json.dumps(self.listed)
+        both = ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"]
+        for field, value in (("size", [1440, 3121]), ("size", None), ("bytes", 5), ("path", "wallpapers/silk-light.jpg"), ("sha256", "0" * 64)):     # a row that says something else
+            self.last["dark"]["phone"][field] = value
+            self.save()
+            self.refused(f"wallpapers/phone/{self.last['id']}-dark.jpg", *both)
+            self.listed = json.loads(sound)
+            self.last = self.listed["pairs"][-1]
+        self.last["light"]["phone"], kept = None, self.last["light"]["phone"]
+        self.save()
+        self.refused(f"wallpapers/phone/{self.last['id']}-light.jpg differs from the manifest", *both)
+        self.last["light"]["phone"] = kept
+        self.last["phone"] = False
+        self.save()
+        self.refused(f"{self.last['id']} has a row 'phone' by light that is no size", *both)
+        self.assertEqual(run(self.root, "tools/cuts.py", "--write").returncode, 1)     # the files are nobody's now, and no tool deletes an original
+        self.assertEqual(run(self.root, "tools/cuts.py").stderr, "".join(f"wallpapers/phone/{self.last['id']}-{mode}.jpg is not in the manifest\n" for mode in ("dark", "light")))
+        for mode in ("light", "dark"):
+            self.tall(mode).unlink()
+        self.assertEqual(self.written(), "20 pictures match")
+        self.assertEqual([set(self.last[mode]) & {"phone"} for mode in ("light", "dark")], [set(), set()])
+        now = self.state()
+        self.assertEqual({k: v for k, v in now.items() if k != "manifest.json"}, {k: v for k, v in wide.items() if k != "manifest.json"})
+
+    def test_a_wrong_tall_picture_is_refused_by_every_command(self):
+        path = f"wallpapers/phone/{self.last['id']}"
+        self.give("light")
+        self.refused(f"{path}-dark.jpg is missing")
+        self.give()
+        self.written()
+        sound = self.tall("dark").read_bytes()
+        big = BytesIO()
+        Image.new("L", (64, 8200)).save(big, "JPEG")
+        small = BytesIO()
+        Image.new("RGB", (1080, 2340)).save(small, "JPEG")
+        for spoilt, why in ((sound[:-400], "is no whole JPEG"), (big.getvalue(), "is 64 x 8200, more than 8192 on a side"), (small.getvalue(), "is 1080 x 2340, ")):
+            self.tall("dark").write_bytes(spoilt)
+            self.refused(f"{path}-dark.jpg {why}", ["tools/cuts.py", "--write"])
+            self.refused(f"{path}-dark.jpg differs from the manifest", ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"])
+            self.last["dark"]["phone"] |= {"sha256": cuts.digest(self.tall("dark")), "bytes": len(spoilt)}     # a careless edit
+            self.save()
+            self.refused(f"{path}-dark.jpg {why}")
+            self.tall("dark").write_bytes(sound)
+            self.written()
+        self.tall("dark").unlink()
+        self.refused(f"{path}-dark.jpg is missing")
+
+    def test_the_word_and_the_size_of_tall_pictures(self):
+        for change, why in ((lambda m: m["pairs"][-1].update(phone="yes"), "has no right 'phone'"), (lambda m: m["pairs"][-1].update(phone=1), "has no right 'phone'"), (lambda m: m["pairs"][-1].update(phone=None), "has no right 'phone'"),
+                            (lambda m: m.update(phone=[1440, 3000]), "it has no right 'phone'"), (lambda m: m.pop("phone"), "it has no right 'phone'"), (lambda m: m["cuts"].update(phone={"size": [100, 100], "for": "x"}), "a cut is named phone")):
+            listed = json.loads(json.dumps(self.listed))
+            change(listed)
+            (self.root / "manifest.json").write_text(json.dumps(listed))
+            self.assertRaisesRegex(Refused, why, cuts.read, self.root)
+
+    def test_tall_pictures_come_through_a_broken_run(self):
+        self.give()
+        before = (self.root / "manifest.json").read_bytes()
+
+        def full(new, out):
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(Path, "replace", full), self.assertRaises(OSError):
+            cuts.write(cuts.read(self.root), self.root)
+        self.assertEqual((self.root / "manifest.json").read_bytes(), before)
+        self.assertEqual(self.written(), "22 pictures match")
+
+    def test_the_website_offers_tall_pictures_where_there_are_any(self):
+        first, last = self.listed["pairs"][0], self.last
+        page = lambda: (self.root / "build/site/index.html").read_text()
+
+        def build():
+            shutil.rmtree(self.root / "build", ignore_errors=True)
+            done = run(self.root, "tools/website.py", "--out", "build/site")
+            self.assertEqual(done.returncode, 0, done.stderr)
+        build()
+        self.assertIn("A laptop, a tablet and a phone lose the sides, so each", page())
+        self.assertNotIn("1440 x 3120</b>", page())
+        self.assertRegex(page(), r'Phone<span id="wide">, the middle of the tablet picture</span><span id="tall" hidden>')
+        self.give()
+        self.written()
+        build()
+        self.assertIn("and so does a phone where a design has no tall picture of its own, so each", page())
+        self.assertIn("The tall ones for phones, at 1440 x 3120, are originals too.", page())
+        links = re.findall(rf'<a href="/(wallpapers/phone/{last["id"]}-(light|dark)\.jpg)" download="([^"]+)" aria-label="([^"]+)">', page())
+        self.assertEqual([(name, words) for _, _, name, words in links], [(f"{last['id']}-{m}-phone.jpg", f"{last['title']} for the {d}, 1440 x 3120") for m, d in (("light", "day"), ("dark", "night"))])
+        for path, mode, *_ in links:
+            self.assertEqual(cuts.digest(self.root / "build/site" / path), self.last[mode]["phone"]["sha256"])
+        with zipfile.ZipFile(self.root / "build/site/download/impossible-wallpapers.zip") as archive:
+            want = {f"{p['id']}-{m}.jpg": p[m]["master"]["sha256"] for p in self.listed["pairs"] for m in ("light", "dark")} | {f"{last['id']}-{m}-phone.jpg": self.last[m]["phone"]["sha256"] for m in ("light", "dark")}
+            self.assertEqual({n: cuts.sha256(archive.read(n)).hexdigest() for n in archive.namelist() if n != "LICENSE.txt"}, want)
+        self.listed["default"]["pair"] = last["id"]
+        self.save()
+        build()
+        self.assertRegex(page(), rf'src="/wallpapers/phone/{last["id"]}-light\.jpg" alt="" data-mode="light" data-cut="phone"')
+        self.assertRegex(page(), rf'<span id="wide" hidden>.*?<span id="tall">, 1440 x 3120 <a href="/wallpapers/phone/{last["id"]}-light\.jpg" download="{last["id"]}-light-phone\.jpg"')
+        self.assertNotEqual(first["id"], last["id"])
+
+    def test_the_readme_and_the_release_count_and_hold_tall_pictures(self):
+        def told():
+            done = run(self.root, "tools/readme.py", "--write")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return (self.root / "README.md").read_text()
+        self.assertIn("**2 designs, 4 pictures.** Every original has 2560 x 1440 pixels. The default", told())
+        self.give()
+        self.written()
+        self.assertIn("**2 designs, 6 pictures.** Every wide original has 2560 x 1440 pixels. 1 of them has tall pictures for phones as well, at 1440 x 3120. The default", told())
+        first, last = self.listed["pairs"]
+        version, files = release.contents(self.root)
+
+        def held(name):
+            with zipfile.ZipFile(BytesIO(files[name])) as archive:
+                self.assertEqual(len(archive.namelist()), len(set(archive.namelist())))
+                return {n: cuts.sha256(archive.read(n)).hexdigest() for n in archive.namelist() if n != "LICENSE.txt"}
+        wide = lambda pair: {f"{pair['id']}-{m}.jpg": pair[m]["master"]["sha256"] for m in ("light", "dark")}
+        tall = {f"{last['id']}-{m}-phone.jpg": last[m]["phone"]["sha256"] for m in ("light", "dark")}
+        cut = lambda pair: {f"{pair['id']}-{m}-{n}.jpg": pair[m][n]["sha256"] for m in ("light", "dark") for n in pair[m] if n not in ("master", "phone")}
+        self.assertEqual(held(f"impossible-wallpapers-{version}.zip"), wide(first) | wide(last) | tall)
+        self.assertEqual(held(f"impossible-wallpapers-{first['id']}-{version}.zip"), wide(first) | cut(first))
+        self.assertEqual(held(f"impossible-wallpapers-{last['id']}-{version}.zip"), wide(last) | cut(last) | tall)
+
     def test_another_pillow_is_named(self):
         with mock.patch.object(cuts.Image, "__version__", "1.0"):
             self.assertRaisesRegex(Refused, "Pillow 1.0 is not the one of requirements.txt", cuts.faults, self.listed, self.root)
@@ -292,6 +439,23 @@ class Broken(unittest.TestCase):
             self.assertNotEqual(self.state()[self.last["dark"]["tablet"]["path"]], before[self.last["dark"]["tablet"]["path"]])
 
 
+class Documents(unittest.TestCase):
+    def test_what_is_said_of_tall_pictures_is_what_the_tools_do(self):
+        sizes, quality = ((ROOT / f"docs/{name}.md").read_text() for name in ("sizes", "quality"))
+        tall = "{} x {}".format(*cuts.TALL)
+        self.assertIn(f"| `wallpapers/phone/<design>-<light or dark>.jpg` | {tall} | 19.5:9 |", sizes)
+        self.assertEqual(cuts.TALL[1] / cuts.TALL[0], 19.5 / 9)
+        self.assertIn(f"| Tall original | {tall}, ", quality)
+        self.assertIn("on phones of " + ", ".join("{} x {}".format(*s) for s in views.PHONES[:-1]) + " and {} x {}".format(*views.PHONES[-1]), quality)
+        self.assertIn("between {} and {} percent of the width and {} and {} percent of the height".format(views.CLOCK[0], views.CLOCK[2], views.CLOCK[1], views.CLOCK[3]), quality)
+        self.assertIn(f"{views.LARGE:g}:1", quality)
+        have = any(p.get("phone") for p in json.loads((ROOT / "manifest.json").read_bytes())["pairs"])
+        self.assertEqual("No design has tall pictures yet." in sizes, not have)
+        said = "".join((ROOT / name).read_text() for name in ("docs/sizes.md", "docs/quality.md", "README.md", "design/SPEC.md", "site/index.html"))
+        for wrong in ("every file is cut", "all others are cut", "All other files are cut"):
+            self.assertNotIn(wrong.lower(), said.lower())
+
+
 class Downloads(unittest.TestCase):
     def test_the_credit_names_the_pictures_the_licence_and_a_change(self):
         lines = re.findall(r"(?m)^Wallpaper: .*$", (ROOT / "docs/use.md").read_text())
@@ -315,7 +479,7 @@ class Downloads(unittest.TestCase):
             for pair in listed["pairs"]:
                 for colour in pair["colours"]:
                     self.assertIn(f'<span class="sr">{colour}</span>', page)     # a screen reader gets the colours
-            links = re.findall(r'<a href="([^"]+)" download aria-label="([^"]+)">', page)
+            links = re.findall(r'<a href="([^"]+)" download(?:="[^"]+")? aria-label="([^"]+)">', page)
             want = {}
             for pair in listed["pairs"]:
                 for mode, day in (("light", "day"), ("dark", "night")):
@@ -326,7 +490,7 @@ class Downloads(unittest.TestCase):
             self.assertEqual({label: cuts.digest(site / path[1:]) for path, label in links}, want)
             with zipfile.ZipFile(site / "download/impossible-wallpapers.zip") as archive:
                 names = archive.namelist()
-                self.assertEqual(sorted(names), sorted(["LICENSE.txt", *(f"{p['id']}-{m}.jpg" for p in listed["pairs"] for m in ("light", "dark"))]))
+                self.assertEqual(sorted(names), sorted(["LICENSE.txt", *(cuts.title(path) for p in listed["pairs"] for m in ("light", "dark") for path in cuts.originals(p, m).values())]))
                 self.assertEqual(archive.read("LICENSE.txt"), (ROOT / "LICENSE").read_bytes())
                 for pair in listed["pairs"]:
                     for mode in ("light", "dark"):

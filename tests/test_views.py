@@ -70,6 +70,17 @@ class Folder(unittest.TestCase):
             one["pairs"][0][mode]["master"] |= {"sha256": digest(place.read_bytes()), "size": size}
         self.save(listed)
 
+    def tall(self, mode, image):
+        """A tall original of the design, and the manifest renewed for it."""
+        path = f"wallpapers/phone/{self.name}-{mode}.jpg"
+        (self.root / "wallpapers/phone").mkdir(exist_ok=True)
+        image.save(self.root / path, quality=100, subsampling=0)
+        listed = json.loads((self.root / "manifest.json").read_bytes())
+        for one in (self.listed, listed):
+            one["pairs"][0]["phone"] = True
+            one["pairs"][0][mode]["phone"] = {"path": path, "sha256": digest((self.root / path).read_bytes()), "bytes": (self.root / path).stat().st_size, "size": cuts.TALL}
+        self.save(listed)
+
     def go(self, *words):
         """(how the command ends, what it says)"""
         said = StringIO()
@@ -150,6 +161,134 @@ class Places(unittest.TestCase):
             for one, close in ((filter, True), ("tent" if filter == "box" else "box", False)):
                 want = scaled(scaled(noise, size[1], 0, 1440, one).T, size[0], *part, one).T
                 self.assertEqual(abs(seen[name][rows] - want).max() <= 2, close, (name, one))
+
+
+def spotted(*spots, ground="#202020"):
+    """A tall picture with boxes: (left, top, right, bottom, colour)."""
+    picture = Image.new("RGB", tuple(cuts.TALL), ground)
+    for *box, colour in spots:
+        picture.paste(colour, box)
+    return picture
+
+
+class Clock(Folder):
+    """In pixels of the picture the clock lies between these: left, top, right, bottom. The short phone cuts 280 rows above and below."""
+    BOXES = {(1170, 2532): (144, 251, 1296, 874), (1080, 2400): (158, 250, 1282, 874), (1080, 1920): (144, 485, 1296, 997)}
+
+    def test_a_quiet_picture_passes(self):
+        for ground in ("#202020", "#E0E0E0"):
+            self.assertEqual(views.clock(spotted(ground=ground)), (None, []), ground)
+
+    def test_the_limit(self):
+        """The dark patch leaves only a white clock, and the grey one decides for it."""
+        for grey, good in (("#949494", True), ("#959595", False)):     # 3.03 and 2.99
+            bad, _ = views.clock(spotted((400, 500, 700, 600, "#1B1B1B"), (400, 700, 700, 800, grey)))
+            self.assertEqual(bad is None, good, bad)
+        self.assertIn("a white one reaches 2.99:1", bad)
+
+    def test_the_box_of_each_phone(self):
+        """A feature that reaches 6 pixels into the box from any side is found, and one that ends 4 before it is not."""
+        both = lambda x0, y0, x1, y1: ((x0, y0, x1, (y0 + y1) // 2, "#FFFFFF"), (x0, (y0 + y1) // 2, x1, y1, "#1B1B1B"))
+        for screen, (left, top, right, bottom) in self.BOXES.items():
+            with mock.patch.object(views, "PHONES", (screen,)):
+                for x0, y0, x1, y1, dx, dy in ((left - 34, 600, left + 6, 660, -10, 0), (right - 6, 600, right + 34, 660, 10, 0)):
+                    self.assertIsNotNone(views.clock(spotted(*both(x0, y0, x1, y1)))[0], (screen, x0))
+                    self.assertIsNone(views.clock(spotted(*both(x0 + dx, y0, x1 + dx, y1)))[0], (screen, x0, dx))
+                across = lambda y0, y1: ((600, y0, 660, y1, "#FFFFFF"), (660, y0, 720, y1, "#1B1B1B"))
+                for y0, y1, dy in ((top - 34, top + 6, -10), (bottom - 6, bottom + 34, 10)):
+                    self.assertIsNotNone(views.clock(spotted(*across(y0, y1)))[0], (screen, y0))
+                    self.assertIsNone(views.clock(spotted(*across(y0 + dy, y1 + dy)))[0], (screen, y0, dy))
+
+    def test_a_feature_behind_one_clock_alone(self):
+        for name, spots in (("1080x1920", ((600, 900, 660, 960, "#FFFFFF"), (660, 900, 720, 960, "#1B1B1B"))), ("1170x2532", ((146, 300, 152, 360, "#FFFFFF"), (146, 360, 152, 420, "#1B1B1B")))):
+            bad, where = views.clock(spotted(*spots))
+            self.assertEqual({view for view, _, _ in where}, {name}, bad)
+
+    def test_one_colour_for_all_phones(self):
+        """Above, only the tall phones have their clock; below, only the short one. Each half alone is fine."""
+        above, below = (0, 0, 1440, 440, "#FFFFFF"), (0, 900, 1440, 1100, "#1B1B1B")
+        ground = "#808080"     # a dark clock has 4.3, a white one 3.9
+        for spots in ((above,), (below,)):
+            self.assertIsNone(views.clock(spotted(*spots, ground=ground))[0], spots)
+        bad, where = views.clock(spotted(above, below, ground=ground))
+        self.assertRegex(bad, r"a white one reaches 1\.\d+:1 at \d+, \d+ on a phone of 1\d+x2\d+ and a dark one reaches 1\.\d+:1 at \d+, \d+ on a phone of 1080x1920, not 3:1")
+
+    def test_the_command_names_and_shows_the_place(self):
+        self.tall("light", spotted((400, 600, 430, 630, "#FFFFFF"), (430, 600, 460, 630, "#1B1B1B")))
+        self.tall("dark", spotted())
+        self.assertEqual(self.go("--write")[0], 1)
+        end, said = self.go("--check", "--faults", "build/clock")
+        self.assertEqual(end, 1)
+        self.assertRegex(said, rf"wallpapers/phone/{self.name}-light\.jpg has no clock that can be read on every phone: a white one reaches 1\.\d+:1 at \d+, \d+ on a phone of \d+x\d+ and a dark one reaches 1\.\d+:1 ")
+        made = sorted((self.root / "build/clock").iterdir())
+        self.assertEqual(len(made), 2)
+        for path, colour in zip(made, ((27, 27, 27), (255, 255, 255))):     # dark-clock, white-clock
+            name = re.fullmatch(rf"{self.name}-light-phone-(\d+)x(\d+)-(dark|white)-clock-(\d+)-(\d+)\.png", path.name)
+            x, y = int(name[4]), int(name[5])
+            with Image.open(path) as cut:
+                self.assertEqual(cut.size, (256, 256))
+                self.assertTrue(all(abs(a - b) < 12 for a, b in zip(cut.getpixel((x - max(0, x - 128), y - max(0, y - 128))), colour)), (path.name, cut.getpixel((128, 128))))
+
+    def test_all_commands_know_a_tall_picture(self):
+        self.tall("light", spotted(ground="#E0E0E0"))
+        self.tall("dark", spotted())
+        self.assertEqual(self.go("--write"), (0, "2 pictures measured in 17 views each, and 2 tall ones on 3 phones\n"))
+        self.assertEqual(self.go("--check")[0], 0)
+        self.assertEqual(self.go("--surface"), (0, "4 surfaces are sound\n"))
+        self.assertEqual(self.go("--out", "build/all"), (0, "40 views in build/all\n"))
+        for screen in views.PHONES:
+            with Image.open(self.root / "build/all/{}-dark-phone-{}x{}.png".format(self.name, *screen)) as image:
+                self.assertEqual((image.size, image.getextrema()), (screen, ((32, 32),) * 3))
+        seam = spotted((720, 0, 1440, 3120, "#262626"))
+        self.tall("dark", seam)
+        for words in (["--check"], ["--surface"], ["--surface", f"wallpapers/phone/{self.name}-dark.jpg"]):
+            end, said = self.go(*words)
+            self.assertEqual(end, 1, said)
+            self.assertIn(f"wallpapers/phone/{self.name}-dark.jpg has a seam at column 720", said)
+        before = self.files()
+        spotted().save(self.root / f"wallpapers/phone/{self.name}-dark.jpg", quality=90)     # by mistake
+        for words in (["--check"], ["--write"], ["--surface"], ["--surface", f"wallpapers/phone/{self.name}-dark.jpg"], ["--out", "build/no"], ["--same"]):
+            if words == ["--same"]:
+                self.commit()
+            end, said = self.go(*words)
+            self.assertEqual((end, "wallpapers/phone/{}-dark.jpg differs from the manifest".format(self.name) in said), (2, True), (words, said))
+        self.assertEqual(self.files().keys() - before.keys(), {p for p in self.files() if p.startswith(".git/")})
+
+    def commit(self):
+        for words in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x"]):
+            subprocess.run(["git", *words], cwd=self.root, check=True)
+
+    def test_tall_pictures_are_compared_with_a_commit(self):
+        path = f"wallpapers/phone/{self.name}"
+        self.commit()     # from before there were any
+        self.tall("light", spotted(ground="#E0E0E0"))
+        self.tall("dark", spotted())
+        end, said = self.go("--same")
+        self.assertEqual((end, said.count("not in HEAD, so there is nothing to compare")), (0, 2), said)
+        self.commit()
+        end, said = self.go("--same")
+        self.assertEqual((end, said.count("as large as before")), (0, 4), said)
+        self.tall("dark", spotted((200, 1500, 500, 1800, "#A04040")))
+        end, said = self.go("--same", "--faults", "build/same")
+        self.assertEqual(end, 1)
+        self.assertIn(f"{path}-dark.jpg is another picture than in HEAD", said)
+        self.assertEqual({p.name.split("-")[3] for p in (self.root / "build/same").iterdir()}, {"new", "old", "difference"})
+        listed = json.loads((self.root / "manifest.json").read_bytes())
+        for mode in ("light", "dark"):
+            del listed["pairs"][0][mode]["phone"]
+        del listed["pairs"][0]["phone"]
+        self.save(listed)
+        end, said = self.go("--same")
+        self.assertEqual((end, said.count("is in HEAD, and not here")), (1, 2), said)
+        self.tall("light", spotted(ground="#E0E0E0"))
+        self.tall("dark", spotted())
+        whole = (self.root / f"{path}-dark.jpg").read_bytes()
+        (self.root / f"{path}-dark.jpg").write_bytes(whole[:-900])
+        self.commit()
+        (self.root / f"{path}-dark.jpg").write_bytes(whole)
+        end, said = self.go("--same")
+        self.assertEqual(end, 2)
+        self.assertIn(f"{path}-dark.jpg of HEAD", said)
 
 
 class Drawn(Folder):
@@ -618,10 +757,10 @@ class Surface(Folder):
         self.assertEqual([line[:6] for line in said.getvalue().splitlines()], ["1 of 2", "2 of 2"])
         real, second, told = views.original, threading.Event(), Terminal()
 
-        def slow(listed, root, name, mode):     # the first one waits until the second was told
+        def slow(listed, root, name, mode, kind="master"):     # the first one waits until the second was told
             if mode == "light":
                 self.assertTrue(second.wait(60), "the second was not told while the first was at work")
-            return real(listed, root, name, mode)
+            return real(listed, root, name, mode, kind)
         told.write = lambda words: (StringIO.write(told, words), "-dark.jpg" in words and second.set())[0]
         with mock.patch.object(sys, "argv", ["views.py", "--same"]), mock.patch.object(views, "original", slow), redirect_stderr(told), redirect_stdout(StringIO()):
             self.assertEqual(views.main(), 0)

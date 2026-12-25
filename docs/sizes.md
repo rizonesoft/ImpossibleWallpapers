@@ -3,6 +3,7 @@
 | File | Pixels | Shape | For |
 | --- | --- | --- | --- |
 | `wallpapers/<design>-<light or dark>.jpg` | 2560 x 1440 or larger | 16:9 | The original; monitors |
+| `wallpapers/phone/<design>-<light or dark>.jpg` | 1440 x 3120 | 19.5:9 | Phones, for a design that has them |
 | `web/<design>-<light or dark>-2560.jpg` | 2560 x 1440 | 16:9 | Monitors, when the original is larger |
 | `web/<design>-<light or dark>-1920.jpg` | 1920 x 1080 | 16:9 | Full HD monitors |
 | `web/<design>-<light or dark>-laptop.jpg` | 2304 x 1440 | 16:10 | Most laptops |
@@ -12,6 +13,10 @@
 ## What is cut off?
 
 The laptop and the tablet file keep the whole height and lose a part of the sides. Each design has a `focus` in [`manifest.json`](../manifest.json) that says which part stays, so the ribbon of Silk stays in the middle and the smoke of Vesper stays whole.
+
+## Is there one for phones?
+
+A phone shows a quarter of a wide picture, so a design can have a tall one, drawn for that shape and not cut from the wide one. `"phone": true` in [`manifest.json`](../manifest.json) says that it does, and in an archive its name ends in `-phone.jpg`. No design has tall pictures yet. Until then take the tablet file; a phone shows its middle.
 
 ## Is there a larger one?
 

@@ -14,6 +14,8 @@ A desktop shows a picture whole, at Full HD, filled, stretched, fitted, centred 
 the first five icons at the left says how well a white and a dark label can be read, without a shadow. The better one goes
 into manifest.json when it reaches 4.5:1 in every view; a picture on which neither does is refused. Beside a picture that does
 not fill the screen the desktop chooses the colour, so that is not measured.
+
+A tall picture is laid on three phones, filled. One colour of clock has to be readable on all of them, at 3:1.
 """
 import argparse
 import json
@@ -37,6 +39,9 @@ SCREENS = {(1024, 768): 1, (1920, 1080): 1, (3840, 2160): 2}     # and how large
 WAYS = ("filled", "stretched", "fitted", "centred", "tiled")
 CELLS = [(8, 8 + 84 * n, 104, 92 + 84 * n) for n in range(5)]     # the first five icons, each with its label
 READABLE = 4.5     # WCAG 2.2, 1.4.3
+PHONES = ((1170, 2532), (1080, 2400), (1080, 1920))
+CLOCK = (10, 8, 90, 28)     # where the clock and the date stand on a locked phone, in percent: left, top, right, bottom
+LARGE = 3.0     # WCAG 2.2, 1.4.3, for large letters
 LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (n / 255 for n in range(256))])
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
@@ -88,10 +93,16 @@ def views(picture):
             yield f"{way}-{screen[0]}x{screen[1]}", *draw(picture, screen, way), scale
 
 
-def contrast(view, place, scale):
+def phones(picture):
+    """As views(), for a tall picture."""
+    for screen in PHONES:
+        yield "{}x{}".format(*screen), *draw(picture, screen, "filled"), 1
+
+
+def contrast(view, place, scale, cells=CELLS):
     """{label: (its contrast at the worst pixel, that pixel, the number of the icon)}; empty when no icon stands on the picture."""
     found = {}
-    for number, cell in enumerate(CELLS, 1):
+    for number, cell in enumerate(cells, 1):
         left, top = (max(a * scale, b) for a, b in zip(cell[:2], place[:2]))
         right, bottom = (min(a * scale, b) for a, b in zip(cell[2:], place[2:]))
         if left >= right or top >= bottom:
@@ -124,6 +135,20 @@ def label(picture):
         return {"colour": colour, "contrast": cut(worst[colour][0])}, None, []
     places = " and ".join(f"a {LABELS[name]} one reaches {cut(ratio)}:1 at {x}, {y} under icon {icon} in {view}" for name, (ratio, (x, y), icon, view) in worst.items())
     return None, f"has no label that can be read everywhere: {places}, not {READABLE}:1", [(view, f"{LABELS[name]}-label", at) for name, (_, at, _, view) in worst.items()]
+
+
+def clock(picture):
+    """(what is wrong with the place of the clock or None, [(view, what, pixel)] of the fault)"""
+    worst = {}
+    for name, view, place, scale in phones(picture):
+        (w, h), (left, top, right, bottom) = view.size, CLOCK
+        box = w * left // 100, h * top // 100, -(-w * right // 100), -(-h * bottom // 100)
+        for colour, one in contrast(view, place, scale, [box]).items():
+            worst[colour] = min(worst.get(colour, (*one, name)), (*one, name))
+    if max(ratio for ratio, *_ in worst.values()) >= LARGE:
+        return None, []
+    places = " and ".join(f"a {LABELS[colour]} one reaches {int(ratio * 100) / 100}:1 at {x}, {y} on a phone of {view}" for colour, (ratio, (x, y), _, view) in worst.items())
+    return f"has no clock that can be read on every phone: {places}, not {LARGE:g}:1", [(view, f"{LABELS[colour]}-clock", at) for colour, (_, at, _, view) in worst.items()]
 
 
 def cells(values, side):
@@ -170,15 +195,27 @@ def flaws(picture):
     return [(f"has {name} {place} ({value:.3g}, the limit is {LIMITS[name]})", name.removeprefix("a "), pixel) for name, (value, place, pixel) in surface(picture).items() if value > LIMITS[name]]
 
 
-def original(listed, root, name, mode):
+def originals(listed):
+    """(design, light, "master" or "phone") of every original."""
+    return [(p["id"], mode, kind) for p in listed["pairs"] for mode in ("light", "dark") for kind in cuts.originals(p, mode)]
+
+
+def called(name, mode, kind="master"):
+    return f"{name}-{mode}" + ("" if kind == "master" else f"-{kind}")
+
+
+def original(listed, root, name, mode, kind="master"):
     """(its path, the picture), when it is the one of the manifest: a decoder says nothing of a byte that changed in the middle."""
-    path = f"wallpapers/{name}-{mode}.jpg"
-    row = next(p for p in listed["pairs"] if p["id"] == name)[mode].get("master")
+    pair = next(p for p in listed["pairs"] if p["id"] == name)
+    path, row = cuts.originals(pair, mode)[kind], pair[mode].get(kind)
     there = inside(root, path, "wallpapers")
     picture = cuts.picture(there, path)
     if not isinstance(row, dict) or row.get("path") != path or row.get("sha256") != digest(there.read_bytes()):
         raise Refused(f"{path} differs from the manifest: python3 tools/cuts.py --write")
-    if fault := cuts.wrong(picture.size, listed) or cuts.wrong(row.get("size"), listed):
+    if kind == "phone":
+        if list(picture.size) != cuts.TALL:
+            raise Refused("{} is {} x {}, and a picture for phones has {} x {}".format(path, *picture.size, *cuts.TALL))
+    elif fault := cuts.wrong(picture.size, listed) or cuts.wrong(row.get("size"), listed):
         raise Refused(f"{path} {fault}")
     if row.get("size") != list(picture.size):
         raise Refused("{} is {} x {}, and the manifest says {}: python3 tools/cuts.py --write".format(path, *picture.size, json.dumps(row.get("size"))))
@@ -190,16 +227,15 @@ def around(picture, x, y):
     return picture.crop((left, top, min(left + SHOWN, picture.width), min(top + SHOWN, picture.height)))
 
 
-def places(name, picture, where):
+def places(name, picture, where, laid=views):
     """{name of a file: the place of a fault at its own size}. where: [(view, what, pixel)]."""
     if not where:
         return {}
-    drawn, wanted = {}, {view for view, _, _ in where}
-    for view, shown, _, _ in views(picture):
+    wanted = {view for view, _, _ in where}
+    drawn = {"whole": picture} if "whole" in wanted else {}
+    for view, shown, _, _ in laid(picture) if len(drawn) < len(wanted) else ():
         if view in wanted:
             drawn[view] = shown
-        if len(drawn) == len(wanted):     # "whole" comes first, and the others are drawn for nothing then
-            break
     found = {}
     for view, what, (x, y) in where:
         found[f"{name}-{view}-{what}-{x}-{y}.png"] = around(drawn[view], x, y)
@@ -210,21 +246,28 @@ def measure(listed, root, read=True, shown=None):
     """({design: {light or dark: its label}}, what is wrong with a label, what is wrong with a surface). read: with the labels. shown: takes the places of the faults."""
     def look(one):
         path, picture = original(listed, root, *one)
-        good, bad, where = label(picture) if read else (None, None, [])
+        tall, good = one[2] == "phone", None
+        if not read:
+            bad, where = None, []
+        elif tall:
+            bad, where = clock(picture)
+        else:
+            good, bad, where = label(picture)
         found = flaws(picture)
         if shown is not None:
-            shown.update(places("-".join(one), picture, where + [("whole", what, at) for _, what, at in found if what != "size"]))
+            shown.update(places(called(*one), picture, where + [("whole", what, at) for _, what, at in found if what != "size"], phones if tall else views))
         return good, [f"{path} {bad}"] if bad else [], [f"{path} {words}" for words, _, _ in found]
-    each = [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]
+    each = originals(listed)
     with ThreadPoolExecutor(2) as pool:
         seen = []
         for one in pool.map(look, each):
             seen.append(one)
             if sys.stderr.isatty():     # somebody waits
-                print("{} of {}: {}-{}".format(len(seen), len(each), *each[len(seen) - 1]), file=sys.stderr)
+                print(f"{len(seen)} of {len(each)}: {called(*each[len(seen) - 1])}", file=sys.stderr)
     found = {}
-    for (name, mode), (good, _, _) in zip(each, seen):
-        found.setdefault(name, {})[mode] = good
+    for (name, mode, kind), (good, _, _) in zip(each, seen):
+        if kind == "master":
+            found.setdefault(name, {})[mode] = good
     return found, [f for _, faults, _ in seen for f in faults], [f for _, _, faults in seen for f in faults]
 
 
@@ -265,11 +308,10 @@ def out(listed, root, place):
     """Every view of every picture, in a new folder."""
     count = 0
     with folder(root, place) as made:
-        for pair in listed["pairs"]:
-            for mode in ("light", "dark"):
-                for view, picture, _, _ in views(original(listed, root, pair["id"], mode)[1]):
-                    picture.save(made / f"{pair['id']}-{mode}-{view}.png", compress_level=1)
-                    count += 1
+        for one in originals(listed):
+            for view, picture, _, _ in (phones if one[2] == "phone" else views)(original(listed, root, *one)[1]):
+                picture.save(made / f"{called(*one)}-{view}.png", compress_level=1)
+                count += 1
     return count
 
 
@@ -309,7 +351,7 @@ def same(listed, root, commit, shown=None):
         return done.stdout
     held = set(git("ls-tree", "-r", "-z", "--name-only", at, "--", "wallpapers/", "manifest.json").decode().split("\0"))
     try:
-        rows = {row["path"]: row["sha256"] for pair in json.loads(git("show", f"{at}:manifest.json"))["pairs"] for row in (pair["light"]["master"], pair["dark"]["master"])}
+        rows = {row["path"]: row["sha256"] for pair in json.loads(git("show", f"{at}:manifest.json"))["pairs"] for mode in ("light", "dark") for row in (pair[mode][kind] for kind in ("master", "phone") if kind in pair[mode])}
     except (ValueError, KeyError, TypeError) as error:
         raise Refused(f"manifest.json of {commit} is not one of these pictures: {error!r}") from None
 
@@ -328,20 +370,20 @@ def same(listed, root, commit, shown=None):
             if shown is not None:
                 here, there = around(new, *place), around(old.resize(new.size, Image.Resampling.BICUBIC), *place)
                 for what, picture in (("new", here), ("old", there), ("difference", ImageChops.difference(here, there))):
-                    shown[f"{'-'.join(one)}-{what}-{place[0]}-{place[1]}.png"] = picture
+                    shown[f"{called(*one)}-{what}-{place[0]}-{place[1]}.png"] = picture
             return f"{path} is another picture than in {commit}: {value:.3g} apart at {place[0]}, {place[1]}, the limit is {APART}", None
         if new.size == old.size:
             return None, f"{path}: {value:.2g} apart, as large as before"
         times = detail(new, old.size) / max(0.1, detail(enlarged(old, new.size), old.size))     # a plain picture has none at all
         return None, f"{path}: {value:.2g} apart, {f'{times:.1f} times the detail of an enlarged file' if times >= 1.25 else 'no more detail than an enlarged file'}"
     with ThreadPoolExecutor(2) as pool:
-        each = [pool.submit(look, (p["id"], mode)) for p in listed["pairs"] for mode in ("light", "dark")]
+        each = [pool.submit(look, one) for one in originals(listed)]
         if sys.stderr.isatty():     # somebody waits, and is told of each as it is done
             for number, done in enumerate(as_completed(each), 1):
                 fault, line = done.result()
                 print(f"{number} of {len(each)}: {fault or line}", file=sys.stderr)
         seen = [one.result() for one in each]
-    here = {f"wallpapers/{p['id']}-{mode}.jpg" for p in listed["pairs"] for mode in ("light", "dark")}
+    here = {path for p in listed["pairs"] for mode in ("light", "dark") for path in cuts.originals(p, mode).values()}
     gone = sorted(path for path in held if path.endswith(".jpg") and path not in here)
     return [fault for fault, _ in seen if fault] + [f"{path} is in {commit}, and not here" for path in gone], [line for _, line in seen if line]
 
@@ -391,9 +433,9 @@ def main():
         if given.surface:
             found = []
             listed = cuts.read(ROOT) if any(path.startswith("wallpapers/") for path in given.surface) else {"pairs": []}
-            originals = {f"wallpapers/{p['id']}-{mode}.jpg": (p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")}
+            known = {cuts.originals(p, mode)[kind]: (p["id"], mode, kind) for p in listed["pairs"] for mode in ("light", "dark") for kind in cuts.originals(p, mode)}
             for number, path in enumerate(given.surface, 1):
-                picture = original(listed, ROOT, *originals[path])[1] if path in originals else cuts.picture(inside(ROOT, path, "."), path)
+                picture = original(listed, ROOT, *known[path])[1] if path in known else cuts.picture(inside(ROOT, path, "."), path)
                 bad = flaws(picture)
                 found += [f"{path} {words}" for words, _, _ in bad]
                 if shown is not None:
@@ -410,11 +452,12 @@ def main():
         else:
             listed = cuts.read(ROOT)
             seen, unread, found = measure(listed, ROOT, given.surface is None, shown)
-            done = f"{2 * len(seen)} surfaces are sound"
+            tall = len(originals(listed)) - 2 * len(seen)
+            done = f"{2 * len(seen) + tall} surfaces are sound"
             if given.surface is None:
                 found = unread + found
                 stale = [] if found else [fault for p in listed["pairs"] for fault in differences(p["id"], p.get("labels"), seen[p["id"]])]
-                done = f"{2 * len(seen)} pictures measured in {2 + len(SCREENS) * len(WAYS)} views each"
+                done = f"{2 * len(seen)} pictures measured in {2 + len(SCREENS) * len(WAYS)} views each" + (f", and {tall} tall ones on {len(PHONES)} phones" if tall else "")
                 if not found:
                     old, new = table(seen, listed)
                     if given.check:

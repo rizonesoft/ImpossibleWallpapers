@@ -5,7 +5,8 @@
     python3 tools/cuts.py --write    cut again what belongs to a changed master, and write the manifest
 
 "master" in the manifest is the least size of an original; the row of each says its own, of the same shape. A cut is never
-larger than its master, and one that would be as large is not made, because that file is there already. "focus" in the manifest says which part stays when a side is cut off, in percent.
+larger than its master, and one that would be as large is not made, because that file is there already. A design with
+"phone": true has two tall originals as well, wallpapers/phone/<design>-<light or dark>.jpg; nothing is cut from them. "focus" in the manifest says which part stays when a side is cut off, in percent.
 The Pillow of requirements.txt makes the same bytes every time, so the check makes each cut again: one that is damaged, or
 of another picture, is found although its digest was renewed. What no tool can know is whether a new master that decodes
 whole was damaged before it came: a person looks at each at full size, as docs/quality.md says.
@@ -26,6 +27,7 @@ from common.shell import Refused, slug
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAST = [2560, 1440]     # docs/quality.md
+TALL = [1440, 3120]     # a picture made for phones, exactly
 MOST = 8192     # a side; more is refused before it is decoded
 NEEDED = {"640", "1920", "2560", "laptop", "tablet"}     # the website shows them, and 2560 is what an importer had before an original grew
 
@@ -53,6 +55,18 @@ def made(listed, size):
     return [name for name, about in listed["cuts"].items() if about["size"] != list(size)]
 
 
+def originals(pair, mode):
+    """{the name of the row: the path} of each original of a design in this light."""
+    file = f"{pair['id']}-{mode}.jpg"
+    return {"master": f"wallpapers/{file}"} | ({"phone": f"wallpapers/phone/{file}"} if pair.get("phone") else {})
+
+
+def title(path):
+    """The name of a picture where files of all folders stand together, as in an archive."""
+    folder, _, file = path.rpartition("/")
+    return file.replace(".jpg", "-phone.jpg") if folder == "wallpapers/phone" else file
+
+
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
@@ -72,11 +86,13 @@ def read(root=ROOT):
             if not table(row) or key not in row or not test(row[key]):
                 raise Refused(f"manifest.json: {where} has no right {key!r}")
     need(listed, "it", schema_version=lambda v: type(v) is int and v == 1, licence=text, default=table, master=lambda v: pixels(v) and all(a >= b for a, b in zip(v, LEAST)),
-         cuts=lambda v: table(v) and v, pairs=lambda v: isinstance(v, list) and v)
+         phone=lambda v: v == TALL, cuts=lambda v: table(v) and v, pairs=lambda v: isinstance(v, list) and v)
     if missing := sorted(NEEDED - listed["cuts"].keys()):
         raise Refused(f"manifest.json: the cut {missing[0]} is missing")
     for name, about in listed["cuts"].items():
         need(about, f"the cut {name}", size=pixels, **{"for": text})
+        if name == "phone":
+            raise Refused("manifest.json: a cut is named phone")
         if name == "master" or any(c > m for c, m in zip(about["size"], listed["master"])):
             raise Refused(f"manifest.json: the cut {name} would be larger than its master" if name != "master" else "manifest.json: a cut is named master")
     if listed["cuts"]["2560"]["size"] != LEAST:
@@ -84,6 +100,7 @@ def read(root=ROOT):
     for pair in listed["pairs"]:
         need(pair, "a design", id=text)
         slug(pair["id"])
+        need({"phone": False} | pair, pair["id"], phone=lambda v: type(v) is bool)
         need(pair, pair["id"], title=text, line=text, about=text, light=table, dark=table,
              focus=lambda v: isinstance(v, list) and len(v) == 2 and all(type(n) in (int, float) and 0 <= n <= 100 for n in v),
              colours=lambda v: isinstance(v, list) and v and all(isinstance(c, str) and re.fullmatch("#[0-9A-Fa-f]{6}", c) for c in v))
@@ -167,16 +184,16 @@ def faults(listed, root=ROOT):
     found, named, state = [], set(), []
     for pair in listed["pairs"]:
         for mode in ("light", "dark"):
-            files, master = pair[mode], f"wallpapers/{pair['id']}-{mode}.jpg"
+            files, own = pair[mode], originals(pair, mode)
             size = files["master"].get("size") if isinstance(files.get("master"), dict) else None
             if fault := wrong(size, listed):
                 found.append(f"manifest.json: the original of {pair['id']} by {mode} {fault}")
                 size = listed["master"] if "has no size" in fault else size
             sizes, have = made(listed, size), {}
-            found += [f"manifest.json: {pair['id']} has a row {name!r} by {mode} that is no size" for name in files if name != "master" and name not in listed["cuts"]]
+            found += [f"manifest.json: {pair['id']} has a row {name!r} by {mode} that is no size" for name in files if name not in own and name not in listed["cuts"]]
             found += [f"manifest.json: {pair['id']} has a row {name!r} by {mode}, and its original is that size" for name in files if name in listed["cuts"] and name not in sizes]
-            for name in ("master", *sizes):
-                path = master if name == "master" else f"web/{pair['id']}-{mode}-{name}.jpg"
+            for name in (*own, *sizes):
+                path = own.get(name) or f"web/{pair['id']}-{mode}-{name}.jpg"
                 row, there = files.get(name), root / path
                 named.add(path)
                 if not there.is_file():
@@ -186,16 +203,21 @@ def faults(listed, root=ROOT):
                 have[name] = path, sha256(data).hexdigest()
                 if not isinstance(row, dict) or (row.get("path"), row.get("sha256"), row.get("bytes")) != (*have[name], len(data)):
                     found.append(f"{path} differs from the manifest")
+                elif name == "phone":
+                    if row.get("size") != TALL:
+                        found.append(f"manifest.json: the row of {path} does not say {TALL[0]} x {TALL[1]}")
                 elif name != "master" and (row.get("size"), row.get("focus")) != (listed["cuts"][name]["size"], pair["focus"]):
                     found.append(f"{path} was cut for another size or around another focus")
                 elif name != "master" and isinstance(files.get("master"), dict) and row.get("of") != files["master"].get("sha256"):
                     found.append(f"{path} was cut from an older master")
             if "master" in have:
-                state.append((have["master"], tuple(size), tuple(pair["focus"]), tuple((*have[n], tuple(listed["cuts"][n]["size"])) for n in have if n != "master")))
+                state.append((have["master"], tuple(size), tuple(pair["focus"]), tuple((*have[n], tuple(listed["cuts"][n]["size"])) for n in have if n not in own)))
+            if "phone" in have:
+                state.append((have["phone"], tuple(TALL), (50, 50), ()))
         light, dark = (pair[mode]["master"].get("size") if isinstance(pair[mode].get("master"), dict) else None for mode in ("light", "dark"))
         if light != dark:
             found.append(f"manifest.json: the two originals of {pair['id']} differ in size")
-    there = {str(p.relative_to(root)) for folder in ("wallpapers", "web") if (root / folder).is_dir() for p in (root / folder).iterdir()}
+    there = {str(p.relative_to(root)) for folder in ("wallpapers", "web") if (root / folder).is_dir() for p in (root / folder).rglob("*") if not p.is_dir()}
     found += [f"{path} is not in the manifest" for path in sorted(there - named)]
     return found or list(shown(root, tuple(state)))
 
@@ -212,6 +234,12 @@ def write(listed, root=ROOT):
             sizes[path] = list(picture(root / path, path).size)
             if fault := wrong(sizes[path], listed):
                 raise Refused(f"{path} {fault}")
+            if tall := originals(pair, mode).get("phone"):
+                if not (root / tall).is_file():
+                    raise Refused(f"{tall} is missing")
+                size = list(picture(root / tall, tall).size)
+                if size != TALL:
+                    raise Refused("{} is {} x {}, and a picture for phones has {} x {}".format(tall, *size, *TALL))
         light, dark = (sizes[f"wallpapers/{pair['id']}-{mode}.jpg"] for mode in ("light", "dark"))
         if light != dark:
             raise Refused("the two originals of {} differ in size: {} x {} and {} x {}".format(pair["id"], *light, *dark))
@@ -228,6 +256,8 @@ def write(listed, root=ROOT):
                     whole = whole or picture(root / files["master"]["path"], files["master"]["path"])
                     place(root / path, lambda new: new.write_bytes(cut(whole, wanted, pair["focus"])))
                 files[name] = row(path) | how
+            if tall := originals(pair, mode).get("phone"):
+                files["phone"] = row(tall) | {"size": TALL}
             pair[mode] = files
     place(root / "manifest.json", lambda new: new.write_text(json.dumps(listed, indent=2) + "\n"))
     for pair in listed["pairs"]:     # an original that became smaller has no need of a cut any more, nor of one that a killed run began

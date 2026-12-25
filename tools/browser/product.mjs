@@ -1,4 +1,5 @@
 /* What only this website does: a design is chosen, the line moves, the address keeps it, and it fills the screen. */
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {controls} from './controls.mjs';
 
@@ -10,6 +11,7 @@ export default async function ({browser, engine, address, say, note}) {
   page.on('pageerror', e => say(`${engine}: ${e.message}`));
   await page.goto(address, {waitUntil: 'load'});
   const first = await page.textContent('#title');
+  const walls = JSON.parse(await page.textContent('#walls')), ids = Object.keys(walls);
   // Another part after # alone would not load the page again, so an empty page comes between.
   const open = async part => { await page.goto('about:blank'); await page.goto(`${address}/#${part}`, {waitUntil: 'load'}); };
   const shows = id => page.waitForFunction(want => document.getElementById('glass').dataset.shows === want && document.getElementById('day').currentSrc.includes(`/${want}-light-`) && document.getElementById('night').currentSrc.includes(`/${want}-dark-`) && ['day', 'night'].every(i => document.getElementById(i).naturalWidth === 1920), id, {timeout: 8000}).catch(() => say(`${engine}: ${id} is not shown`));
@@ -50,7 +52,7 @@ export default async function ({browser, engine, address, say, note}) {
   await ended('the picture does not close');
   if (await page.evaluate(() => document.activeElement.id) !== 'full') say(`${engine}: the focus does not come back`);
   await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
-  if (await page.locator('.two a').count() !== 10) return say(`${engine}: a picture of the list is no link`);
+  if (await page.locator('.two a').count() !== 2 * ids.length) return say(`${engine}: a picture of the list is no link`);
   await page.locator('#strata .two a').nth(1).click();
   await page.waitForFunction(() => document.getElementById('show').open && document.getElementById('big').src.endsWith('/strata-dark.jpg') && document.getElementById('big').naturalWidth, null, {timeout: 8000}).catch(() => say(`${engine}: a picture of the list does not open where full screen is refused`));
   await page.keyboard.press('Escape');
@@ -106,6 +108,41 @@ export default async function ({browser, engine, address, say, note}) {
   await page.waitForFunction(() => document.getElementById('line').textContent.startsWith('Faultline could not be loaded'), null, {timeout: 8000}).catch(() => say(`${engine}: nothing says that a small picture did not come`));
   if (!await page.evaluate(() => [...document.querySelectorAll('.screens img')].every(i => i.src.includes('/tideglass-')))) say(`${engine}: the screens show two designs`);
   await page.unroute('**/faultline-dark-laptop.jpg');
+  // The phone: the tall picture of a design that has one, whole and offered under it, and else the middle of the tablet picture.
+  const wide = ids.find(i => !walls[i].light.phone), tall = ids.find(i => walls[i].light.phone);
+  const pick = async id => { await page.click(`.pick label:has([value=${id}])`); await shows(id); };
+  const phoneShows = async id => {
+    const want = ['light', 'dark'].map(m => '/' + (walls[id][m].phone ?? walls[id][m].tablet)), has = !!walls[id].light.phone;
+    const got = await page.evaluate(async () => {
+      const images = [...document.querySelectorAll('.pho img')], at = document.querySelector('.pho').getBoundingClientRect(), seen = i => i.getClientRects().length > 0;
+      await Promise.all(images.map(i => i.decode()));
+      return {src: images.map(i => i.getAttribute('src')), size: images.map(i => `${i.naturalWidth} x ${i.naturalHeight}`), cut: Math.max(...images.map(i => Math.abs(i.naturalWidth / i.naturalHeight - at.width / at.height))),
+        wide: seen(document.getElementById('wide')), links: [...document.querySelectorAll('#tall a')].filter(seen).map(a => [a.getAttribute('href'), a.download, a.getAttribute('aria-label')]), text: document.getElementById('tall').textContent};
+    });
+    if (got.src.join() !== want.join()) say(`${engine}: the phone shows ${got.src} for ${id}, not ${want}`);
+    if (got.wide === has) say(`${engine}: the phone does not say which picture of ${id} it shows`);
+    if (!has && got.links.length) say(`${engine}: the phone offers a tall picture of ${id}, which has none`);
+    if (!has) return;
+    if (got.cut > .01 || got.size.some(s => !got.text.includes(s))) say(`${engine}: the phone does not show the whole picture of ${id}: ${got.size}, ${got.cut}`);
+    if (JSON.stringify(got.links) !== JSON.stringify([['light', 'day'], ['dark', 'night']].map(([m, day], n) => [want[n], `${id}-${m}-phone.jpg`, `${walls[id].title} for phones, ${day}`]))) say(`${engine}: the phone offers ${JSON.stringify(got.links)}`);
+  };
+  if (wide) { await pick(wide); await phoneShows(wide); }
+  if (tall && wide) {     // first of all, because a browser keeps a picture that it has had
+    const at = '**/' + walls[tall].dark.phone, name = walls[tall].title;
+    await page.route(at, route => route.abort());
+    await page.click(`.pick label:has([value=${tall}])`);
+    await page.waitForFunction(name => document.getElementById('line').textContent.startsWith(`${name} could not be loaded`), name, {timeout: 8000}).catch(() => say(`${engine}: nothing says that a tall picture did not come`));
+    await phoneShows(wide);
+    await page.unroute(at);
+  }
+  if (tall) {
+    await pick(tall); await phoneShows(tall);
+    const [file] = await Promise.all([page.waitForEvent('download', {timeout: 8000}), page.click('#tall a[data-mode=dark]')]);
+    const same = await page.evaluate(async src => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await fetch(src)).arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''), '/' + walls[tall].dark.phone);
+    if (file.suggestedFilename() !== `${tall}-dark-phone.jpg` || createHash('sha256').update(readFileSync(await file.path())).digest('hex') !== same) say(`${engine}: the phone gives another file, ${file.suggestedFilename()}`);
+    if (wide) { await pick(wide); await phoneShows(wide); }
+    await open(`try-${tall}`); await shows(tall); await phoneShows(tall);
+  }
   // The first design has no older one behind it, and its own tile asks again.
   broken = true;
   await open('try-tideglass');
@@ -169,7 +206,7 @@ export default async function ({browser, engine, address, say, note}) {
   const plain = await browser.newContext({javaScriptEnabled: false});
   const still = await plain.newPage();
   await still.goto(address, {waitUntil: 'load'});
-  if (await still.locator('.sizes a[download]:visible').count() !== 40 || await still.locator('.two a[href$=".jpg"]:visible').count() !== 10) say(`${engine}: a download is missing without scripts`);
+  if (await still.locator('.sizes a[download]:visible').count() !== ids.flatMap(i => [walls[i].light, walls[i].dark]).flatMap(Object.keys).filter(size => size !== '640').length || await still.locator('.two a[href$=".jpg"]:visible').count() !== 2 * ids.length) say(`${engine}: a download is missing without scripts`);
   const idle = await still.locator('main button:visible, main input:visible').count();
   if (idle) say(`${engine}: ${idle} controls do nothing without scripts`);
   for (const path of ['/', '/docs/', '/docs/use/', '/docs/designs/', '/docs/sizes/', '/docs/quality/', '/404.html']) {

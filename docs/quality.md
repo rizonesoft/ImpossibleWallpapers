@@ -3,6 +3,7 @@
 | What | Has to be |
 | --- | --- |
 | Original | 2560 x 1440 or larger, 16:9, both lights the same size, JPEG, no turned or tagged picture |
+| Tall original | 1440 x 3120, for a design that has them: both lights, a composition of its own with the main shape whole, a clock that can be read at 3:1 |
 | Pair | The same composition for the day and for the night |
 | Surface | No seam, no 8-pixel blocks, no steps in a soft gradient, seen at full size |
 | Edge | Nothing cut off that looks like a mistake |
@@ -34,6 +35,10 @@ The originals of Vesper, Tideglass and Faultline were enlarged from 1672 x 941 b
 <!-- /made:labels -->
 
 Each picture is laid on a desktop in 17 views: whole, at Full HD, and filled, stretched, fitted, centred and tiled at 1024 x 768, 1920 x 1080 and 3840 x 2160. `python3 tools/views.py --out build/views` draws them into a new folder. It works in `build/.staging`, which is its own and is emptied by each run, and `build/` has to be a plain folder on the same disk. They are scaled as Impossible OS does it: with the box filter when stretched or fitted, and bilinear at Full HD and when filled. Two things are not measured: the ground beside a picture that does not fill the screen, because the desktop chooses its colour, and icons at the right, where the designs have their shapes. A desktop with icons there puts a ground behind the labels.
+
+## Can the clock be read on a phone?
+
+A tall picture is filled, its middle kept, on phones of 1170 x 2532, 1080 x 2400 and 1080 x 1920. On a locked phone the clock and the date stand between 10 and 90 percent of the width and 8 and 28 percent of the height. One colour, white `#FFFFFF` or dark `#1B1B1B`, has to reach 3:1 at the worst pixel there on all three: the limit of WCAG 2.2 for large letters. A phone chooses the colour itself, so it stands in no file. `python3 tools/views.py --check` measures it, and with `--faults` the worst place is cut out.
 
 ## How is the surface measured?
 

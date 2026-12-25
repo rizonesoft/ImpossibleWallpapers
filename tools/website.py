@@ -32,10 +32,11 @@ def build(site):
     for pair in pairs:
         for mode in ("light", "dark"):
             for name, row in pair[mode].items():
-                picture = inside(root, row["path"], "wallpapers" if name == "master" else "web").read_bytes()
+                original = name in cuts.originals(pair, mode)
+                picture = inside(root, row["path"], "wallpapers" if original else "web").read_bytes()
                 site.add(row["path"], picture)
-                if name == "master":
-                    originals[row["path"].rpartition("/")[2]] = picture
+                if original:
+                    originals[cuts.title(row["path"])] = picture
     site.add("download/impossible-wallpapers.zip", archive(originals | {"LICENSE.txt": licence}))
     for name in ("walls.css", "walls.js"):
         site.add(name, (root / "site" / name).read_bytes())
@@ -47,27 +48,34 @@ def build(site):
     first = next(p for p in pairs if p["id"] == listed["default"]["pair"])
     pick = "".join(f'<label><input type="radio" name="design" autocomplete="off" value="{p["id"]}"{" checked" if p is first else ""}><span><img src="/{p["dark"]["640"]["path"]}" alt="" width="640" height="360">'
                    f'<img src="/{p["light"]["640"]["path"]}" alt="" width="640" height="360"></span>{escape(p["title"])}</label>' for p in pairs)
-    offered = {"master": {"for": "Original"}} | {k: v for k, v in listed["cuts"].items() if k != "640"}
+    tall = [p for p in pairs if p.get("phone")]
+    offered = {"master": {"for": "Original"}, "phone": {"for": "Phones"}} | {k: v for k, v in listed["cuts"].items() if k != "640"}
+    # A phone shows the tall picture where there is one, and else the middle of the one for tablets. walls.js does the same.
     screen = lambda kind, cut, label: (f'<figure><div class="s {kind}">' + "".join(
-        f'<img src="/{first[mode][cut]["path"]}" alt="" data-mode="{mode}" data-cut="{cut}" loading="lazy" style="object-position:{first["focus"][0]}% {first["focus"][1]}%">' for mode in ("light", "dark"))
+        f'<img src="/{first[mode].get(cut, first[mode]["tablet"])["path"]}" alt="" data-mode="{mode}" data-cut="{cut}" loading="lazy" style="object-position:{first["focus"][0]}% {first["focus"][1]}%">' for mode in ("light", "dark"))
         + f"</div><figcaption>{label}</figcaption></figure>")
     cards = []
     for p in pairs:
         size = lambda name, mode: "{} x {}".format(*p[mode][name]["size"])
         rows = "".join(f'<span><b>{size(name, "light")}</b> {escape(c["for"])}</span>' + "".join(
-            f'<a href="/{p[mode][name]["path"]}" download aria-label="{escape(p["title"])} for the {day}, {size(name, mode)}">{day.title()}</a>' for mode, day in (("light", "day"), ("dark", "night"))) for name, c in offered.items() if name in p["light"])
+            f'<a href="/{p[mode][name]["path"]}" download{f'="{cuts.title(p[mode][name]["path"])}"' if name == "phone" else ""} aria-label="{escape(p["title"])} for the {day}, {size(name, mode)}">{day.title()}</a>' for mode, day in (("light", "day"), ("dark", "night"))) for name, c in offered.items() if name in p["light"])
         two = "".join(f'<a href="/{p[mode]["master"]["path"]}" aria-label="{escape(p["title"])} for the {day}, over the whole screen"><img src="/{p[mode]["tablet"]["path"]}" alt="" width="1920" height="1440" loading="lazy"></a>'
                       for mode, day in (("light", "day"), ("dark", "night")))
         dots = "".join(f'<li style="background:{c}" title="{c}"><span class="sr">{c}</span></li>' for c in p["colours"])
         cards.append(f'<article class="design" id="{p["id"]}"><div class="two">{two}</div><div><h3>{escape(p["title"])}</h3><p>{escape(p["line"])} {escape(p["about"])}</p><ul class="dots" aria-label="Colours">{dots}</ul><div class="sizes">{rows}</div></div></article>')
     count = number(len(pairs))
+    links = "".join(f'<a href="/{first[mode].get("phone", first[mode]["tablet"])["path"]}" download="{first["id"]}-{mode}-phone.jpg" data-mode="{mode}" aria-label="{escape(first["title"])} for phones, {day.lower()}">{day}</a>' for mode, day in (("light", "Day"), ("dark", "Night")))
+    phone = (f'Phone<span id="wide"{" hidden" if first.get("phone") else ""}>, the middle of the tablet picture</span>'
+             f'<span id="tall"{"" if first.get("phone") else " hidden"}>, {listed["phone"][0]} x {listed["phone"][1]} {links}</span>')
     now = json.loads((root / "release.json").read_bytes())     # {} before the first release
     release = (f'<p id="release"><a href="{escape(now["archive"])}">Version {escape(now["version"])} of all originals</a> ({now["size"] / 1e6:.0f} MB, <time>{escape(now["date"])}</time>) never changes: '
                f'<a href="{escape(now["sums"])}">its checksums</a> (<a href="/docs/use/#how-do-i-check-a-download">how to check</a>), and <a href="{escape(now["address"])}">an archive for each design</a>.</p>') if now else ""
     values = dict(release=release, count=count, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
                   first_light=first["light"]["1920"]["path"], desk=desk(), pick=pick, cards="".join(cards), files=len(originals), master="{} x {}".format(*listed["master"]) + (" or larger" if any(p["light"]["master"]["size"] != listed["master"] for p in pairs) else ""),
                   zip=f'{len(site.files["download/impossible-wallpapers.zip"]) / 1e6:.0f}',
-                  screens=screen("wide", "1920", "Monitor, 16:9") + screen("lap", "laptop", "Laptop, 16:10") + screen("tab", "tablet", "Tablet, 4:3") + screen("pho", "tablet", "Phone"))
+                  screens=screen("wide", "1920", "Monitor, 16:9") + screen("lap", "laptop", "Laptop, 16:10") + screen("tab", "tablet", "Tablet, 4:3") + screen("pho", "phone", phone),
+                  phones=("A laptop and a tablet lose the sides, and so does a phone where a design has no tall picture of its own," if tall else "A laptop, a tablet and a phone lose the sides,"),
+                  tall=" The tall ones for phones, at {} x {}, are originals too.".format(*listed["phone"]) if tall else "")
     main_ = (root / "site/index.html").read_text()
     for name, value in values.items():
         main_ = main_.replace("{{" + name + "}}", str(value))

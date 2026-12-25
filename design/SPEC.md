@@ -8,7 +8,7 @@
 | Desktop | The chosen design under real icons, a window and a taskbar, in a monitor; a line divides day and night and is dragged, or moved with the arrow keys |
 | Designs | One tile for each, day and night in one picture; a press changes the desktop, the screens and the download |
 | Controls | Show the desktop, full screen, download |
-| On every screen | The same design on a monitor, a laptop, a tablet and a phone, each with the part that is kept |
+| On every screen | The same design on a monitor, a laptop, a tablet and a phone, each with the part that is kept; the phone shows the tall picture of a design that has one, and offers it |
 | All designs | Both pictures, what the design is, its colours, and every size for the day and for the night |
 | Family footer | Every other website of the family |
 
