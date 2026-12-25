@@ -114,16 +114,17 @@ export default async function ({browser, engine, address, say, note}) {
   const phoneShows = async id => {
     const want = ['light', 'dark'].map(m => '/' + (walls[id][m].phone ?? walls[id][m].tablet)), has = !!walls[id].light.phone;
     const got = await page.evaluate(async () => {
-      const images = [...document.querySelectorAll('.pho img')], at = document.querySelector('.pho').getBoundingClientRect(), seen = i => i.getClientRects().length > 0;
+      const images = [...document.querySelectorAll('.pho img')], at = images[0].getBoundingClientRect(), seen = i => i.getClientRects().length > 0;
       await Promise.all(images.map(i => i.decode()));
       return {src: images.map(i => i.getAttribute('src')), size: images.map(i => `${i.naturalWidth} x ${i.naturalHeight}`), cut: Math.max(...images.map(i => Math.abs(i.naturalWidth / i.naturalHeight - at.width / at.height))),
-        wide: seen(document.getElementById('wide')), links: [...document.querySelectorAll('#tall a')].filter(seen).map(a => [a.getAttribute('href'), a.download, a.getAttribute('aria-label')]), text: document.getElementById('tall').textContent};
+        middle: images.every(i => getComputedStyle(i).objectPosition === '50% 50%'), wide: seen(document.getElementById('wide')), links: [...document.querySelectorAll('#tall a')].filter(seen).map(a => [a.getAttribute('href'), a.download, a.getAttribute('aria-label')]), text: document.getElementById('tall').textContent};
     });
     if (got.src.join() !== want.join()) say(`${engine}: the phone shows ${got.src} for ${id}, not ${want}`);
+    if (!got.middle) say(`${engine}: the phone does not show the middle of the picture of ${id}`);
     if (got.wide === has) say(`${engine}: the phone does not say which picture of ${id} it shows`);
     if (!has && got.links.length) say(`${engine}: the phone offers a tall picture of ${id}, which has none`);
     if (!has) return;
-    if (got.cut > .01 || got.size.some(s => !got.text.includes(s))) say(`${engine}: the phone does not show the whole picture of ${id}: ${got.size}, ${got.cut}`);
+    if (got.cut > .003 || got.size.some(s => !got.text.includes(s))) say(`${engine}: the phone does not show the whole picture of ${id}: ${got.size}, ${got.cut}`);
     if (JSON.stringify(got.links) !== JSON.stringify([['light', 'day'], ['dark', 'night']].map(([m, day], n) => [want[n], `${id}-${m}-phone.jpg`, `${walls[id].title} for phones, ${day}`]))) say(`${engine}: the phone offers ${JSON.stringify(got.links)}`);
   };
   if (wide) { await pick(wide); await phoneShows(wide); }

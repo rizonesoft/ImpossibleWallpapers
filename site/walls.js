@@ -20,7 +20,7 @@ async function choose(id, keep) {
   if (mine !== asked) return;
   if (came) {
     $('day').src = next[0].src; $('night').src = next[1].src; glass.dataset.shows = shown = id;
-    for (const img of small) { img.src = of(img); img.style.objectPosition = w.focus; }
+    for (const img of small) { img.src = of(img); img.style.objectPosition = img.dataset.cut === 'phone' ? '50% 50%' : w.focus; }
     $('tall').hidden = !($('wide').hidden = !!w.light.phone);
     for (const a of $('tall').querySelectorAll('a')) { a.href = '/' + (w[a.dataset.mode].phone ?? w[a.dataset.mode].tablet); a.download = `${id}-${a.dataset.mode}-phone.jpg`; a.setAttribute('aria-label', `${w.title} for phones, ${a.textContent.toLowerCase()}`); }
   }

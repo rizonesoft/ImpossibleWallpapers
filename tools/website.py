@@ -52,7 +52,7 @@ def build(site):
     offered = {"master": {"for": "Original"}, "phone": {"for": "Phones"}} | {k: v for k, v in listed["cuts"].items() if k != "640"}
     # A phone shows the tall picture where there is one, and else the middle of the one for tablets. walls.js does the same.
     screen = lambda kind, cut, label: (f'<figure><div class="s {kind}">' + "".join(
-        f'<img src="/{first[mode].get(cut, first[mode]["tablet"])["path"]}" alt="" data-mode="{mode}" data-cut="{cut}" loading="lazy" style="object-position:{first["focus"][0]}% {first["focus"][1]}%">' for mode in ("light", "dark"))
+        f'<img src="/{first[mode].get(cut, first[mode]["tablet"])["path"]}" alt="" data-mode="{mode}" data-cut="{cut}" loading="lazy" style="object-position:{"50% 50%" if cut == "phone" else "{}% {}%".format(*first["focus"])}">' for mode in ("light", "dark"))
         + f"</div><figcaption>{label}</figcaption></figure>")
     cards = []
     for p in pairs:

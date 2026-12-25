@@ -332,7 +332,8 @@ class Labels(Folder):
         """The command itself, on this repository: what every push runs."""
         done = subprocess.run([sys.executable, "tools/views.py", "--check"], cwd=ROOT, capture_output=True, text=True)
         pairs = json.loads((ROOT / "manifest.json").read_bytes())["pairs"]
-        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, f"{2 * len(pairs)} pictures measured in 17 views each\n", ""))
+        tall = 2 * sum(p.get("phone", False) for p in pairs)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, f"{2 * len(pairs)} pictures measured in 17 views each{f', and {tall} tall ones on 3 phones' if tall else ''}\n", ""))
         self.assertEqual(next(p for p in pairs if p["id"] == "silk")["labels"]["dark"]["colour"], "#FFFFFF")
 
     def test_the_ratios_of_the_standard(self):

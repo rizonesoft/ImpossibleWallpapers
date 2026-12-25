@@ -23,7 +23,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from common.shell import Refused, slug
+from common.shell import Refused, inside, slug
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAST = [2560, 1440]     # docs/quality.md
@@ -67,6 +67,11 @@ def title(path):
     return file.replace(".jpg", "-phone.jpg") if folder == "wallpapers/phone" else file
 
 
+def at(root, path):
+    """Where a picture stands. A link that leads out of its folder is refused: the file would be one that only this computer has."""
+    return inside(root, path, path.partition("/")[0])
+
+
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
@@ -86,7 +91,7 @@ def read(root=ROOT):
             if not table(row) or key not in row or not test(row[key]):
                 raise Refused(f"manifest.json: {where} has no right {key!r}")
     need(listed, "it", schema_version=lambda v: type(v) is int and v == 1, licence=text, default=table, master=lambda v: pixels(v) and all(a >= b for a, b in zip(v, LEAST)),
-         phone=lambda v: v == TALL, cuts=lambda v: table(v) and v, pairs=lambda v: isinstance(v, list) and v)
+         phone=lambda v: pixels(v) and v == TALL, cuts=lambda v: table(v) and v, pairs=lambda v: isinstance(v, list) and v)
     if missing := sorted(NEEDED - listed["cuts"].keys()):
         raise Refused(f"manifest.json: the cut {missing[0]} is missing")
     for name, about in listed["cuts"].items():
@@ -194,8 +199,12 @@ def faults(listed, root=ROOT):
             found += [f"manifest.json: {pair['id']} has a row {name!r} by {mode}, and its original is that size" for name in files if name in listed["cuts"] and name not in sizes]
             for name in (*own, *sizes):
                 path = own.get(name) or f"web/{pair['id']}-{mode}-{name}.jpg"
-                row, there = files.get(name), root / path
                 named.add(path)
+                try:
+                    row, there = files.get(name), at(root, path)
+                except Refused as error:
+                    found.append(str(error))
+                    continue
                 if not there.is_file():
                     found.append(f"{path} is missing")
                     continue
@@ -204,7 +213,7 @@ def faults(listed, root=ROOT):
                 if not isinstance(row, dict) or (row.get("path"), row.get("sha256"), row.get("bytes")) != (*have[name], len(data)):
                     found.append(f"{path} differs from the manifest")
                 elif name == "phone":
-                    if row.get("size") != TALL:
+                    if json.dumps(row.get("size")) != json.dumps(TALL):     # 1440.0 is not 1440
                         found.append(f"manifest.json: the row of {path} does not say {TALL[0]} x {TALL[1]}")
                 elif name != "master" and (row.get("size"), row.get("focus")) != (listed["cuts"][name]["size"], pair["focus"]):
                     found.append(f"{path} was cut for another size or around another focus")
@@ -229,13 +238,13 @@ def write(listed, root=ROOT):
     for pair in listed["pairs"]:
         for mode in ("light", "dark"):
             path = f"wallpapers/{pair['id']}-{mode}.jpg"
-            if not (root / path).is_file():
+            if not at(root, path).is_file():
                 raise Refused(f"{path} is missing")
             sizes[path] = list(picture(root / path, path).size)
             if fault := wrong(sizes[path], listed):
                 raise Refused(f"{path} {fault}")
             if tall := originals(pair, mode).get("phone"):
-                if not (root / tall).is_file():
+                if not at(root, tall).is_file():
                     raise Refused(f"{tall} is missing")
                 size = list(picture(root / tall, tall).size)
                 if size != TALL:

@@ -288,7 +288,7 @@ class Broken(unittest.TestCase):
         self.assertNotIn("phone", self.listed["pairs"][0]["light"])
         sound = json.dumps(self.listed)
         both = ["tools/cuts.py"], ["tools/website.py", "--out", "build/site"]
-        for field, value in (("size", [1440, 3121]), ("size", None), ("bytes", 5), ("path", "wallpapers/silk-light.jpg"), ("sha256", "0" * 64)):     # a row that says something else
+        for field, value in (("size", [1440, 3121]), ("size", [1440.0, 3120.0]), ("size", None), ("bytes", 5), ("path", "wallpapers/silk-light.jpg"), ("sha256", "0" * 64)):     # a row that says something else
             self.last["dark"]["phone"][field] = value
             self.save()
             self.refused(f"wallpapers/phone/{self.last['id']}-dark.jpg", *both)
@@ -333,9 +333,21 @@ class Broken(unittest.TestCase):
         self.tall("dark").unlink()
         self.refused(f"{path}-dark.jpg is missing")
 
+    def test_an_original_that_is_a_link_to_another_folder_is_refused(self):
+        self.give()
+        self.written()
+        with tempfile.TemporaryDirectory() as there:
+            for path in (self.tall("dark"), self.root / f"wallpapers/{self.last['id']}-dark.jpg"):
+                other = Path(there) / path.name
+                path.rename(other)     # the same bytes, so only the place is wrong
+                path.symlink_to(other)
+                self.refused(f"'{path.relative_to(self.root)}' is not a file of wallpapers/", ["tools/cuts.py"], ["tools/cuts.py", "--write"], ["tools/website.py", "--out", "build/site"])
+                path.unlink()
+                other.rename(path)
+
     def test_the_word_and_the_size_of_tall_pictures(self):
         for change, why in ((lambda m: m["pairs"][-1].update(phone="yes"), "has no right 'phone'"), (lambda m: m["pairs"][-1].update(phone=1), "has no right 'phone'"), (lambda m: m["pairs"][-1].update(phone=None), "has no right 'phone'"),
-                            (lambda m: m.update(phone=[1440, 3000]), "it has no right 'phone'"), (lambda m: m.pop("phone"), "it has no right 'phone'"), (lambda m: m["cuts"].update(phone={"size": [100, 100], "for": "x"}), "a cut is named phone")):
+                            (lambda m: m.update(phone=[1440, 3000]), "it has no right 'phone'"), (lambda m: m.update(phone=[1440.0, 3120.0]), "it has no right 'phone'"), (lambda m: m.pop("phone"), "it has no right 'phone'"), (lambda m: m["cuts"].update(phone={"size": [100, 100], "for": "x"}), "a cut is named phone")):
             listed = json.loads(json.dumps(self.listed))
             change(listed)
             (self.root / "manifest.json").write_text(json.dumps(listed))
