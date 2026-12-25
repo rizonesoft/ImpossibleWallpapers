@@ -1,0 +1,144 @@
+{
+  "ref": "D01 T01 \u00a74",
+  "title": "Room for originals at 4K, and tools that compare and show",
+  "implementation_sha": "a0cb650d243b78be96526c5e09f1ec212374d2ad",
+  "date": "2026-12-25",
+  "reviews": [
+    {
+      "round": 1,
+      "report": "docs/reviews/01-wallpapers/D01-T01-s4.md",
+      "verdict": "fixed",
+      "writer_model": "claude-opus-5-6"
+    }
+  ],
+  "checks": [
+    "python3 -m unittest tests.test_views tests.test_wallpapers tests.test_release -> 87 tests OK",
+    "python3 tools/cuts.py -> 50 pictures match"
+  ],
+  "completion": {
+    "report": "docs/reviews/01-wallpapers/D01-T01-s4.md",
+    "verdict": "capped",
+    "candidate": "1d7a1c29b1f25b1a0b7d227e06b6d50b97de73d8",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "filed": [],
+    "writer_model": "claude-opus-5-6"
+  },
+  "rounds_spent": 1,
+  "round_cap": 33,
+  "plan": {
+    "report": "docs/reviews/01-wallpapers/D01-T01-s4.md",
+    "candidate": "f60a15f1e61767a7b11f0464fa0b8a45e13afe90",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "lenses": [
+      "plan"
+    ],
+    "writer_model": "claude-opus-5-6"
+  },
+  "schedule_sha": "f60a15f1e61767a7b11f0464fa0b8a45e13afe90",
+  "schedule": {
+    "policy": "three-pass",
+    "pass_cap": 33,
+    "blocking": [
+      "P1",
+      "P2"
+    ],
+    "finding_classes": true,
+    "recurrence_cap": 3,
+    "replan_cap": 2,
+    "threat_model": true,
+    "plan": {
+      "effort": "medium",
+      "lenses": [
+        "plan"
+      ]
+    },
+    "rounds": [
+      {
+        "effort": "medium",
+        "lenses": [
+          "adversarial",
+          "integration",
+          "source-defect",
+          "consistency",
+          "quality",
+          "optimization",
+          "design"
+        ]
+      }
+    ],
+    "completion": {
+      "effort": "low",
+      "lenses": [
+        "plan-delivery",
+        "record",
+        "excellence"
+      ]
+    },
+    "reconciliation": {
+      "effort": "low",
+      "lenses": [
+        "adversarial",
+        "integration",
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "lenses": {
+      "thread-safety": "Which state is reached from two threads (UI, worker, callback, timer) without one lock or atomic owning it, and which lock order, wait, cancellation or teardown can deadlock or run after its owner is gone?",
+      "memory-safety": "Which pointer, reference, view, handle or iterator can outlive what it refers to, and which size, index or cast is trusted unchecked?"
+    }
+  },
+  "passes_spent": 12,
+  "pass_cap": 33,
+  "writer_model": "claude-opus-5-6",
+  "reconciliations": [
+    {
+      "run": "2026-12-25T04:10:23Z",
+      "candidate": "e9cca5409f65261201672532a7cb8787cb333cde",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T04:18:12Z",
+      "candidate": "d3058eb119a5007af8b8f0281533ec70104462b7",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T04:28:11Z",
+      "candidate": "f0f5d12fb35c3d9607ce98eb02e46eaeef95c5c4",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T04:34:18Z",
+      "candidate": "d7561a0959df5962dc09d47284688558148fe034",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T04:47:50Z",
+      "candidate": "33654058b2fcc9c746425e39ebadcba88f7fb38c",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T04:54:13Z",
+      "candidate": "0bad254aebe335d9872a97fc228f68ad7cb5f350",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T04:57:43Z",
+      "candidate": "f327637623c7e6c09c0979f6eed2f184c2783edf",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T05:03:58Z",
+      "candidate": "42ffd77f5767c1baa767c037b1a5677c77c24b1a",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T05:21:06Z",
+      "candidate": "1d7a1c29b1f25b1a0b7d227e06b6d50b97de73d8",
+      "writer_model": "claude-opus-5-6"
+    }
+  ]
+}

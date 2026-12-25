@@ -36,7 +36,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 1 | §1 | Outside review of the first version | -- | [x] |
 | 2 | §2 | Releases with a version and checksums | §1 | [x] |
 | 3 | §3 | Views of a desktop, measured for every design | §1 | [x] |
-| 4 | §4 | Room for originals at 4K, and tools that compare and show | §3 | [ ] |
+| 4 | §4 | Room for originals at 4K, and tools that compare and show | §3 | [x] |
 | 5 | §5 | Phone pictures for the first five designs | §4 | [ ] |
 | 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [ ] |
 | 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [ ] |
@@ -174,9 +174,12 @@ The designs of §6 to §8 are drawn at 3840 x 2160, while the first five stay at
 - [x] Write `tools/views.py --same [COMMIT]`: each original, scaled to the size it had at that commit (`HEAD` when none is named), against the one it replaces, with a limit that a sketch on the first designs sets; it also prints how much detail stands above what the old size can hold. Done when: `tests/test_views.py` has it refuse a mirrored picture, one with a moved shape and another design, each with the value, the limit and the place, pass one that was only enlarged and say that it has no more detail, pass one with a fine pattern added and say at least 3 times as much, name a design that the commit does not have, name one that is gone since as a fault, and refuse a commit that is not there and a damaged picture in it. Cheaper substitute: two pictures side by side.
 - [x] Let `tools/views.py --check`, `--surface` and `--same` cut out the place of each fault at its own size into a new folder under `build/` when `--faults` names one, with the name of the picture, the view, the fault and the pixel in the file's name; `--same` gives the new, the old and the difference. Done when: `tests/test_views.py` finds a planted patch, blocks, a seam and a step inside the cut that belongs to it, 256 pixels wide and high and with the pixels of the picture at the place that its name says, and a cut for each of several faults; a run without a fault makes no folder; a folder that exists or stands outside `build/`, and a disk that refuses, are refused and leave everything as it was; and the command still ends with 1 for the fault. Cheaper substitute: looking for the place in 170 views.
 - [x] Say in `docs/sizes.md`, `docs/quality.md` and `README.md` which originals were enlarged before they came here: Vesper, Tideglass and Faultline from 1672 x 941. Done when: no sentence there or in `site/index.html` says that nothing was enlarged, and what is said of the cuts stays true. Cheaper substitute: a promise that the files do not keep.
-- [ ] Commit: `tools: originals of two sizes, compared and shown`
+- [x] Commit: `tools: originals of two sizes, compared and shown`
 
 **Test checkpoint:** `python3 -m unittest tests.test_wallpapers tests.test_views tests.test_release` exits 0, `python3 tools/cuts.py` exits 0, and `python3 tools/views.py --same v1.0.0` exits 0 with ten originals.
+
+> **Verified:** 2026-12-25 | §4 | a0cb650d243b78be96526c5e09f1ec212374d2ad
+> **Review:** `docs/reviews/d01-t01-s4.json`
 
 ## 5. Phone pictures for the first five designs
 

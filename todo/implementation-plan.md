@@ -31,7 +31,7 @@ Sections: 6 | Checklist items: 34
 
 | Status | Reference   | Deliverable                                               | Needs          | Items |
 | ------ | ----------- | --------------------------------------------------------- | -------------- | ----- |
-| [ ]    | D01 T01 §4  | Room for originals at 4K, and tools that compare and show | none           | 6     |
+| [x]    | D01 T01 §4  | Room for originals at 4K, and tools that compare and show | none           | 6     |
 | [ ]    | D01 T01 §5  | Phone pictures for the first five designs                 | none           | 5     |
 | [ ]    | D01 T01 §6  | Aurora, light over a dark horizon                         | none           | 6     |
 | [ ]    | D01 T01 §7  | Origami, folded planes of one sheet                       | none           | 6     |
@@ -55,6 +55,6 @@ Sections: 1 | Checklist items: 2
 | ------ | ----------- | ---------------------------------- | -------- | ----- |
 | [ ]    | D01 T01 §12 | Picture for shared links on GitHub | operator | 2     |
 
-Progress: 3/14 verified sections, 1 ready to run now.
+Progress: 4/14 verified sections, 2 ready to run now.
 
-Checklist: 32/85 items completed (includes Commit items).
+Checklist: 33/85 items completed (includes Commit items).
