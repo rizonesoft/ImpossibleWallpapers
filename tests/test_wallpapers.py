@@ -223,7 +223,7 @@ class Broken(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("Every original has 2560 x 1440 or more pixels.", (self.root / "README.md").read_text())
         page = (self.root / "build/site/index.html").read_text()
-        self.assertIn("The largest is the original at 2560 x 1440 or larger;", page)
+        self.assertIn("The largest wide file is the original at 2560 x 1440 or larger;", page)
         for pair, size, has in ((first, "3840 x 2160", False), (first, "2560 x 1440", True), (last, "3840 x 2160", True), (last, "2560 x 1440", True)):
             links = re.findall(rf'<a href="/([^"]+)" download aria-label="{pair["title"]} for the night, {size}">', page)
             self.assertEqual(len(links), int(has), (pair["id"], size))
