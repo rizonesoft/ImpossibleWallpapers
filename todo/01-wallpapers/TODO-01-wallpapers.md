@@ -304,7 +304,7 @@ A pair is made to change with the time of day, and only GNOME does it by itself.
 - [ ] Write a GNOME background file with light and dark in `tools/packs.py`. Done when: GNOME lists the design by its name in a container and changes it with the appearance. Cheaper substitute: two commands to type.
 - [ ] Make a `.heic` for macOS with the `apr` appearance tag in `tools/packs.py`. Done when: the metadata read back names the light and the dark picture. Cheaper substitute: two files to change by hand.
 - [ ] Make a Windows `.themepack` for each light, and `install/windows.ps1` that changes them when the app colour changes. Done when: the operator's own wallpaper comes back exactly with `-Remove` in a test on a registry branch of its own. Cheaper substitute: a task that runs every minute.
-- [ ] Put the packs into the release and on each design's row of the website. Done when: each download is read back after publishing. Cheaper substitute: files that only the repository has.
+- [ ] Put the packs into the release and on each design's row of the website. Done when: each download is read back after publishing, and on Windows, macOS and GNOME one selection sets both lights, which then follow the appearance of the system without a second file to choose. Cheaper substitute: files that only the repository has.
 - [ ] Sign where the archives come from: `.github/workflows/release.yml` has GitHub attest each file of the release, without a key of our own, and `docs/use.md` says how to verify it. Done when: `gh attestation verify` accepts an archive from the public address and refuses one with a changed byte. Cheaper substitute: checksums that lie beside the files.
 - [ ] Commit: `packs: pictures that follow the day on every system`
 
@@ -329,6 +329,7 @@ A design needs an address that can be shared and found, with its own title, pict
 2. Build it in `tools/website.py`. Done when: the browser check passes.
 
 - [ ] Build `/<design>/` in `tools/website.py` with the desktop, the story, the colours, the phone picture and every download. Done when: each has its own title, description and shared picture, and stands in the sitemap. Cheaper substitute: an anchor on the first page.
+- [ ] Offer the day and the night of a design in one archive, made by `tools/website.py`, beside its single files. Done when: one press on the page of the design brings its two wide originals and the licence, and no other design, by the browser check. Cheaper substitute: the archive of all designs.
 - [ ] Offer first the file that fits the visitor's screen in `site/walls.js`. Done when: at 1920 x 1080, 2560 x 1440, 3840 x 2160 and on a phone the browser check gets the right file, and all others stay reachable. Cheaper substitute: the largest file for all.
 - [ ] Let the keys left and right go to the neighbouring design. Done when: the browser check goes round once and Back returns step by step. Cheaper substitute: the mouse alone.
 - [ ] Lead the old addresses `/#<design>` and `/#try-<design>` on. Done when: both still open the design in the browser check. Cheaper substitute: dead addresses.
