@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Every design under a desktop: seven ways to lay it, the labels that can be read on it, and the surface of the originals.
 
-    python3 tools/views.py --check             the labels in manifest.json are the measured ones, and no surface has a fault
-    python3 tools/views.py --write             measure again and write the labels into manifest.json
+    python3 tools/views.py --check             the labels in manifest.json and docs/quality.md are the measured ones, and no surface has a fault
+    python3 tools/views.py --write             measure again and write the labels into both
     python3 tools/views.py --surface [files]   only the surface, of the originals or of these JPEGs of this folder
     python3 tools/views.py --out build/views   draw the views, to look at
 
@@ -23,6 +23,7 @@ import numpy
 from PIL import Image
 
 import cuts
+from common.readme import renew
 from common.shell import Refused, digest, inside
 
 ROOT = cuts.ROOT
@@ -32,6 +33,7 @@ CELLS = [(8, 8 + 84 * n, 104, 92 + 84 * n) for n in range(5)]     # the first fi
 READABLE = 4.5     # WCAG 2.2, 1.4.3
 LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (n / 255 for n in range(256))])
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
+SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
 
 
@@ -49,7 +51,7 @@ def lay(size, screen, way):
     return ((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2), (x, y, x + pw, y + ph)
 
 
-def draw(picture, screen, way):
+def draw(picture, screen, way, box=("stretched", "fitted")):
     """(the screen, the part of it that the picture covers)"""
     view = Image.new("RGB", screen)
     if way == "tiled":
@@ -58,7 +60,8 @@ def draw(picture, screen, way):
                 view.paste(picture, (x, y))
         return view, (0, 0, *screen)
     part, place = lay(picture.size, screen, way)
-    shown = picture.resize((place[2] - place[0], place[3] - place[1]), Image.Resampling.BILINEAR, box=part)
+    how = Image.Resampling.BOX if way in box else Image.Resampling.BILINEAR     # as Impossible OS does it
+    shown = picture.resize((place[2] - place[0], place[3] - place[1]), how, box=part)
     view.paste(shown, place[:2])
     return view, place
 
@@ -66,7 +69,7 @@ def draw(picture, screen, way):
 def views(picture):
     """(name, screen, the covered part, how large the desktop draws)"""
     yield "whole", picture, (0, 0, *picture.size), 1
-    yield "full-hd", *draw(picture, (1920, 1080), "stretched"), 1
+    yield "full-hd", *draw(picture, (1920, 1080), "stretched", ()), 1
     for screen, scale in SCREENS.items():
         for way in WAYS:
             yield f"{way}-{screen[0]}x{screen[1]}", *draw(picture, screen, way), scale
@@ -135,6 +138,8 @@ def surface(picture):
 
 def flaws(picture):
     """What is wrong with the surface, in words. The limits lie between the originals and what was spoilt on purpose: docs/quality.md."""
+    if min(picture.size) < SMALLEST:
+        return ["is {} x {}, too small to be measured: {} pixels on each side at least".format(*picture.size, SMALLEST)]
     return [f"has {name} {place} ({value:.3g}, the limit is {LIMITS[name]})" for name, (value, place) in surface(picture).items() if value > LIMITS[name]]
 
 
@@ -185,6 +190,15 @@ def out(listed, root, place):
     return count
 
 
+def table(seen, listed):
+    """docs/quality.md as it is, and with the measured labels."""
+    old = (ROOT / "docs/quality.md").read_text()
+    if any(old.count(f"<!-- {mark}made:labels -->") != 1 for mark in ("", "/")):
+        raise Refused("docs/quality.md has no place for the labels: <!-- made:labels --> and <!-- /made:labels -->")
+    rows = [f"| {p['title']}, {day} | `{seen[p['id']][mode]['colour']}` | {seen[p['id']][mode]['contrast']}:1 |" for p in listed["pairs"] for mode, day in (("light", "day"), ("dark", "night"))]
+    return old, renew(old, {"labels": "| Picture | Label | Lowest contrast |\n| --- | --- | --- |\n" + "\n".join(rows)})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     what = parser.add_mutually_exclusive_group(required=True)
@@ -208,12 +222,17 @@ def main():
                 found = unread + found
                 stale = [p["id"] for p in listed["pairs"] if json.dumps(p.get("labels"), sort_keys=True) != json.dumps(seen[p["id"]], sort_keys=True)]     # 5 is not 5.0, nor true 1
                 done = f"{2 * len(seen)} pictures measured in {2 + len(SCREENS) * len(WAYS)} views each"
-                if given.check:
-                    found += [f"manifest.json: the labels of {name} are not the measured ones: python3 tools/views.py --write" for name in stale]
-                elif stale and not found:
-                    for pair in listed["pairs"]:
-                        pair["labels"] = seen[pair["id"]]
-                    cuts.place(ROOT / "manifest.json", lambda new: new.write_text(json.dumps(listed, indent=2) + "\n"))
+                if not found:
+                    old, new = table(seen, listed)
+                    if given.check:
+                        found = [f"manifest.json: the labels of {name} are not the measured ones: python3 tools/views.py --write" for name in stale]
+                        found += ["docs/quality.md: the table of the labels is not the measured one: python3 tools/views.py --write"] if new != old else []
+                    if given.write and stale:
+                        for pair in listed["pairs"]:
+                            pair["labels"] = seen[pair["id"]]
+                        cuts.place(ROOT / "manifest.json", lambda beside: beside.write_text(json.dumps(listed, indent=2) + "\n"))
+                    if given.write and new != old:
+                        cuts.place(ROOT / "docs/quality.md", lambda beside: beside.write_text(new))
     except (Refused, OSError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""See tools/common/readme.py. Here: what this repository counts, the table of all designs, and the one of the labels in docs/quality.md."""
+"""See tools/common/readme.py. Here: what this repository counts, and the table of all designs."""
 import json
 import sys
 
 import cuts
-from common.readme import main, renew
+from common.readme import main
 from common.shell import ROOT, Refused
 
 
@@ -21,25 +21,8 @@ def own():
             "designs": f"| Design | Day | Night |\n| --- | --- | --- |\n{rows}\n\n{links}"}
 
 
-def quality(write):
-    """The labels that tools/views.py measured, in docs/quality.md."""
-    path, rows = ROOT / "docs/quality.md", []
-    for pair in cuts.read(ROOT)["pairs"]:
-        for mode, day in (("light", "day"), ("dark", "night")):
-            label = cuts.label(pair, mode)
-            rows.append(f"| {pair['title']}, {day} | `{label['colour']}` | {label['contrast']}:1 |")
-    old = path.read_text()
-    new = renew(old, {"labels": "| Picture | Label | Lowest contrast |\n| --- | --- | --- |\n" + "\n".join(rows)})
-    if new != old and write:
-        cuts.place(path, lambda beside: beside.write_text(new))
-    elif new != old:
-        print("docs/quality.md is out of date: python3 tools/readme.py --write", file=sys.stderr)
-        return 1
-    return 0
-
-
 if __name__ == "__main__":
     try:
-        sys.exit(main(own()) | quality("--write" in sys.argv))
+        sys.exit(main(own()))
     except (Refused, OSError) as error:
         sys.exit(f"refused: {error}")

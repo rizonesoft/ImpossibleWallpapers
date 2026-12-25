@@ -1,5 +1,4 @@
 """tools/views.py: where a desktop puts a picture, which label can be read on it, and what a spoilt surface shows."""
-import copy
 import json
 import shutil
 import subprocess
@@ -17,7 +16,6 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import cuts
-import readme
 import views
 from common.shell import Refused, digest
 
@@ -48,7 +46,7 @@ class Folder(unittest.TestCase):
         self.save(self.listed)
         self.picture("light", Image.new("RGB", SIZE, "#E0E0E0"))
         self.picture("dark", Image.new("RGB", SIZE, "#202020"))
-        for module in (views, cuts, readme):
+        for module in (views, cuts):
             patch = mock.patch.object(module, "ROOT", self.root)
             patch.start()
             self.addCleanup(patch.stop)
@@ -109,6 +107,25 @@ class Places(unittest.TestCase):
                     else:
                         self.assertTrue(got[2] == 99 and abs(got[0] - spot[0] // 10) <= 1 and abs(got[1] - spot[1] // 6) <= 1, (name, x, y, got, spot))
 
+    def test_each_pixel_is_the_one_of_its_filter(self):
+        """Noise, against the two filters written out: box for stretched and fitted, a tent for the others that are scaled."""
+        noise = numpy.random.default_rng(3).integers(0, 256, (1440, 2560)).astype("float32")
+        seen = {name: numpy.asarray(view.convert("L"), dtype="float32") for name, view, _, _ in views.views(Image.fromarray(noise.astype("uint8")).convert("RGB"))}
+
+        def weights(size, start, end, filter):
+            """One row for each new pixel: how much of each old one is in it."""
+            scale = (end - start) / size[1]
+            wide = max(1, scale)
+            away = (numpy.arange(size[0])[None, :] + 0.5 - (start + (numpy.arange(size[1])[:, None] + 0.5) * scale)) / wide
+            w = ((away > -0.5) & (away <= 0.5)).astype(float) if filter == "box" else numpy.maximum(0, 1 - abs(away))
+            return (w / w.sum(axis=1, keepdims=True)).astype("float32")
+        for name, filter, part, size, rows in (("full-hd", "tent", (0, 2560), (1920, 1080), slice(None)), ("filled-1024x768", "tent", (320, 2240), (1024, 768), slice(None)), ("filled-3840x2160", "tent", (0, 2560), (3840, 2160), slice(None)),
+                                               ("stretched-1024x768", "box", (0, 2560), (1024, 768), slice(None)), ("stretched-1920x1080", "box", (0, 2560), (1920, 1080), slice(None)), ("stretched-3840x2160", "box", (0, 2560), (3840, 2160), slice(None)),
+                                               ("fitted-1024x768", "box", (0, 2560), (1024, 576), slice(96, 672))):
+            for one, close in ((filter, True), ("tent" if filter == "box" else "box", False)):
+                want = weights((1440, size[1]), 0, 1440, one) @ noise @ weights((2560, size[0]), *part, one).T
+                self.assertEqual(abs(seen[name][rows] - want).max() <= 2, close, (name, one))
+
 
 class Drawn(Folder):
     def test_the_files_are_the_views_of_the_right_picture(self):
@@ -166,6 +183,9 @@ class Labels(Folder):
     def test_four_grounds(self):
         plain = lambda colour: Image.new("RGB", SIZE, colour)
         self.assertEqual(views.label(plain("#202020")), ({"colour": "#FFFFFF", "contrast": 16.2}, None))
+        self.assertEqual(views.label(plain("#767676")), ({"colour": "#FFFFFF", "contrast": 4.5}, None))     # 4.542
+        self.assertIsNone(views.label(plain("#777777"))[0])     # 4.478, which is 4.5 when it is rounded
+        self.assertIn("a white one reaches 4.4:1", views.label(plain("#777777"))[1])
         self.assertEqual(views.label(plain("#E0E0E0")), ({"colour": "#1B1B1B", "contrast": 13.0}, None))
         good, bad = views.label(plain("#7A7A7A"))     # 4.29 with white, 4.0 with dark
         self.assertEqual((good, "a white one reaches 4.2:1" in bad, "a dark one reaches 4.0:1" in bad), (None, True, True))
@@ -209,42 +229,50 @@ class Written(Folder):
     LABELS = {"light": {"colour": "#1B1B1B", "contrast": 13.0}, "dark": {"colour": "#FFFFFF", "contrast": 16.2}}
 
     def test_what_was_measured_is_read_back_and_nothing_else_changes(self):
+        text = (self.root / "docs/quality.md").read_text()
         self.assertEqual(self.go("--write")[0], 0)
         now = json.loads((self.root / "manifest.json").read_bytes())
         self.assertEqual(now["pairs"][0].pop("labels"), self.LABELS)
         self.assertEqual(now, self.listed)
-        self.assertEqual(readme.quality(True), 0)
-        self.assertIn(self.TABLE, (self.root / "docs/quality.md").read_text())
-        before, times = self.files(), (self.root / "manifest.json").stat().st_mtime_ns
-        self.assertEqual((self.go("--write")[0], readme.quality(True), self.files() == before, (self.root / "manifest.json").stat().st_mtime_ns), (0, 0, True, times))
+        there = (self.root / "docs/quality.md").read_text()
+        self.assertIn(self.TABLE, there)
+        around = lambda t: (t.partition("<!-- made:labels -->")[0], t.partition("<!-- /made:labels -->")[2])
+        self.assertEqual(around(there), around(text))
+        times = lambda: [(self.root / name).stat().st_mtime_ns for name in ("manifest.json", "docs/quality.md")]
+        before, then = self.files(), times()
+        self.assertEqual((self.go("--write")[0], self.files() == before, times()), (0, True, then))
+        self.assertEqual(self.go("--check")[0], 0)
 
-    def test_a_wrong_label_is_named_and_written_again(self):
+    def test_a_wrong_label_or_table_is_named_and_written_again(self):
         self.go("--write")
-        right = json.loads((self.root / "manifest.json").read_bytes())
-        readme.quality(True)
-        patch = mock.patch.object(views, "measure", return_value=views.measure(right, self.root))     # the pictures stay the same here
+        both = [self.root / "manifest.json", self.root / "docs/quality.md"]
+        right = [p.read_text() for p in both]
+        patch = mock.patch.object(views, "measure", return_value=views.measure(json.loads(right[0]), self.root))     # the pictures stay the same here
         patch.start()
         self.addCleanup(patch.stop)
 
-        def wrong(change):
-            listed = copy.deepcopy(right)
-            change(listed["pairs"][0])
-            self.save(listed)
+        def refused(said):
+            self.assertEqual(self.go("--check"), (1, said))
+            self.assertEqual(self.go("--write")[0], 0)
+            self.assertEqual([p.read_text() for p in both], right)
         night = lambda **more: lambda pair: pair["labels"]["dark"].update(more)
+        labels = f"manifest.json: the labels of {self.name} are not the measured ones: python3 tools/views.py --write\n"
+        table = "docs/quality.md: the table of the labels is not the measured one: python3 tools/views.py --write\n"
         for change in (night(colour="#1B1B1B"), night(contrast=16.1), night(contrast="16.2"), night(contrast=True), night(contrast=None), night(colour=None), night(colour=["#FFFFFF"]), night(more=1),
                        lambda pair: pair.pop("labels"), lambda pair: pair["labels"].pop("dark"), lambda pair: pair.update(labels=[]), lambda pair: pair.update(labels={"light": 1, "dark": 2})):
-            wrong(change)
-            end, said = self.go("--check")
-            self.assertEqual((end, said), (1, f"manifest.json: the labels of {self.name} are not the measured ones: python3 tools/views.py --write\n"))
-            self.assertEqual(self.go("--write")[0], 0)
-            self.assertEqual(json.loads((self.root / "manifest.json").read_bytes()), right)
-        for change in (night(contrast="16.2"), night(contrast=4.4), night(contrast=22.0), night(contrast=17), night(colour="#000000"), night(more=1), lambda pair: pair.pop("labels"), lambda pair: pair.update(labels=[])):
-            wrong(change)
-            self.assertRaisesRegex(Refused, f"{self.name} has no sound label for dark|{self.name} has no sound label for light", readme.quality, True)
-        wrong(night(contrast=9.0))     # sound, and not the one of the table
-        with redirect_stderr(StringIO()) as said:
-            self.assertEqual(readme.quality(False), 1)
-        self.assertIn("docs/quality.md is out of date", said.getvalue())
+            listed = json.loads(right[0])
+            change(listed["pairs"][0])
+            self.save(listed)
+            refused(labels)
+        both[1].write_text(right[1].replace("16.2:1", "9.0:1"))     # what a run leaves that broke off between the two
+        refused(table)
+        self.save(listed)
+        both[1].write_text(right[1].replace("16.2:1", "9.0:1"))
+        refused(labels + table)
+        both[1].write_text(right[1].replace("<!-- /made:labels -->", ""))
+        for word in ("--check", "--write"):
+            end, said = self.go(word)
+            self.assertEqual((end, "docs/quality.md has no place for the labels" in said), (2, True))
 
     def test_a_run_that_breaks_off_leaves_whole_files_and_the_next_completes_it(self):
         usual = Path.write_text
@@ -263,41 +291,40 @@ class Written(Folder):
         with mock.patch.object(Path, "replace", side_effect=PermissionError(13, "Permission denied")):
             self.assertEqual(self.go("--write")[0], 2)
         self.assertEqual(self.files(), before)
-        self.assertEqual(self.go("--write")[0], 0)     # killed here, before the table
+        with full("quality"):     # the manifest is there, the table is not
+            end, said = self.go("--write")
         half = self.files()
-        with redirect_stderr(StringIO()):
-            self.assertEqual(readme.quality(False), 1)
-        with full("quality"):
-            self.assertRaisesRegex(OSError, "No space left", readme.quality, True)
-        self.assertEqual(self.files(), half)
-        self.assertEqual((readme.quality(True), readme.quality(False)), (0, 0))
+        self.assertEqual((end, "No space left" in said, [k for k in half if half[k] != before.get(k)]), (2, True, ["manifest.json"]))
+        end, said = self.go("--check")
+        self.assertEqual((end, said.startswith("docs/quality.md: the table"), said.count("\n")), (1, True, 1))
+        self.assertEqual((self.go("--write")[0], self.go("--check")[0]), (0, 0))
 
-    def test_the_rows_of_family_json_repair_both_in_one_go(self):
-        """The real tools/drift.py on a copy with one design."""
-        for name in ("tools", "family.json", "README.md", "release.json"):
+    def test_the_patch_of_a_repair_carries_both_files(self):
+        """The real tools/drift.py and issue.py on a copy with one design, as drift.yml runs them."""
+        for name in ("tools", "family.json"):
             (shutil.copytree if (ROOT / name).is_dir() else shutil.copy)(ROOT / name, self.root / name, **({"ignore": shutil.ignore_patterns("node_modules", "__pycache__")} if (ROOT / name).is_dir() else {}))
         family = json.loads((self.root / "family.json").read_text())
-        family["rows"] = [r for r in family["rows"] if r["name"] in ("labels", "readme")]
-        self.assertEqual([r["name"] for r in family["rows"]], ["labels", "readme"])     # the table is made from the labels
+        family["rows"] = [r for r in family["rows"] if r["name"] == "labels"]
         (self.root / "family.json").write_text(json.dumps(family))
         self.go("--write")
-        subprocess.run([sys.executable, "-B", "tools/readme.py", "--write"], cwd=self.root, check=True)
-        right = self.files()
-        listed = json.loads(right["manifest.json"])
-        listed["pairs"][0]["labels"]["dark"]["contrast"] = 9.0
-        del listed["pairs"][0]["labels"]["light"]
-        self.save(listed)
-        table = self.root / "docs/quality.md"
-        table.write_text(table.read_text().replace("`#FFFFFF` | 1", "`#FFFFFF` | 2"))
+        both = [self.root / "manifest.json", self.root / "docs/quality.md"]
+        right = [p.read_bytes() for p in both]
+        self.picture("dark", Image.new("RGB", SIZE, "#303030"))     # a new picture and its digest; the labels are the ones of the old picture
+        old = [p.read_bytes() for p in both]
 
         def look(*words):
-            done = subprocess.run([sys.executable, "tools/drift.py", "--report", "report", *words], cwd=self.root, capture_output=True, text=True)
-            return done.returncode, {r["name"]: r["state"] for r in json.loads((self.root / "report").read_text())}
-        self.assertEqual(look(), (1, {"labels": "changed", "readme": "changed"}))
+            done = subprocess.run([sys.executable, "-B", "tools/drift.py", "--report", "report", *words], cwd=self.root, capture_output=True, text=True)
+            return done.returncode, json.loads((self.root / "report").read_text())[0]["state"]
+        self.assertEqual(look(), (1, "changed"))
         self.assertEqual(look("--repair")[0], 0)
-        (self.root / "report").unlink()
-        self.assertEqual({k: v for k, v in self.files().items() if "__pycache__" not in k}, right)
-        self.assertEqual(look(), (0, {"labels": "in step", "readme": "in step"}))
+        named = subprocess.run([sys.executable, "-B", "tools/common/issue.py", "--repaired", "report"], cwd=self.root, capture_output=True, text=True, check=True).stdout.splitlines()
+        patch = {name: (self.root / name).read_bytes() for name in named}
+        for place, content in zip(both, old):
+            place.write_bytes(content)
+        for name, content in patch.items():
+            (self.root / name).write_bytes(content)
+        self.assertEqual(look(), (0, "in step"))
+        self.assertTrue(all(p.read_bytes() != was for p, was in zip(both, right)))
 
 
 class Surface(Folder):
@@ -364,6 +391,13 @@ class Surface(Folder):
             place.write_bytes(wide(*size))
             with mock.patch.object(Image.Image, "convert", side_effect=AssertionError("decoded")):
                 self.assertRaisesRegex(Refused, "more than 8192", cuts.picture, place, "huge")
+
+    def test_the_smallest_picture_that_is_measured(self):
+        for size, what in (((32, 32), None), ((32, 900), None), ((900, 32), None), ((31, 900), "is 31 x 900, too small"), ((900, 31), "is 900 x 31, too small"), ((1, 1), "is 1 x 1, too small")):
+            Image.new("RGB", size, "#808080").save(self.root / "wallpapers/strip.jpg")
+            end, said = self.go("--surface", "wallpapers/strip.jpg")
+            self.assertEqual(end, int(bool(what)), size)
+            self.assertIn(f"wallpapers/strip.jpg {what}" if what else "1 surfaces are sound", said)
 
     def test_a_file_is_named_inside_this_folder(self):
         for path in ("../picture.jpg", "/etc/hostname", "wallpapers/../../x.jpg"):
