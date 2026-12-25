@@ -129,24 +129,30 @@ export default async function ({browser, engine, address, say, note}) {
     if (JSON.stringify(got.links) !== JSON.stringify([['light', 'day'], ['dark', 'night']].map(([m, day], n) => [want[n], `${id}-${m}-phone.jpg`, `${walls[id].title} for phones, ${day}`]))) say(`${engine}: the phone offers ${JSON.stringify(got.links)}`);
   };
   for (const id of ids) { await pick(id); await phoneShows(id); }
-  const was = page.viewportSize();     // the tiles: in one row up to six, else in two, and on a phone in two
+  // The tiles: in one row up to six, else in two, and on a phone in two. What stands at the corners of a picture and along
+  // a name has to be that tile, so nothing hides a part of it: not the tile, not the row, not another part of the page.
+  const was = page.viewportSize(), tiles = () => page.evaluate(() => {
+    const all = document.querySelector('.pick').getBoundingClientRect(), rows = new Map(), cut = [];
+    scrollTo({top: scrollY + all.top + all.height / 2 - innerHeight / 2, behavior: 'instant'});
+    for (const tile of document.querySelectorAll('.pick label')) {
+      const text = document.createRange(), r = tile.getBoundingClientRect(), picture = tile.querySelector('span').getBoundingClientRect();
+      text.selectNodeContents(tile.lastChild);
+      const name = text.getBoundingClientRect(), points = [picture, name].flatMap(p => [.1, .5, .9].flatMap(x => [.1, .9].map(y => [p.left + p.width * x, p.top + p.height * y])));
+      if (name.height < 10 || name.top < picture.bottom || r.width < 60 || points.some(p => !tile.contains(document.elementFromPoint(...p)))) cut.push(tile.textContent.trim());
+      rows.set(Math.round(r.top), (rows.get(Math.round(r.top)) || 0) + 1);
+    }
+    return {rows: [...rows.values()], cut};
+  });
   for (const width of [390, 1280]) {
     await page.setViewportSize({width, height: 844});
-    const {rows, cut} = await page.evaluate(() => {
-      const rows = new Map(), cut = [];
-      for (const tile of document.querySelectorAll('.pick label')) {
-        const r = tile.getBoundingClientRect();
-        rows.set(Math.round(r.top), (rows.get(Math.round(r.top)) || 0) + 1);
-        const text = document.createRange();
-        text.selectNodeContents(tile.lastChild);     // the name, below its picture and inside its tile
-        const name = text.getBoundingClientRect(), above = tile.querySelector('span').getBoundingClientRect().bottom;
-        const out = name.height < 10 || name.top < above || name.bottom > r.bottom + 1 || name.left < r.left - 1 || name.right > r.right + 1;
-        if (out || r.left < 0 || r.right > innerWidth || r.width < 60 || tile.scrollWidth > tile.clientWidth) cut.push(tile.textContent.trim());
-      }
-      return {rows: [...rows.values()], cut};
-    });
-    const few = Math.ceil(ids.length / 2), want = width > 800 && ids.length <= 6 ? [ids.length] : [few, ids.length - few];
+    const {rows, cut} = await tiles(), few = Math.ceil(ids.length / 2), want = width > 800 && ids.length <= 6 ? [ids.length] : [few, ids.length - few];
     if (rows.join() !== want.join() || cut.length) say(`${engine}: at ${width} the tiles stand in rows of ${rows}, not ${want}${cut.length ? ', and these are cut off: ' + cut : ''}`);
+    // The measure itself: it has to name the tiles of a page that hides their names, and of one that hides the last row.
+    for (const [what, css, least] of [['names', '.pick label{height:40px;overflow:hidden}', ids.length], ['the last row', '.pick{height:70px;overflow:hidden}', want.at(-1)]]) {
+      const spoilt = await page.addStyleTag({content: css});
+      if ((await tiles()).cut.length < least) say(`${engine}: at ${width} nobody sees that ${what} of the tiles are hidden`);
+      await spoilt.evaluate(style => style.remove());
+    }
   }
   await page.setViewportSize(was);
   if (tall && wide) {     // in a context of its own, because a browser keeps a picture that it has had
