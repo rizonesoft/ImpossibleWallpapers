@@ -81,6 +81,17 @@ class Places(unittest.TestCase):
         self.assertEqual(views.lay(SIZE, SMALL, "centred"), ((768, 336, 1792, 1104), (0, 0, 1024, 768)))
         self.assertEqual(views.lay(SIZE, (3840, 2160), "centred"), ((0, 0, 2560, 1440), (640, 360, 3200, 1800)))
 
+    def test_a_picture_of_any_shape_is_laid_and_drawn(self):
+        for size in ((3440, 1440), (3000, 2000), (2561, 1441), (2560, 1600), (8192, 1440), (2560, 8192), (4096, 2731)):
+            for screen in views.SCREENS:
+                for way in ("filled", "stretched", "fitted", "centred"):
+                    part, place = views.lay(size, screen, way)
+                    self.assertTrue(0 <= part[0] < part[2] <= size[0] and 0 <= part[1] < part[3] <= size[1], (size, screen, way, part))
+                    self.assertTrue(0 <= place[0] < place[2] <= screen[0] and 0 <= place[1] < place[3] <= screen[1], (size, screen, way, place))
+        self.assertEqual(views.lay((3000, 2000), SMALL, "fitted"), ((0, 0, 3000, 2000), (0, 42, 1024, 725)))
+        self.assertEqual(views.lay((3440, 1440), (1920, 1080), "filled"), ((440, 0, 3000, 1440), (0, 0, 1920, 1080)))
+        self.assertEqual(views.label(Image.new("RGB", (3440, 1440), "#202020")), ({"colour": "#FFFFFF", "contrast": 16.2}, None))
+
     def test_every_view_shows_the_right_part(self):
         picture = drawn()
         seen = {name: view for name, view, _, _ in views.views(picture)}
@@ -112,18 +123,24 @@ class Places(unittest.TestCase):
         noise = numpy.random.default_rng(3).integers(0, 256, (1440, 2560)).astype("float32")
         seen = {name: numpy.asarray(view.convert("L"), dtype="float32") for name, view, _, _ in views.views(Image.fromarray(noise.astype("uint8")).convert("RGB"))}
 
-        def weights(size, start, end, filter):
-            """One row for each new pixel: how much of each old one is in it."""
-            scale = (end - start) / size[1]
+        def scaled(old, size, start, end, filter):
+            """The rows of old between start and end as size new ones: each is the mean of those under its filter, by their weight."""
+            scale = (end - start) / size
             wide = max(1, scale)
-            away = (numpy.arange(size[0])[None, :] + 0.5 - (start + (numpy.arange(size[1])[:, None] + 0.5) * scale)) / wide
-            w = ((away > -0.5) & (away <= 0.5)).astype(float) if filter == "box" else numpy.maximum(0, 1 - abs(away))
-            return (w / w.sum(axis=1, keepdims=True)).astype("float32")
+            middle = start + (numpy.arange(size) + 0.5) * scale
+            total = weight = 0
+            for step in range(int(2 * wide) + 2):     # every old row that can be under it
+                row = numpy.floor(middle - wide).astype(int) + step
+                away = (row + 0.5 - middle) / wide
+                w = ((away > -0.5) & (away <= 0.5)).astype(float) if filter == "box" else numpy.maximum(0, 1 - abs(away))
+                w = (w * (row >= 0) * (row < len(old)))[:, None]
+                total, weight = total + w * old[row.clip(0, len(old) - 1)], weight + w
+            return total / weight
         for name, filter, part, size, rows in (("full-hd", "tent", (0, 2560), (1920, 1080), slice(None)), ("filled-1024x768", "tent", (320, 2240), (1024, 768), slice(None)), ("filled-3840x2160", "tent", (0, 2560), (3840, 2160), slice(None)),
                                                ("stretched-1024x768", "box", (0, 2560), (1024, 768), slice(None)), ("stretched-1920x1080", "box", (0, 2560), (1920, 1080), slice(None)), ("stretched-3840x2160", "box", (0, 2560), (3840, 2160), slice(None)),
                                                ("fitted-1024x768", "box", (0, 2560), (1024, 576), slice(96, 672))):
             for one, close in ((filter, True), ("tent" if filter == "box" else "box", False)):
-                want = weights((1440, size[1]), 0, 1440, one) @ noise @ weights((2560, size[0]), *part, one).T
+                want = scaled(scaled(noise, size[1], 0, 1440, one).T, size[0], *part, one).T
                 self.assertEqual(abs(seen[name][rows] - want).max() <= 2, close, (name, one))
 
 
@@ -156,9 +173,11 @@ class Drawn(Folder):
                 raise OSError(28, "No space left on device")
             return usual(image, *more, **other)
         with mock.patch.object(Image.Image, "save", full):
-            end, said = self.go("--out", "build/views")
-        self.assertEqual((end, "No space left" in said), (2, True))
-        self.assertEqual((self.files(), [p.name for p in (self.root / "build").iterdir()]), (before, ["there"]))
+            for place in ("build/views", "build/review/new/views"):
+                count.clear()
+                end, said = self.go("--out", place)
+                self.assertEqual((end, "No space left" in said), (2, True))
+                self.assertEqual((self.files(), [p.name for p in (self.root / "build").iterdir()]), (before, ["there"]))
 
 
 class Labels(Folder):
@@ -210,11 +229,13 @@ class Labels(Folder):
                 at = views.lowest(cuts.picture(self.root / f"wallpapers/{self.name}-dark.jpg", "x"))["#FFFFFF"]
                 self.assertEqual(views.contrast(cuts.picture(self.root / f"wallpapers/{self.name}-dark.jpg", "x"), (0, 0, *SIZE), 1)["#FFFFFF"][2], icon)
                 self.assertIn(f"wallpapers/{self.name}-dark.jpg has no label that can be read everywhere: a white one reaches 1.0:1 at {at[1][0]}, {at[1][1]} under icon {at[2]} in {at[3]}", said)
-        for x, y in ((210, 50), (60, 860)):     # beside the cells and below them, in every view that shows the picture as large as it is or smaller
+        for x, y, where in ((60, 830, "under icon 5 in tiled-3840x2160"), (60, 860, None), (270, 50, None), (1500, 1000, None)):     # there, below and beside the cells of all views
             night = Image.new("RGB", SIZE, "#202020")
             patch(x, y)
-            seen = {name: views.contrast(view, place, scale)["#FFFFFF"][0] for name, view, place, scale in views.views(night) if name in ("whole", "tiled-1024x768", "tiled-1920x1080", "tiled-3840x2160")}
-            self.assertGreater(min(seen.values()), 16, seen)
+            self.picture("dark", night)
+            end, said = self.go("--check")
+            self.assertEqual(end, int(bool(where)), (x, y, said))
+            self.assertIn(where or "2 pictures measured", said)
         view = Image.new("RGB", (3840, 2160), "#202020")     # twice as large: the last pixel of the fifth cell, and the first beside it
         view.putpixel((207, 855), (255, 255, 255))
         self.assertEqual(views.contrast(view, (0, 0, 3840, 2160), 2)["#FFFFFF"], (1.0, (207, 855), 5))
@@ -269,10 +290,11 @@ class Written(Folder):
         self.save(listed)
         both[1].write_text(right[1].replace("16.2:1", "9.0:1"))
         refused(labels + table)
-        both[1].write_text(right[1].replace("<!-- /made:labels -->", ""))
-        for word in ("--check", "--write"):
-            end, said = self.go(word)
-            self.assertEqual((end, "docs/quality.md has no place for the labels" in said), (2, True))
+        for old, new in (("<!-- /made:labels -->", ""), ("<!-- made:labels -->", "<!-- made:labels --> "), ("<!-- made:labels -->", "<!-- made:labels -->\n\n<!-- made:labels -->")):
+            both[1].write_text(right[1].replace(old, new))
+            for word in ("--check", "--write"):
+                end, said = self.go(word)
+                self.assertEqual((end, "docs/quality.md has no place for the labels" in said), (2, True))
 
     def test_a_run_that_breaks_off_leaves_whole_files_and_the_next_completes_it(self):
         usual = Path.write_text
@@ -382,8 +404,7 @@ class Surface(Folder):
                 end, said = self.go(*words)
                 self.assertEqual((end, self.files() == before), (2, True), (what, words))
                 self.assertRegex(said, f"^refused: wallpapers/{self.name}-dark.jpg {what}")
-            self.assertEqual([*(self.root / "build").iterdir()], [])
-            (self.root / "build").rmdir()
+            self.assertFalse((self.root / "build").exists())
         for size in ((8192, 16), (16, 8192)):
             place.write_bytes(wide(*size))
             self.assertEqual(cuts.picture(place, "large").size, size)
@@ -391,6 +412,10 @@ class Surface(Folder):
             place.write_bytes(wide(*size))
             with mock.patch.object(Image.Image, "convert", side_effect=AssertionError("decoded")):
                 self.assertRaisesRegex(Refused, "more than 8192", cuts.picture, place, "huge")
+
+    def test_the_surface_alone_draws_no_view(self):
+        with mock.patch.object(views, "views", side_effect=AssertionError("drawn")):
+            self.assertEqual(self.go("--surface"), (0, "2 surfaces are sound\n"))
 
     def test_the_smallest_picture_that_is_measured(self):
         for size, what in (((32, 32), None), ((32, 900), None), ((900, 32), None), ((31, 900), "is 31 x 900, too small"), ((900, 31), "is 900 x 31, too small"), ((1, 1), "is 1 x 1, too small")):

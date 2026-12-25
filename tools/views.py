@@ -17,6 +17,7 @@ import shutil
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
 
 import numpy
@@ -45,10 +46,14 @@ def lay(size, screen, way):
     if way == "centred":
         x, y = (wide - w) // 2, (high - h) // 2
         return (max(-x, 0), max(-y, 0), min(w, wide - x), min(h, high - y)), (max(x, 0), max(y, 0), min(wide, x + w), min(high, y + h))
-    scale = (max if way == "filled" else min)(wide / w, high / h)
+    if way == "filled":
+        scale = max(wide / w, high / h)
+        cw, ch = min(w, wide / scale), min(h, high / scale)
+        return ((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2), (0, 0, wide, high)
+    scale = min(wide / w, high / h)     # fitted
     pw, ph = min(wide, round(w * scale)), min(high, round(h * scale))
-    x, y, cw, ch = (wide - pw) // 2, (high - ph) // 2, pw / scale, ph / scale
-    return ((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2), (x, y, x + pw, y + ph)
+    x, y = (wide - pw) // 2, (high - ph) // 2
+    return (0, 0, w, h), (x, y, x + pw, y + ph)
 
 
 def draw(picture, screen, way, box=("stretched", "fitted")):
@@ -154,11 +159,11 @@ def original(listed, root, name, mode):
     return path, picture
 
 
-def measure(listed, root):
-    """({design: {light or dark: its label}}, what is wrong with a label, what is wrong with a surface)"""
+def measure(listed, root, read=True):
+    """({design: {light or dark: its label}}, what is wrong with a label, what is wrong with a surface). read: with the labels."""
     def look(one):
         path, picture = original(listed, root, *one)
-        good, bad = label(picture)
+        good, bad = label(picture) if read else (None, None)
         return good, [f"{path} {bad}"] if bad else [], [f"{path} {flaw}" for flaw in flaws(picture)]
     each = [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]
     with ThreadPoolExecutor(2) as pool:
@@ -174,9 +179,10 @@ def out(listed, root, place):
     there = inside(root, str(place), "build")
     if there.exists():
         raise Refused(f"{place} exists already; the views are drawn into a new folder")
-    there.parent.mkdir(parents=True, exist_ok=True)
-    made, count = Path(tempfile.mkdtemp(prefix=".views-", dir=there.parent)), 0
+    new, count, made = [p for p in there.parents if not p.exists()], 0, None
     try:
+        there.parent.mkdir(parents=True, exist_ok=True)
+        made = Path(tempfile.mkdtemp(prefix=".views-", dir=there.parent))
         for pair in listed["pairs"]:
             for mode in ("light", "dark"):
                 for view, picture, _, _ in views(original(listed, root, pair["id"], mode)[1]):
@@ -185,7 +191,11 @@ def out(listed, root, place):
         made.chmod(0o755)
         made.rename(there)
     except BaseException:
-        shutil.rmtree(made, ignore_errors=True)
+        if made:
+            shutil.rmtree(made, ignore_errors=True)
+        for folder in new:     # the innermost first; one that somebody else uses by now stays
+            with suppress(OSError):
+                folder.rmdir()
         raise
     return count
 
@@ -193,8 +203,8 @@ def out(listed, root, place):
 def table(seen, listed):
     """docs/quality.md as it is, and with the measured labels."""
     old = (ROOT / "docs/quality.md").read_text()
-    if any(old.count(f"<!-- {mark}made:labels -->") != 1 for mark in ("", "/")):
-        raise Refused("docs/quality.md has no place for the labels: <!-- made:labels --> and <!-- /made:labels -->")
+    if any(old.count(f"\n<!-- {mark}made:labels -->\n") != 1 for mark in ("", "/")):
+        raise Refused("docs/quality.md has no place for the labels: <!-- made:labels --> and <!-- /made:labels -->, each on a line of its own")
     rows = [f"| {p['title']}, {day} | `{seen[p['id']][mode]['colour']}` | {seen[p['id']][mode]['contrast']}:1 |" for p in listed["pairs"] for mode, day in (("light", "day"), ("dark", "night"))]
     return old, renew(old, {"labels": "| Picture | Label | Lowest contrast |\n| --- | --- | --- |\n" + "\n".join(rows)})
 
@@ -216,7 +226,7 @@ def main():
             return 0
         else:
             listed = cuts.read(ROOT)
-            seen, unread, found = measure(listed, ROOT)
+            seen, unread, found = measure(listed, ROOT, given.surface is None)
             done = f"{2 * len(seen)} surfaces are sound"
             if given.surface is None:
                 found = unread + found
