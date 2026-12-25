@@ -17,7 +17,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import release
-import repairs
+from common import repairs
 from common import drift
 from common.shell import Refused, digest
 

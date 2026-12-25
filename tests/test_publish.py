@@ -8,7 +8,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import publish
-import repairs
+from common import repairs
 import windows_host
 from common.shell import facts
 
@@ -35,6 +35,18 @@ class Which(unittest.TestCase):
 
     def test_by_hand_what_drift_published_stays(self):
         self.assertEqual(publish.choose("", MAIN, {"d"}, "e")[0], "e")
+
+    def test_the_last_tests_of_a_commit_count(self):
+        ran = lambda commit, conclusion, hour: {"commit": commit, "conclusion": conclusion, "updated": f"2026-12-25T0{hour}:00:00Z"}
+        self.assertEqual(publish.passed([ran("a", "failure", 3), ran("a", "success", 1), ran("b", "success", 2), ran("b", "cancelled", 1), ran("c", "failure", 1)]), {"b"})
+        self.assertEqual(publish.passed([]), set())
+
+    def test_the_site_says_that_it_was_read_back(self):
+        """The issue of drift.yml closes only on this word."""
+        text = (ROOT / ".github/workflows/pages.yml").read_text()
+        for words in ("value: ${{ jobs.proven.outputs.proven }}", "proven: ${{ steps.back.outputs.proven }}", 'echo proven=yes >> "$GITHUB_OUTPUT"'):
+            self.assertEqual(text.count(words), 1, words)
+        self.assertLess(text.index("--live-only"), text.index("echo proven=yes"))
 
     def test_the_workflow_asks_this_program(self):
         text = (ROOT / ".github/workflows/pages.yml").read_text()
@@ -71,8 +83,8 @@ class Repairs(unittest.TestCase):
 
     def test_the_job_that_writes_asks_before_it_commits(self):
         text = (ROOT / ".github/workflows/drift.yml").read_text()
-        self.assertIn("python3 tools/repairs.py", text)
-        self.assertLess(text.index("python3 tools/repairs.py"), text.index("git commit"))
+        self.assertIn("python3 tools/common/repairs.py", text)
+        self.assertLess(text.index("python3 tools/common/repairs.py"), text.index("git commit"))
 
 
 class Windows(unittest.TestCase):

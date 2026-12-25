@@ -88,7 +88,7 @@ jobs:
         run: |
           git apply --cached "$RUNNER_TEMP/drift/repair.patch"     # the files stay as they are, so what checks it is not what it brings
           git diff --cached --raw -z --no-renames > "$RUNNER_TEMP/raw"
-          python3 tools/repairs.py < "$RUNNER_TEMP/raw"
+          python3 tools/common/repairs.py < "$RUNNER_TEMP/raw"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qm "drift: what is taken or made here is what its source says again"
@@ -151,6 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read     # the reports of the looks before this one
       contents: read
       issues: write
     steps:

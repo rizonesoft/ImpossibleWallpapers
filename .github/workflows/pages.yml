@@ -13,6 +13,10 @@ on:
       commit:
         type: string
         required: true
+    outputs:
+      proven:
+        description: yes when every file of this commit was read back
+        value: ${{ jobs.proven.outputs.proven }}
 
 permissions:
   contents: read
@@ -69,8 +73,16 @@ jobs:
         run: python3 tools/website.py --out build/site
       - name: Browsers
         run: tools/common/browser/install.sh chromium firefox webkit
+      - name: The check itself finds what it is for
+        run: ENGINES=chromium,firefox,webkit node --test tools/common/browser/check.test.mjs
       - name: Test what will be published
         run: node tools/common/browser/check.mjs build/site --all
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: traces
+          path: build/trace-*.zip
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/site
@@ -94,6 +106,8 @@ jobs:
     needs: [which, deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      proven: ${{ steps.back.outputs.proven }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -101,5 +115,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: github-pages
-      - name: Read every file back
-        run: mkdir -p build/site && tar -xf artifact.tar -C build/site && python3 tools/drift.py --built build/site --live-only --wait 900
+      - id: back
+        name: Read every file back
+        run: |
+          mkdir -p build/site && tar -xf artifact.tar -C build/site
+          python3 tools/drift.py --built build/site --live-only --wait 900
+          echo proven=yes >> "$GITHUB_OUTPUT"

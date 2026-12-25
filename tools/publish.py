@@ -27,6 +27,12 @@ def choose(commit, main, tested, online):
     return (None, f"{commit} gives way to {newer}, which is newer and tested") if newer else (commit, "its tests passed")
 
 
+def passed(runs):
+    """The commits whose LAST tests passed: one that passed once and failed when it was tested again has not."""
+    last = {run["commit"]: run["conclusion"] for run in sorted(runs, key=lambda run: run["updated"])}
+    return {commit for commit, conclusion in last.items() if conclusion == "success"}
+
+
 def published(home):
     """The commit that is online. A website without the file has none; no answer at all is a fault."""
     try:
@@ -39,10 +45,10 @@ def published(home):
 
 
 def main():
-    run = lambda *words: subprocess.run(words, cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    tested = run("gh", "api", f"repos/{facts()['repository']}/actions/workflows/tests.yml/runs?branch=main&status=success&per_page=100",
-                 "--jq", '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | .head_sha')
-    commit, why = choose(sys.argv[1] if len(sys.argv) > 1 else "", run("git", "rev-list", "HEAD"), set(tested), published(facts()["about"]["homepage"]))
+    run = lambda *words: subprocess.run(words, cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    tested = passed(json.loads(run("gh", "api", f"repos/{facts()['repository']}/actions/workflows/tests.yml/runs?branch=main&status=completed&per_page=100",
+                                   "--jq", '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | {commit: .head_sha, conclusion, updated: .updated_at}]')))
+    commit, why = choose(sys.argv[1] if len(sys.argv) > 1 else "", run("git", "rev-list", "HEAD").split(), tested, published(facts()["about"]["homepage"]))
     print(f"::notice::{commit or 'nothing'} is published: {why}")
     if commit:
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
