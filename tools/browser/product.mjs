@@ -111,9 +111,9 @@ export default async function ({browser, engine, address, say, note}) {
   // The phone: the tall picture of a design that has one, whole and offered under it, and else the middle of the tablet picture.
   const wide = ids.find(i => !walls[i].light.phone), tall = ids.find(i => walls[i].light.phone);
   const pick = async id => { await page.click(`.pick label:has([value=${id}])`); await shows(id); };
-  const phoneShows = async id => {
+  const phoneShows = async (id, on = page) => {
     const want = ['light', 'dark'].map(m => '/' + (walls[id][m].phone ?? walls[id][m].tablet)), has = !!walls[id].light.phone;
-    const got = await page.evaluate(async () => {
+    const got = await on.evaluate(async () => {
       const images = [...document.querySelectorAll('.pho img')], at = images[0].getBoundingClientRect(), seen = i => i.getClientRects().length > 0;
       await Promise.all(images.map(i => i.decode()));
       return {src: images.map(i => i.getAttribute('src')), size: images.map(i => `${i.naturalWidth} x ${i.naturalHeight}`), cut: Math.max(...images.map(i => Math.abs(i.naturalWidth / i.naturalHeight - at.width / at.height))),
@@ -128,13 +128,18 @@ export default async function ({browser, engine, address, say, note}) {
     if (JSON.stringify(got.links) !== JSON.stringify([['light', 'day'], ['dark', 'night']].map(([m, day], n) => [want[n], `${id}-${m}-phone.jpg`, `${walls[id].title} for phones, ${day}`]))) say(`${engine}: the phone offers ${JSON.stringify(got.links)}`);
   };
   if (wide) { await pick(wide); await phoneShows(wide); }
-  if (tall && wide) {     // first of all, because a browser keeps a picture that it has had
-    const at = '**/' + walls[tall].dark.phone, name = walls[tall].title;
-    await page.route(at, route => route.abort());
-    await page.click(`.pick label:has([value=${tall}])`);
-    await page.waitForFunction(name => document.getElementById('line').textContent.startsWith(`${name} could not be loaded`), name, {timeout: 8000}).catch(() => say(`${engine}: nothing says that a tall picture did not come`));
-    await phoneShows(wide);
-    await page.unroute(at);
+  if (tall && wide) {     // in a context of its own, because a browser keeps a picture that it has had
+    const own = await browser.newContext({viewport: page.viewportSize(), colorScheme: 'light'}), on = await own.newPage(), at = '**/' + walls[tall].dark.phone;
+    const change = async (id, done) => { await on.click(`.pick label:has([value=${id}])`); await on.waitForFunction(done, [id, walls[id].title], {timeout: 8000}); };
+    await on.route(at, route => route.abort());
+    await on.goto(`${address}/#try-${wide}`, {waitUntil: 'load'});
+    await on.waitForFunction(id => document.getElementById('glass').dataset.shows === id, wide, {timeout: 8000});
+    await change(tall, ([, title]) => document.getElementById('line').textContent.startsWith(`${title} could not be loaded`)).catch(() => say(`${engine}: nothing says that a tall picture did not come`));
+    await phoneShows(wide, on);
+    await on.unroute(at);
+    await change(tall, ([id]) => document.getElementById('glass').dataset.shows === id).catch(() => say(`${engine}: a tall picture does not come at the second try`));
+    await phoneShows(tall, on);
+    await own.close();
   }
   if (tall) {
     await pick(tall); await phoneShows(tall);
