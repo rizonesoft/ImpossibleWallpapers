@@ -21,7 +21,7 @@ Sections: 4 | Checklist items: 24
 | Status | Reference   | Deliverable                                         | Needs       | Items |
 | ------ | ----------- | --------------------------------------------------- | ----------- | ----- |
 | [x]    | D01 T01 §2  | Releases with a version and checksums               | none        | 7     |
-| [ ]    | D01 T01 §3  | Views of a desktop, measured for every design       | none        | 5     |
+| [x]    | D01 T01 §3  | Views of a desktop, measured for every design       | none        | 5     |
 | [ ]    | D01 T01 §11 | Rows of the family list and proof of every importer | third-party | 5     |
 | [ ]    | D01 T01 §13 | Repairs of the shared tools, adopted                | third-party | 7     |
 
@@ -54,6 +54,6 @@ Sections: 1 | Checklist items: 2
 | ------ | ----------- | ---------------------------------- | -------- | ----- |
 | [ ]    | D01 T01 §12 | Picture for shared links on GitHub | operator | 2     |
 
-Progress: 2/13 verified sections, 1 ready to run now.
+Progress: 3/13 verified sections, 1 ready to run now.
 
-Checklist: 26/82 items completed (includes Commit items).
+Checklist: 27/82 items completed (includes Commit items).
