@@ -232,10 +232,28 @@
       ]
     },
     {
+      "name": "labels",
+      "kind": "made",
+      "here": [
+        "manifest.json"
+      ],
+      "check": [
+        "python3",
+        "tools/views.py",
+        "--check"
+      ],
+      "make": [
+        "python3",
+        "tools/views.py",
+        "--write"
+      ]
+    },
+    {
       "name": "readme",
       "kind": "made",
       "here": [
-        "README.md"
+        "README.md",
+        "docs/quality.md"
       ],
       "check": [
         "python3",

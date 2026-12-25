@@ -25,6 +25,7 @@ from common.shell import Refused, slug
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAST = [2560, 1440]     # docs/quality.md
+MOST = 8192     # a side; more is refused before it is decoded
 NEEDED = {"640", "1920", "laptop", "tablet"}     # the website shows them
 
 
@@ -74,11 +75,22 @@ def read(root=ROOT):
     return listed
 
 
+def label(pair, mode):
+    """{"colour", "contrast"} of the label that can be read on the picture; tools/views.py measures them."""
+    both = pair.get("labels")
+    one = both.get(mode) if isinstance(both, dict) else None
+    if not isinstance(one, dict) or set(one) != {"colour", "contrast"} or one["colour"] not in ("#FFFFFF", "#1B1B1B") or type(one["contrast"]) is not float or not 4.5 <= one["contrast"] <= 21:
+        raise Refused(f"manifest.json: {pair['id']} has no sound label for {mode}: python3 tools/views.py --write")
+    return one
+
+
 def picture(path, name):
     """The whole picture, decoded. A damaged one, one cut short, another format and a turned or tagged one are refused."""
     try:
         with Image.open(path, formats=["JPEG"]) as image:
             tags = sorted({"exif", "icc_profile", "xmp", "photoshop", "comment"} & set(image.info))
+            if max(image.size) > MOST:
+                raise Refused("{} is {} x {}, more than {} on a side".format(name, *image.size, MOST))
             made = image.convert("RGB")
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
         raise Refused(f"{name} is no whole JPEG: {error}".replace(str(path), name)) from None

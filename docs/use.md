@@ -65,6 +65,8 @@ Add-Type -Name Desk -Namespace Wall -MemberDefinition '[DllImport("user32.dll", 
 
 [`manifest.json`](../manifest.json) names the default, every design, and every file with its size and SHA-256. Name the commit you took, and compare the digests after a copy.
 
+Whoever draws icons on a picture reads the colour for their names from `labels`: `labels.dark` of a design belongs to its picture for the night, and `labels.light` to the one for the day. `colour` is `#FFFFFF` or `#1B1B1B`, and `contrast` is the lowest contrast it has under icons at the left, in 17 views of a desktop: [how it is measured](quality.md#which-label-can-be-read-on-which-picture).
+
 ## What do I owe you?
 
 A credit with a link to the pictures and to the licence. You may crop, colour and print them, also in something you sell; then say that you changed them.

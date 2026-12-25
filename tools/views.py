@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Every design under a desktop: seven ways to lay it, the labels that can be read on it, and the surface of the originals.
+
+    python3 tools/views.py --check             the labels in manifest.json are the measured ones, and no surface has a fault
+    python3 tools/views.py --write             measure again and write the labels into manifest.json
+    python3 tools/views.py --surface [files]   only the surface, of the originals or of these JPEGs of this folder
+    python3 tools/views.py --out build/views   draw the views, to look at
+
+A desktop shows a picture whole, at Full HD, filled, stretched, fitted, centred or tiled. In each view the worst pixel under
+the first five icons at the left says how well a white and a dark label can be read, without a shadow. The better one goes
+into manifest.json when it reaches 4.5:1 in every view; a picture on which neither does is refused. Beside a picture that does
+not fill the screen the desktop chooses the colour, so that is not measured.
+"""
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy
+from PIL import Image
+
+import cuts
+from common.shell import Refused, digest, inside
+
+ROOT = cuts.ROOT
+SCREENS = {(1024, 768): 1, (1920, 1080): 1, (3840, 2160): 2}     # and how large the desktop draws there
+WAYS = ("filled", "stretched", "fitted", "centred", "tiled")
+CELLS = [(8, 8 + 84 * n, 104, 92 + 84 * n) for n in range(5)]     # the first five icons, each with its label
+READABLE = 4.5     # WCAG 2.2, 1.4.3
+LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (n / 255 for n in range(256))])
+LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
+LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
+
+
+def lay(size, screen, way):
+    """(the part of the picture that is shown, where it stands on the screen), each as left, top, right, bottom. Not for tiled."""
+    (w, h), (wide, high) = size, screen
+    if way == "stretched":
+        return (0, 0, w, h), (0, 0, wide, high)
+    if way == "centred":
+        x, y = (wide - w) // 2, (high - h) // 2
+        return (max(-x, 0), max(-y, 0), min(w, wide - x), min(h, high - y)), (max(x, 0), max(y, 0), min(wide, x + w), min(high, y + h))
+    scale = (max if way == "filled" else min)(wide / w, high / h)
+    pw, ph = min(wide, round(w * scale)), min(high, round(h * scale))
+    x, y, cw, ch = (wide - pw) // 2, (high - ph) // 2, pw / scale, ph / scale
+    return ((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2), (x, y, x + pw, y + ph)
+
+
+def draw(picture, screen, way):
+    """(the screen, the part of it that the picture covers)"""
+    view = Image.new("RGB", screen)
+    if way == "tiled":
+        for y in range(0, screen[1], picture.height):
+            for x in range(0, screen[0], picture.width):
+                view.paste(picture, (x, y))
+        return view, (0, 0, *screen)
+    part, place = lay(picture.size, screen, way)
+    shown = picture.resize((place[2] - place[0], place[3] - place[1]), Image.Resampling.BILINEAR, box=part)
+    view.paste(shown, place[:2])
+    return view, place
+
+
+def views(picture):
+    """(name, screen, the covered part, how large the desktop draws)"""
+    yield "whole", picture, (0, 0, *picture.size), 1
+    yield "full-hd", *draw(picture, (1920, 1080), "stretched"), 1
+    for screen, scale in SCREENS.items():
+        for way in WAYS:
+            yield f"{way}-{screen[0]}x{screen[1]}", *draw(picture, screen, way), scale
+
+
+def contrast(view, place, scale):
+    """{label: (its contrast at the worst pixel, that pixel, the number of the icon)}; empty when no icon stands on the picture."""
+    found = {}
+    for number, cell in enumerate(CELLS, 1):
+        left, top = (max(a * scale, b) for a, b in zip(cell[:2], place[:2]))
+        right, bottom = (min(a * scale, b) for a, b in zip(cell[2:], place[2:]))
+        if left >= right or top >= bottom:
+            continue
+        ground = LIGHT[numpy.asarray(view.crop((left, top, right, bottom)))] @ (0.2126, 0.7152, 0.0722)
+        for label in LABELS:
+            light = LIGHT[int(label[1:3], 16)]     # both are grey
+            ratio = (numpy.maximum(ground, light) + 0.05) / (numpy.minimum(ground, light) + 0.05)
+            y, x = numpy.unravel_index(ratio.argmin(), ratio.shape)
+            one = float(ratio[y, x]), (int(left + x), int(top + y)), number
+            found[label] = min(found.get(label, one), one)
+    return found
+
+
+def lowest(picture):
+    """{label: (its lowest contrast of all views, the pixel, the icon, the view)}"""
+    found = {}
+    for name, view, place, scale in views(picture):
+        for label, one in contrast(view, place, scale).items():
+            found[label] = min(found.get(label, (*one, name)), (*one, name))
+    return found
+
+
+def label(picture):
+    """({"colour": the better label, "contrast": its lowest}, what is wrong with it or None)"""
+    worst = lowest(picture)
+    colour = max(worst, key=lambda name: worst[name][0])
+    cut = lambda value: int(value * 10 + 1e-9) / 10     # never rounded up to a pass
+    if worst[colour][0] >= READABLE:
+        return {"colour": colour, "contrast": cut(worst[colour][0])}, None
+    places = " and ".join(f"a {LABELS[name]} one reaches {cut(ratio)}:1 at {x}, {y} under icon {icon} in {view}" for name, (ratio, (x, y), icon, view) in worst.items())
+    return None, f"has no label that can be read everywhere: {places}, not {READABLE}:1"
+
+
+def surface(picture):
+    """How much each fault of a surface shows, and where: {name: (value, place)}."""
+    grey = numpy.asarray(picture.convert("L"), dtype=numpy.int16)
+    found = dict.fromkeys(LIMITS, (0.0, ""))
+    for one, way, line in ((grey, "across", "column"), (grey.T, "down", "row")):
+        d = numpy.diff(one, axis=1)
+        soft = numpy.abs(d)
+        at = numpy.arange(d.shape[1]) % 8 == 7
+        calm = soft < 12     # the grid of a JPEG shows where the picture is calm, not in its grain or at an edge
+        mean = lambda which: (soft[:, which] * calm[:, which]).sum() / max(1, calm[:, which].sum())
+        jumps = numpy.abs(numpy.median(d, axis=0))
+        # A step: level on five pixels, a jump of 4 to 16, level on five pixels. Saved as a JPEG, level means one more or less; a higher jump is an edge that was drawn.
+        n, quiet = d.shape[1] - 10, soft <= 1
+        level = lambda at: numpy.logical_and.reduce([quiet[:, at + k:at + k + n] for k in range(5)]) & (numpy.abs(one[:, at:at + n] - one[:, at + 5:at + 5 + n]) <= 1)
+        step = level(0) & (soft[:, 5:5 + n] >= 4) & (soft[:, 5:5 + n] <= 16) & level(6)
+        y, x = numpy.unravel_index(step.argmax(), step.shape)
+        first = (x + 6, y) if way == "across" else (y, x + 6)
+        for name, value, place in (("blocks", mean(at) / max(0.05, mean(~at)), way), ("a seam", jumps.max(), f"at {line} {int(jumps.argmax()) + 1}"),
+                                   ("steps", 100 * step.mean(), f"{way}, the first at {int(first[0])}, {int(first[1])}")):
+            found[name] = max(found[name], (float(value), place))
+    return found
+
+
+def flaws(picture):
+    """What is wrong with the surface, in words. The limits lie between the originals and what was spoilt on purpose: docs/quality.md."""
+    return [f"has {name} {place} ({value:.3g}, the limit is {LIMITS[name]})" for name, (value, place) in surface(picture).items() if value > LIMITS[name]]
+
+
+def original(listed, root, name, mode):
+    """(its path, the picture), when it is the one of the manifest: a decoder says nothing of a byte that changed in the middle."""
+    path = f"wallpapers/{name}-{mode}.jpg"
+    row = next(p for p in listed["pairs"] if p["id"] == name)[mode].get("master")
+    there = inside(root, path, "wallpapers")
+    picture = cuts.picture(there, path)
+    if not isinstance(row, dict) or row.get("path") != path or row.get("sha256") != digest(there.read_bytes()):
+        raise Refused(f"{path} differs from the manifest: python3 tools/cuts.py --write")
+    return path, picture
+
+
+def measure(listed, root):
+    """({design: {light or dark: its label}}, what is wrong with a label, what is wrong with a surface)"""
+    def look(one):
+        path, picture = original(listed, root, *one)
+        good, bad = label(picture)
+        return good, [f"{path} {bad}"] if bad else [], [f"{path} {flaw}" for flaw in flaws(picture)]
+    each = [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]
+    with ThreadPoolExecutor(2) as pool:
+        seen = list(pool.map(look, each))
+    found = {}
+    for (name, mode), (good, _, _) in zip(each, seen):
+        found.setdefault(name, {})[mode] = good
+    return found, [f for _, faults, _ in seen for f in faults], [f for _, _, faults in seen for f in faults]
+
+
+def out(listed, root, place):
+    """Every view of every picture, in a new folder, whole or not at all."""
+    there = inside(root, str(place), "build")
+    if there.exists():
+        raise Refused(f"{place} exists already; the views are drawn into a new folder")
+    there.parent.mkdir(parents=True, exist_ok=True)
+    made, count = Path(tempfile.mkdtemp(prefix=".views-", dir=there.parent)), 0
+    try:
+        for pair in listed["pairs"]:
+            for mode in ("light", "dark"):
+                for view, picture, _, _ in views(original(listed, root, pair["id"], mode)[1]):
+                    picture.save(made / f"{pair['id']}-{mode}-{view}.png", compress_level=1)
+                    count += 1
+        made.chmod(0o755)
+        made.rename(there)
+    except BaseException:
+        shutil.rmtree(made, ignore_errors=True)
+        raise
+    return count
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--check", action="store_true")
+    what.add_argument("--write", action="store_true")
+    what.add_argument("--surface", nargs="*", metavar="FILE")
+    what.add_argument("--out", type=Path)
+    given = parser.parse_args()
+    try:
+        if given.surface:
+            found = [f"{path} {flaw}" for path in given.surface for flaw in flaws(cuts.picture(inside(ROOT, path, "."), path))]
+            done = f"{len(given.surface)} surfaces are sound"
+        elif given.out:
+            print(f"{out(cuts.read(ROOT), ROOT, given.out)} views in {given.out}")
+            return 0
+        else:
+            listed = cuts.read(ROOT)
+            seen, unread, found = measure(listed, ROOT)
+            done = f"{2 * len(seen)} surfaces are sound"
+            if given.surface is None:
+                found = unread + found
+                stale = [p["id"] for p in listed["pairs"] if json.dumps(p.get("labels"), sort_keys=True) != json.dumps(seen[p["id"]], sort_keys=True)]     # 5 is not 5.0, nor true 1
+                done = f"{2 * len(seen)} pictures measured in {2 + len(SCREENS) * len(WAYS)} views each"
+                if given.check:
+                    found += [f"manifest.json: the labels of {name} are not the measured ones: python3 tools/views.py --write" for name in stale]
+                elif stale and not found:
+                    for pair in listed["pairs"]:
+                        pair["labels"] = seen[pair["id"]]
+                    cuts.place(ROOT / "manifest.json", lambda new: new.write_text(json.dumps(listed, indent=2) + "\n"))
+    except (Refused, OSError) as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 2
+    print("\n".join(found) or done, file=sys.stderr if found else sys.stdout)
+    return int(bool(found))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

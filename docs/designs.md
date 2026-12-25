@@ -12,7 +12,7 @@ Each design is one idea in two lights. The night picture is not the day picture 
 
 ## Which one is best with many icons?
 
-Silk by night. White labels stay readable at every place an icon can stand. By day the pictures are bright, so a desktop has to draw its labels dark or put a ground behind them; [a shadow alone is not enough](quality.md).
+Silk by night: white labels stay readable at every place an icon can stand, left or right. With icons at the left every design works, by day with dark labels and by night with white ones; [`manifest.json` names the colour for each picture](quality.md). White labels with a shadow alone are not enough by day.
 
 ## Which one is the default?
 

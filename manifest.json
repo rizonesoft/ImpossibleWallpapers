@@ -180,6 +180,16 @@
             60
           ]
         }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 11.2
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 17.0
+        }
       }
     },
     {
@@ -321,6 +331,16 @@
             78,
             50
           ]
+        }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 12.8
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 18.8
         }
       }
     },
@@ -464,6 +484,16 @@
             50
           ]
         }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 11.5
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 16.8
+        }
       }
     },
     {
@@ -606,6 +636,16 @@
             50
           ]
         }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 5.6
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 11.1
+        }
       }
     },
     {
@@ -747,6 +787,16 @@
             76,
             55
           ]
+        }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 15.1
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 18.1
         }
       }
     }
