@@ -5,4 +5,4 @@ node_modules/
 
 .private/
 # the name of the folder that tools/views.py is making
-/.views-unfinished
+/.views-making

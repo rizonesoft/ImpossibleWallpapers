@@ -484,6 +484,7 @@ class Surface(Folder):
         for kept in (".views", "other"):     # the first is what somebody may have named after --out
             (build / kept / "one.png").touch()
         others = sorted(build.rglob("*"))
+        (self.root / ".views-unfinished").mkdir()     # where a version of 2026-12-25 made its folder
 
         def make(at, full=False):
             """How a run ends whose call number at never happens, nor any after it. full: the disk refuses the third picture."""

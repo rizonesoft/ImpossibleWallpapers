@@ -43,7 +43,7 @@ LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
-HALF = ".views-unfinished"     # a file beside build/ with the name of the folder that is being made, written before there is one
+HALF = ".views-making"     # a file beside build/ with the name of the folder that is being made, written before there is one
 SHOWN = 256     # pixels on a side, of the place of a fault that is cut out
 APART = 12     # levels of 255 between an original and the one it replaces, in the worst cell of 16 pixels
 
