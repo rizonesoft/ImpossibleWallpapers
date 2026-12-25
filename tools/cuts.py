@@ -75,15 +75,6 @@ def read(root=ROOT):
     return listed
 
 
-def label(pair, mode):
-    """{"colour", "contrast"} of the label that can be read on the picture; tools/views.py measures them."""
-    both = pair.get("labels")
-    one = both.get(mode) if isinstance(both, dict) else None
-    if not isinstance(one, dict) or set(one) != {"colour", "contrast"} or one["colour"] not in ("#FFFFFF", "#1B1B1B") or type(one["contrast"]) is not float or not 4.5 <= one["contrast"] <= 21:
-        raise Refused(f"manifest.json: {pair['id']} has no sound label for {mode}: python3 tools/views.py --write")
-    return one
-
-
 def picture(path, name):
     """The whole picture, decoded. A damaged one, one cut short, another format and a turned or tagged one are refused."""
     try:

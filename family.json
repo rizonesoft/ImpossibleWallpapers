@@ -235,7 +235,8 @@
       "name": "labels",
       "kind": "made",
       "here": [
-        "manifest.json"
+        "manifest.json",
+        "docs/quality.md"
       ],
       "check": [
         "python3",
@@ -252,8 +253,7 @@
       "name": "readme",
       "kind": "made",
       "here": [
-        "README.md",
-        "docs/quality.md"
+        "README.md"
       ],
       "check": [
         "python3",
