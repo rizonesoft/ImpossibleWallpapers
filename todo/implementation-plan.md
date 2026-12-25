@@ -27,11 +27,11 @@ Sections: 4 | Checklist items: 24
 
 ### Phase 2: Sharper and more designs
 
-Sections: 5 | Checklist items: 31
+Sections: 5 | Checklist items: 33
 
 | Status | Reference  | Deliverable                                | Needs | Items |
 | ------ | ---------- | ------------------------------------------ | ----- | ----- |
-| [ ]    | D01 T01 §4 | Originals at 4K for the first five designs | none  | 8     |
+| [ ]    | D01 T01 §4 | Originals at 4K for the first five designs | none  | 10    |
 | [ ]    | D01 T01 §5 | Phone pictures for the first five designs  | none  | 5     |
 | [ ]    | D01 T01 §6 | Aurora, light over a dark horizon          | none  | 6     |
 | [ ]    | D01 T01 §7 | Origami, folded planes of one sheet        | none  | 6     |
@@ -56,4 +56,4 @@ Sections: 1 | Checklist items: 2
 
 Progress: 3/13 verified sections, 1 ready to run now.
 
-Checklist: 27/82 items completed (includes Commit items).
+Checklist: 27/84 items completed (includes Commit items).

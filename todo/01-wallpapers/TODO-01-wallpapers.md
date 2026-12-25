@@ -153,26 +153,32 @@ Impossible Brand proved the first five designs with the drawing code of Impossib
 
 The first five originals are 2560 x 1440, and a 4K monitor enlarges them. Each is made again at 3840 x 2160 with the same composition; the file names and the smaller sizes stay, so importers notice nothing but sharper pictures.
 
+No larger master exists: Vesper, Tideglass and Faultline came as 1672 x 941 (Impossible Brand, `bcc9eb8`), Strata and Silk only at 2560 x 1440, and nothing that could draw them again was kept. So today's picture stays the tone and the colour, and a model for super resolution gives the fine structure that was never recorded. That detail is made up, and the documents say so.
+
+> **Started:** 2026-12-25T02:29Z
+
 **Phase:** 2
 **Needs:** none
 **Surface:** no
-**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files.
+**Threat model:** Linux with Python 3.13 and Pillow. Pictures are read from this repository only, `--same` also from one of its commits; a damaged or oversized JPEG is refused before it is decoded whole. One run writes at a time and a killed run leaves the old files, and no half folder. The model runs once, outside this repository; its result is checked like any picture, and no weight or library of it is kept here. People who may push here are trusted, but slip.
 
 **Build order:**
 
 1. Make the ten pictures at 3840 x 2160. Done when: scaled to 2560 x 1440 they agree with today's.
 2. Renew the cuts and the manifest. Done when: all sizes come from the new originals.
 
-- [ ] Write `tools/views.py --same`: a new original, scaled to 2560 x 1440, against the one it replaces, with a limit that a sketch on the first design sets. Done when: `tests/test_views.py` has it refuse a mirrored picture, one with a moved shape and another design, each with the value, the limit and the place, and pass one that was only enlarged. Cheaper substitute: two pictures side by side.
-- [ ] Let `tools/views.py --check` and `--surface` cut out the place of each fault at its own size into a new folder under `build/` when `--faults` names one, with the name of the picture, the view and the pixel in the file's name. Done when: `tests/test_views.py` finds a planted patch, a seam and a step inside the cut that belongs to it. Cheaper substitute: looking for the place in 170 views.
-- [ ] Make Silk again at 3840 x 2160 in both lights, `wallpapers/silk-light.jpg` and `wallpapers/silk-dark.jpg`. Done when: scaled down it differs from today's by less than the limit that `tools/views.py --same` sets, and it has detail that enlarging cannot give. Cheaper substitute: an enlarged file.
+- [ ] Write `tools/views.py --same [COMMIT]`: each original, scaled to the size it had at that commit (`HEAD` when none is named), against the one it replaces, with a limit that a sketch on the first design sets; it also prints how much detail stands above what that size can hold. Done when: `tests/test_views.py` has it refuse a mirrored picture, one with a moved shape and another design, each with the value, the limit and the place, pass one that was only enlarged and print no detail for it, name a design that the commit does not have, and refuse a commit that is not there. Cheaper substitute: two pictures side by side.
+- [ ] Let `tools/views.py --check` and `--surface` cut out the place of each fault at its own size into a new folder under `build/` when `--faults` names one, with the name of the picture, the view and the pixel in the file's name. Done when: `tests/test_views.py` finds a planted patch, blocks, a seam and a step inside the cut that belongs to it, and a folder that exists or stands outside `build/` is refused. Cheaper substitute: looking for the place in 170 views.
+- [ ] Make Silk again at 3840 x 2160 in both lights, `wallpapers/silk-light.jpg` and `wallpapers/silk-dark.jpg`. Done when: scaled down it differs from today's by less than the limit that `tools/views.py --same` sets, and the detail that it prints is above that of an enlarged file, looked at in full size beside it. Cheaper substitute: an enlarged file.
 - [ ] Make Vesper and Tideglass again the same way. Done when: the same holds for all four pictures. Cheaper substitute: an enlarged file.
 - [ ] Make Faultline and Strata again the same way. Done when: the same holds for all four pictures. Cheaper substitute: an enlarged file.
+- [ ] Say how they were made in `docs/designs.md` and `docs/sizes.md`: the sizes they came in, the models with their licence and digest, the recipe, and that the finest detail is made up. Done when: no sentence there or on the website says that nothing was enlarged. Cheaper substitute: a claim of new drawings.
+- [ ] Raise the least size of an original to 3840 x 2160 in `tools/cuts.py` and `docs/quality.md`. Done when: a smaller original is refused by `tools/cuts.py` and `tools/views.py` in a test. Cheaper substitute: a sentence that no tool holds.
 - [ ] Keep the 2560 x 1440 size as a cut of its own in `manifest.json`. Done when: an importer that names today's size still finds it. Cheaper substitute: a size that disappears.
-- [ ] Tell each importer with `helio ask` that sharper files are ready. Done when: each request is answered with a commit. Cheaper substitute: waiting until they notice.
+- [ ] Tell each importer with `helio ask` that sharper files are ready. Done when: each importer has a request with the commit and the digests, and its number stands in the run file; the answers and commits of the importers belong to D01 T01 §11. Cheaper substitute: waiting until they notice.
 - [ ] Commit: `wallpapers: the first five at 4K`
 
-**Test checkpoint:** `python3 tools/cuts.py` exits 0 with a master of 3840 x 2160, and `python3 tools/views.py --same` fails on a mirrored picture.
+**Test checkpoint:** `python3 tools/cuts.py` exits 0 with a master of 3840 x 2160, and `python3 tools/views.py --same v1.0.0` exits 0 and fails on a mirrored picture.
 
 ## 5. Phone pictures for the first five designs
 
