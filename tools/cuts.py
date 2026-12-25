@@ -27,7 +27,7 @@ from common.shell import Refused, slug
 ROOT = Path(__file__).resolve().parents[1]
 LEAST = [2560, 1440]     # docs/quality.md
 MOST = 8192     # a side; more is refused before it is decoded
-NEEDED = {"640", "1920", "laptop", "tablet"}     # the website shows them
+NEEDED = {"640", "1920", "2560", "laptop", "tablet"}     # the website shows them, and 2560 is what an importer had before an original grew
 
 
 def pillow(root=ROOT):
@@ -77,6 +77,8 @@ def read(root=ROOT):
         need(about, f"the cut {name}", size=pixels, **{"for": text})
         if name == "master" or any(c > m for c, m in zip(about["size"], listed["master"])):
             raise Refused(f"manifest.json: the cut {name} would be larger than its master" if name != "master" else "manifest.json: a cut is named master")
+    if listed["cuts"]["2560"]["size"] != LEAST:
+        raise Refused("manifest.json: the cut 2560 is not {} x {}".format(*LEAST))
     for pair in listed["pairs"]:
         need(pair, "a design", id=text)
         slug(pair["id"])
@@ -190,7 +192,7 @@ def faults(listed, root=ROOT):
                     found.append(f"{path} was cut from an older master")
             if "master" in have:
                 state.append((have["master"], tuple(size), tuple(pair["focus"]), tuple((*have[n], tuple(listed["cuts"][n]["size"])) for n in have if n != "master")))
-        light, dark = (tuple(pair[mode]["master"].get("size") or ()) if isinstance(pair[mode].get("master"), dict) else () for mode in ("light", "dark"))
+        light, dark = (pair[mode]["master"].get("size") if isinstance(pair[mode].get("master"), dict) else None for mode in ("light", "dark"))
         if light != dark:
             found.append(f"manifest.json: the two originals of {pair['id']} differ in size")
     there = {str(p.relative_to(root)) for folder in ("wallpapers", "web") if (root / folder).is_dir() for p in (root / folder).iterdir()}
@@ -228,10 +230,11 @@ def write(listed, root=ROOT):
                 files[name] = row(path) | how
             pair[mode] = files
     place(root / "manifest.json", lambda new: new.write_text(json.dumps(listed, indent=2) + "\n"))
-    for pair in listed["pairs"]:     # an original that became smaller has no need of a cut any more
+    for pair in listed["pairs"]:     # an original that became smaller has no need of a cut any more, nor of one that a killed run began
         for mode in ("light", "dark"):
             for name in listed["cuts"].keys() - pair[mode].keys():
-                (root / f"web/{pair['id']}-{mode}-{name}.jpg").unlink(missing_ok=True)
+                for end in ("jpg", "new"):
+                    (root / f"web/{pair['id']}-{mode}-{name}.{end}").unlink(missing_ok=True)
 
 
 def main():

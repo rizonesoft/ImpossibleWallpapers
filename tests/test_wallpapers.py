@@ -140,7 +140,9 @@ class Broken(unittest.TestCase):
                 self.assertIn(named, spoil(change))
         for value in (True, 1.0, "1"):
             self.assertIn("'schema_version'", spoil(lambda m, p: m.update(schema_version=value)))
-        self.assertIn("the cut 640 is missing", spoil(lambda m, p: m["cuts"].pop("640")))
+        for name in ("640", "2560"):
+            self.assertIn(f"the cut {name} is missing", spoil(lambda m, p: m["cuts"].pop(name)))
+        self.assertIn("the cut 2560 is not 2560 x 1440", spoil(lambda m, p: m["cuts"]["2560"].update(size=[1920, 1080])))
         self.assertTrue(spoil(lambda m, p: p.update(id="../x")))
         (self.root / "manifest.json").write_text("[]")
         self.assertRaises(Refused, cuts.read, self.root)
@@ -218,7 +220,7 @@ class Broken(unittest.TestCase):
         self.assertIn(f"wallpapers/{last['id']}-dark.jpg is 3840 x 2160, not 5120 x 2880", cuts.faults(listed, self.root))
         first["dark"]["2560"] = first["dark"]["1920"]
         self.assertIn(f"manifest.json: {first['id']} has a row '2560' by dark, and its original is that size", cuts.faults(listed, self.root))
-        for size in (None, [3840], [3840.0, 2160], "3840 x 2160"):
+        for size in (None, 3840, [3840], [3840.0, 2160], "3840 x 2160", {}):
             last["dark"]["master"]["size"] = size
             self.assertIn(f"manifest.json: the original of {last['id']} by dark has no size: python3 tools/cuts.py --write", cuts.faults(listed, self.root))
 
@@ -237,9 +239,11 @@ class Broken(unittest.TestCase):
                 cuts.write(cuts.read(self.root), self.root)
             self.assertEqual((self.root / "manifest.json").read_bytes(), before)
             self.assertTrue(all(path.is_file() for path in mine))     # made on the way up, still there on the way down
+            for path in mine:
+                path.with_suffix(".new").write_bytes(b"half")     # a run that was killed inside a cut
             done = run(self.root, "tools/cuts.py", "--write")
             self.assertEqual((done.returncode, done.stdout.strip()), (0, f"{count} pictures match"), done.stderr)
-        self.assertFalse(any(path.exists() for path in mine))
+        self.assertFalse(any(path.exists() or path.with_suffix(".new").exists() for path in mine))
 
     def test_an_original_of_a_wrong_size_is_refused_before_a_cut_is_made(self):
         for size, modes, why in (((1920, 1080), ("light", "dark"), "is 1920 x 1080, and an original has 2560 x 1440 at least"), ((3840, 2400), ("light", "dark"), "is 3840 x 2400, not of the shape of 2560 x 1440"),

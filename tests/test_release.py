@@ -92,7 +92,7 @@ class Archives(Folder):
             self.assertEqual(one, two)
         designs = {p["id"]: p for p in LISTED["pairs"]}
         zips = {f"impossible-wallpapers-{version}.zip": {f"{i}-{m}.jpg": p[m]["master"]["sha256"] for i, p in designs.items() for m in ("light", "dark")}}
-        zips |= {f"impossible-wallpapers-{i}-{version}.zip": {f"{i}-{m}{'' if n == 'master' else '-' + n}.jpg": p[m][n]["sha256"] for m in ("light", "dark") for n in ("master", *LISTED["cuts"])} for i, p in designs.items()}
+        zips |= {f"impossible-wallpapers-{i}-{version}.zip": {f"{i}-{m}{'' if n == 'master' else '-' + n}.jpg": p[m][n]["sha256"] for m in ("light", "dark") for n in p[m]} for i, p in designs.items()}
         self.assertEqual(one.keys(), zips.keys() | {"SHA256SUMS", "notes.md"})
         self.assertEqual(one["SHA256SUMS"].decode().splitlines(), [f"{digest(one[n])}  {n}" for n in sorted(zips)])
         for name, pictures in zips.items():

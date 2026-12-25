@@ -127,9 +127,11 @@ def label(picture):
 
 
 def cells(values, side):
-    """The mean of each square with this side. What is left over at the right and at the bottom counts to no square."""
+    """The mean of each square with this side. A square that the right or the lower edge cuts goes on as the edge is."""
+    values = values.reshape(*values.shape[:2], -1)
+    values = numpy.pad(values, [(0, -n % side) for n in values.shape[:2]] + [(0, 0)], mode="edge")
     high, wide = (n // side for n in values.shape[:2])
-    return values[:high * side, :wide * side].reshape(high, side, wide, side, -1).mean((1, 3))
+    return values.reshape(high, side, wide, side, -1).mean((1, 3))
 
 
 def surface(picture):
@@ -151,11 +153,11 @@ def surface(picture):
         most = cells(numpy.where(at, 7, -1) * (soft * calm), side - 1)[..., 0]     # where the grid stands out
         seam = int(jumps.argmax())
         row = cells(numpy.abs(d[:, seam:seam + 1] - numpy.median(d[:, seam])).repeat(side - 1, 1), side - 1)[:, 0, 0].argmin()     # where the seam is as clear as anywhere
-        middle = lambda n: int(n) * (side - 1) + side // 2
+        middle = lambda n, whole: min(int(n) * (side - 1) + side // 2, whole - 1)
         turn = lambda x, y: (int(x), int(y)) if way == "across" else (int(y), int(x))
         by, bx = numpy.unravel_index(most.argmax(), most.shape)
         first = turn(x + 6, y)
-        for name, value, place, pixel in (("blocks", mean(at) / max(0.05, mean(~at)), way, turn(middle(bx), middle(by))), ("a seam", jumps.max(), f"at {line} {seam + 1}", turn(seam + 1, middle(row))),
+        for name, value, place, pixel in (("blocks", mean(at) / max(0.05, mean(~at)), way, turn(middle(bx, d.shape[1]), middle(by, d.shape[0]))), ("a seam", jumps.max(), f"at {line} {seam + 1}", turn(seam + 1, middle(row, d.shape[0]))),
                                           ("steps", 100 * step.mean(), f"{way}, the first at {first[0]}, {first[1]}", first)):
             found[name] = max(found[name], (float(value), place, pixel))
     return found
@@ -176,8 +178,10 @@ def original(listed, root, name, mode):
     picture = cuts.picture(there, path)
     if not isinstance(row, dict) or row.get("path") != path or row.get("sha256") != digest(there.read_bytes()):
         raise Refused(f"{path} differs from the manifest: python3 tools/cuts.py --write")
-    if picture.width < cuts.LEAST[0] or picture.height < cuts.LEAST[1]:
-        raise Refused("{} is {} x {}, and an original has {} x {} at least".format(path, *picture.size, *cuts.LEAST))
+    if fault := cuts.wrong(picture.size, listed):
+        raise Refused(f"{path} {fault}")
+    if row.get("size") != list(picture.size):
+        raise Refused("{} is {} x {}, and the manifest says {}: python3 tools/cuts.py --write".format(path, *picture.size, json.dumps(row.get("size"))))
     return path, picture
 
 
@@ -233,6 +237,8 @@ def folder(root, place):
     new, made = [p for p in there.parents if not p.exists()], None
     try:
         there.parent.mkdir(parents=True, exist_ok=True)
+        for left in there.parent.glob(".views-*"):     # of a run that was killed; one runs at a time
+            shutil.rmtree(left)
         made = Path(tempfile.mkdtemp(prefix=".views-", dir=there.parent))
         yield made
         made.chmod(0o755)
@@ -263,7 +269,7 @@ def apart(new, old):
     each = numpy.abs(numpy.asarray(new.resize(old.size, Image.Resampling.LANCZOS), numpy.int16) - numpy.asarray(old, numpy.int16))
     worst = cells(each, 16).max(2)
     y, x = numpy.unravel_index(worst.argmax(), worst.shape)
-    return float(worst[y, x]), tuple(int((n * 16 + 8) * a / b) for n, a, b in zip((x, y), new.size, old.size))
+    return float(worst[y, x]), tuple(int(min(n * 16 + 8, b - 1) * a / b) for n, a, b in zip((x, y), new.size, old.size))
 
 
 def detail(picture, size):
@@ -282,19 +288,30 @@ def enlarged(picture, size):
 
 def same(listed, root, commit, shown=None):
     """(what is another picture than at that commit or gone since, a line for each original). shown: takes the places of the faults."""
-    git = lambda *words: subprocess.run(["git", *words], cwd=root, capture_output=True)
-    at = git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}").stdout.decode().strip()
+    ask = lambda *words: subprocess.run(["git", *words], cwd=root, capture_output=True)
+    at = ask("rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}").stdout.decode().strip()
     if not at:
         raise Refused(f"{commit!r} is no commit of this repository")
 
+    def git(*words):
+        done = ask(*words)
+        if done.returncode:
+            raise Refused(f"{commit} cannot be read: {done.stderr.decode(errors='replace').strip()}")
+        return done.stdout
+    held = set(git("ls-tree", "-r", "-z", "--name-only", at, "--", "wallpapers/", "manifest.json").decode().split("\0"))
+    try:
+        rows = {row["path"]: row["sha256"] for pair in json.loads(git("show", f"{at}:manifest.json"))["pairs"] for row in (pair["light"]["master"], pair["dark"]["master"])}
+    except (ValueError, KeyError, TypeError) as error:
+        raise Refused(f"manifest.json of {commit} is not one of these pictures: {error!r}") from None
+
     def look(one):
         path, new = original(listed, root, *one)
-        if not git("ls-tree", "--name-only", at, "--", path).stdout:
+        if path not in held:
             return None, f"{path}: not in {commit}, so there is nothing to compare"
-        held = git("show", f"{at}:{path}")
-        if held.returncode:
-            raise Refused(f"{path} cannot be read in {commit}: {held.stderr.decode(errors='replace').strip()}")
-        old = cuts.picture(BytesIO(held.stdout), f"{path} of {commit}")
+        then = git("show", f"{at}:{path}")
+        old = cuts.picture(BytesIO(then), f"{path} of {commit}")
+        if digest(then) != rows.get(path):
+            raise Refused(f"{path} of {commit} differs from the manifest of that commit")
         if new.width * old.height != new.height * old.width or new.width < old.width:
             return "{} is {} x {}, and {} x {} in {}".format(path, *new.size, *old.size, commit), None
         value, place = apart(new, old)
@@ -306,12 +323,12 @@ def same(listed, root, commit, shown=None):
             return f"{path} is another picture than in {commit}: {value:.3g} apart at {place[0]}, {place[1]}, the limit is {APART}", None
         if new.size == old.size:
             return None, f"{path}: {value:.2g} apart, as large as before"
-        times = detail(new, old.size) / detail(enlarged(old, new.size), old.size)
+        times = detail(new, old.size) / max(0.1, detail(enlarged(old, new.size), old.size))     # a plain picture has none at all
         return None, f"{path}: {value:.2g} apart, {f'{times:.1f} times the detail of an enlarged file' if times >= 1.25 else 'no more detail than an enlarged file'}"
     with ThreadPoolExecutor(2) as pool:
         seen = list(pool.map(look, [(p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")]))
     here = {f"wallpapers/{p['id']}-{mode}.jpg" for p in listed["pairs"] for mode in ("light", "dark")}
-    gone = [path for path in git("ls-tree", "-r", "-z", "--name-only", at, "--", "wallpapers/").stdout.decode().split("\0") if path.endswith(".jpg") and path not in here]
+    gone = sorted(path for path in held if path.endswith(".jpg") and path not in here)
     return [fault for fault, _ in seen if fault] + [f"{path} is in {commit}, and not here" for path in gone], [line for _, line in seen if line]
 
 
@@ -359,12 +376,14 @@ def main():
         shown = {} if given.faults else None
         if given.surface:
             found = []
-            for path in given.surface:
-                picture = cuts.picture(inside(ROOT, path, "."), path)
+            listed = cuts.read(ROOT) if any(path.startswith("wallpapers/") for path in given.surface) else {"pairs": []}
+            originals = {f"wallpapers/{p['id']}-{mode}.jpg": (p["id"], mode) for p in listed["pairs"] for mode in ("light", "dark")}
+            for number, path in enumerate(given.surface, 1):
+                picture = original(listed, ROOT, *originals[path])[1] if path in originals else cuts.picture(inside(ROOT, path, "."), path)
                 bad = flaws(picture)
                 found += [f"{path} {words}" for words, _, _ in bad]
                 if shown is not None:
-                    shown.update(places(path.removesuffix(".jpg").replace("/", "-"), picture, [("whole", what, at) for _, what, at in bad if what != "size"]))
+                    shown.update(places(f"{number}-{Path(path).stem}", picture, [("whole", what, at) for _, what, at in bad if what != "size"]))
             done = f"{len(given.surface)} surfaces are sound"
         elif given.out:
             print(f"{out(cuts.read(ROOT), ROOT, given.out)} views in {given.out}")

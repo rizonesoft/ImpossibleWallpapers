@@ -60,7 +60,12 @@ class Folder(unittest.TestCase):
         place = self.root / f"wallpapers/{self.name}-{mode}.jpg"
         place.write_bytes(image) if isinstance(image, bytes) else image.save(place, quality=100, subsampling=0)
         listed = json.loads((self.root / "manifest.json").read_bytes())
-        self.listed["pairs"][0][mode]["master"]["sha256"] = listed["pairs"][0][mode]["master"]["sha256"] = digest(place.read_bytes())
+        try:
+            size = list(Image.open(BytesIO(place.read_bytes())).size)
+        except OSError:
+            size = list(SIZE)
+        for one in (self.listed, listed):
+            one["pairs"][0][mode]["master"] |= {"sha256": digest(place.read_bytes()), "size": size}
         self.save(listed)
 
     def go(self, *words):
@@ -456,12 +461,18 @@ class Surface(Folder):
             with mock.patch.object(Image.Image if call == "save" else Path, call, refuse):
                 end, said = self.go("--surface", "--faults", "build/deep/all")
             self.assertEqual((end, "No space left" in said, self.files() == before, (self.root / "build/deep").exists()), (2, True, True, False), said)
+        (self.root / "build/deep/.views-killed").mkdir(parents=True)
         end, said = self.go("--surface", "--faults", "build/deep/all")
+        self.assertEqual([p.name for p in (self.root / "build/deep").iterdir()], ["all"])     # what a killed run left is gone
         names = sorted(p.name for p in (self.root / "build/deep/all").iterdir())
         self.assertEqual((end, len(names), "3 places in build/deep/all" in said), (1, 3, True), said)
         self.assertEqual([n.split("-")[3] for n in names], ["blocks", "seam", "steps"])
-        self.picture("dark", Image.new("RGB", (8, 8)))
-        self.assertEqual(self.go("--surface", f"wallpapers/{self.name}-dark.jpg", "--faults", "build/small")[0], 1)     # too small to have a place
+        for path in ("samples/a-b.jpg", "samples-a/b.jpg"):     # each file has cuts of its own
+            (self.root / path).parent.mkdir()
+            shutil.copy(self.root / f"wallpapers/{self.name}-dark.jpg", self.root / path)
+        self.assertIn("6 places in build/two", self.go("--surface", "samples/a-b.jpg", "samples-a/b.jpg", "--faults", "build/two")[1])
+        Image.new("RGB", (8, 8)).save(self.root / "samples/small.jpg")
+        self.assertEqual(self.go("--surface", "samples/small.jpg", "--faults", "build/small")[0], 1)     # too small to have a place
 
     def test_a_bad_file_is_refused_by_every_command(self):
         sound = original("silk-dark")
@@ -477,8 +488,7 @@ class Surface(Folder):
             self.picture("dark", good if "differs" in what else content)
             place.write_bytes(content)
             before = self.files()
-            named = [] if "differs" in what else [("--surface", f"wallpapers/{self.name}-light.jpg", f"wallpapers/{self.name}-dark.jpg")]     # of a file that is named nothing is known
-            for words in (("--check",), ("--write",), ("--surface",), ("--out", "build/views"), *named):
+            for words in (("--check",), ("--write",), ("--surface",), ("--out", "build/views"), ("--surface", f"wallpapers/{self.name}-light.jpg", f"wallpapers/{self.name}-dark.jpg")):
                 end, said = self.go(*words)
                 self.assertEqual((end, self.files() == before), (2, True), (what, words))
                 self.assertRegex(said, f"^refused: wallpapers/{self.name}-dark.jpg {what}")
@@ -509,6 +519,15 @@ class Surface(Folder):
             for words in (("--check",), ("--write",), ("--surface",), ("--out", "build/views")):
                 self.assertEqual(self.go(*words), (2, f"refused: wallpapers/{self.name}-dark.jpg is {size[0]} x {size[1]}, and an original has 2560 x 1440 at least\n"), words)
             self.assertEqual(self.files(), before)
+        self.picture("dark", Image.new("RGB", (2560, 1500), "#202020"))
+        self.assertIn("is 2560 x 1500, not of the shape of 2560 x 1440", self.go("--surface")[1])
+        self.picture("dark", Image.new("RGB", SIZE, "#202020"))
+        listed = json.loads((self.root / "manifest.json").read_bytes())
+        for size in ([3840, 2160], 2560, None):
+            listed["pairs"][0]["dark"]["master"]["size"] = size
+            self.save(listed)
+            for words in (("--check",), ("--out", "build/views"), ("--surface", f"wallpapers/{self.name}-dark.jpg")):
+                self.assertEqual(self.go(*words), (2, f"refused: wallpapers/{self.name}-dark.jpg is 2560 x 1440, and the manifest says {json.dumps(size)}: python3 tools/cuts.py --write\n"))
 
     def test_who_waits_sees_each_picture(self):
         class Terminal(StringIO):
@@ -584,7 +603,10 @@ class Same(Folder):
         self.assertEqual(self.go("--same", "nobody"), (2, "refused: 'nobody' is no commit of this repository\n"))
         self.assertEqual(self.go("--same=--all")[0], 2)
         self.picture("dark", Image.new("RGB", (4000, 1500), "#202020"))
-        self.assertIn(f"wallpapers/{self.name}-dark.jpg is 4000 x 1500, and 2560 x 1440 in HEAD\n", self.go("--same")[1])
+        self.keep()
+        self.picture("dark", Image.new("RGB", SIZE, "#202020"))
+        self.assertIn(f"wallpapers/{self.name}-dark.jpg is 2560 x 1440, and 4000 x 1500 in HEAD\n", self.go("--same")[1])
+        self.keep()
         whole = (self.root / f"wallpapers/{self.name}-dark.jpg").read_bytes()
         self.git("rm", "-q", "--cached", f"wallpapers/{self.name}-dark.jpg")
         self.git("commit", "-qm", "without")
@@ -601,6 +623,31 @@ class Same(Folder):
         (self.root / "wallpapers/gone-dark.jpg").unlink()
         end, said = self.go("--same")
         self.assertEqual((end, "wallpapers/gone-dark.jpg is in HEAD, and not here\n" in said), (1, True), said)
+        right = (self.root / "manifest.json").read_bytes()
+        for content, what in ((right.replace(digest(whole).encode(), b"0" * 64), f"wallpapers/{self.name}-dark.jpg of HEAD differs from the manifest of that commit"), (b"{}", "manifest.json of HEAD is not one of these pictures")):
+            (self.root / "manifest.json").write_bytes(content)
+            self.keep()
+            (self.root / "manifest.json").write_bytes(right)
+            end, said = self.go("--same")
+            self.assertEqual((end, what in said), (2, True), said)
+
+    def test_a_tree_that_git_cannot_read_is_no_agreement(self):
+        real = subprocess.run
+        for word in ("ls-tree", "show"):
+            broken = lambda words, **more: subprocess.CompletedProcess(words, 128, b"", b"fatal: bad object") if words[1] == word else real(words, **more)
+            with mock.patch.object(views.subprocess, "run", broken):
+                self.assertEqual(self.go("--same"), (2, "refused: HEAD cannot be read: fatal: bad object\n"))
+
+    def test_a_plain_picture_and_the_last_rows_are_compared_too(self):
+        self.picture("dark", Image.new("RGB", (3840, 2160), "#202020"))
+        self.assertIn(f"{self.name}-dark.jpg: 0 apart, no more detail than an enlarged file", self.go("--same")[1])
+        grey = Image.new("RGB", (3200, 1800), "#808080")
+        self.picture("dark", grey)
+        self.keep()
+        grey.paste("#FFFFFF", (0, 1792, 3200, 1800))
+        self.picture("dark", grey)
+        end, said = self.go("--same")
+        self.assertEqual((end, "dark.jpg is another picture" in said and ", 1799," in said), (1, True), said)
 
 
 if __name__ == "__main__":
