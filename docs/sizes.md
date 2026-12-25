@@ -16,15 +16,19 @@ The laptop and the tablet file keep the whole height and lose a part of the side
 
 ## Is there one for phones?
 
-A phone shows a quarter of a wide picture, so a design can have a tall one, drawn for that shape and not cut from the wide one. `"phone": true` in [`manifest.json`](../manifest.json) says that it does, and in an archive its name ends in `-phone.jpg`. No design has tall pictures yet. Until then take the tablet file; a phone shows its middle.
+A phone shows a quarter of a wide picture, so a design can have a tall one, drawn for that shape and not cut from the wide one. `"phone": true` in [`manifest.json`](../manifest.json) says that it does, and in an archive its name ends in `-phone.jpg`. Aurora has them. For any other design take the tablet file; a phone shows its middle.
 
 ## Is there a larger one?
 
-Not yet. On a 4K monitor an original of 2560 x 1440 is shown at one and a half times its size. [`manifest.json`](../manifest.json) has the `size` of every file.
+Aurora has 3840 x 2160, the size of a 4K monitor, and was drawn at that size. The first five have 2560 x 1440, which such a monitor shows at one and a half times its size. [`manifest.json`](../manifest.json) has the `size` of every file.
 
 ## Was anything enlarged?
 
 Three designs, before they came here: Vesper, Tideglass and Faultline were made at 1672 x 941 and enlarged to 2560 x 1440 on 12 December 2026. Of Silk and Strata only the files at 2560 x 1440 are known. The cuts are never enlarged: each is as large as the part of the original it shows, or smaller.
+
+## Can a picture be drawn again?
+
+Aurora can: `python3 tools/drawing.py aurora --out build/aurora` draws its four originals into a new folder, and [`tools/draw/aurora.py`](../tools/draw/aurora.py) says how. Of the first five only the pictures were kept.
 
 ## How are the cuts made?
 

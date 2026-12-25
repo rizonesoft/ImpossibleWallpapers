@@ -127,7 +127,7 @@ export default async function ({browser, engine, address, say, note}) {
     if (got.cut > .003 || got.size.some(s => !got.text.includes(s))) say(`${engine}: the phone does not show the whole picture of ${id}: ${got.size}, ${got.cut}`);
     if (JSON.stringify(got.links) !== JSON.stringify([['light', 'day'], ['dark', 'night']].map(([m, day], n) => [want[n], `${id}-${m}-phone.jpg`, `${walls[id].title} for phones, ${day}`]))) say(`${engine}: the phone offers ${JSON.stringify(got.links)}`);
   };
-  if (wide) { await pick(wide); await phoneShows(wide); }
+  for (const id of ids) { await pick(id); await phoneShows(id); }
   if (tall && wide) {     // in a context of its own, because a browser keeps a picture that it has had
     const own = await browser.newContext({viewport: page.viewportSize(), colorScheme: 'light'}), on = await own.newPage(), at = '**/' + walls[tall].dark.phone;
     const change = async (id, done) => { await on.click(`.pick label:has([value=${id}])`); await on.waitForFunction(done, [id, walls[id].title], {timeout: 8000}); };

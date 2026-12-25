@@ -429,12 +429,14 @@ class Broken(unittest.TestCase):
             self.assertRaisesRegex(Refused, "Pillow 1.0 is not the one of requirements.txt", cuts.faults, self.listed, self.root)
 
     def test_a_write_that_breaks_off_leaves_every_file_whole(self):
-        self.listed = json.loads((ROOT / "manifest.json").read_bytes())     # all five designs
+        self.listed = json.loads((ROOT / "manifest.json").read_bytes())     # all designs
         self.last = self.listed["pairs"][-1]
         self.last["focus"] = [20, 50]
-        count, real, asked = 2 * (len(self.last["dark"]) - 1), Path.replace, []
+        made = cuts.made(self.listed, self.last["dark"]["master"]["size"])
+        count, real, asked, total = 2 * len(made), Path.replace, [], len(self.paths())
         for at in (1, count, count + 1):     # a cut, the last cut, the manifest
             for path in self.paths():
+                (self.root / path).parent.mkdir(exist_ok=True)
                 shutil.copy(ROOT / path, self.root / path)
             self.save()
             before = self.state()
@@ -453,7 +455,7 @@ class Broken(unittest.TestCase):
             for path in self.paths():
                 cuts.picture(self.root / path, path)
             done = run(self.root, "tools/cuts.py", "--write")     # it looks at everything once it has written
-            self.assertEqual((done.returncode, done.stdout.strip()), (0, "50 pictures match"), at)
+            self.assertEqual((done.returncode, done.stdout.strip()), (0, f"{total} pictures match"), at)
             self.assertNotEqual(self.state()[self.last["dark"]["tablet"]["path"]], before[self.last["dark"]["tablet"]["path"]])
 
 

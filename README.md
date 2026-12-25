@@ -14,9 +14,9 @@
 [![Tests](https://github.com/rizonesoft/ImpossibleWallpapers/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/rizonesoft/ImpossibleWallpapers/actions/workflows/tests.yml)
 [![Site](https://github.com/rizonesoft/ImpossibleWallpapers/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/rizonesoft/ImpossibleWallpapers/actions/workflows/pages.yml)
 [![Drift](https://github.com/rizonesoft/ImpossibleWallpapers/actions/workflows/drift.yml/badge.svg?branch=main)](https://github.com/rizonesoft/ImpossibleWallpapers/actions/workflows/drift.yml)
-[![Designs: 5](https://img.shields.io/badge/Designs-5-0078D4)](https://wallpapers.impossibleos.co/)
-[![Pictures: 10](https://img.shields.io/badge/Pictures-10-0078D4)](https://wallpapers.impossibleos.co/)
-[![Originals: 2560 x 1440](https://img.shields.io/badge/Originals-2560%20x%201440-0078D4)](docs/quality.md)
+[![Designs: 6](https://img.shields.io/badge/Designs-6-0078D4)](https://wallpapers.impossibleos.co/)
+[![Pictures: 14](https://img.shields.io/badge/Pictures-14-0078D4)](https://wallpapers.impossibleos.co/)
+[![Originals: 2560 x 1440 or larger](https://img.shields.io/badge/Originals-2560%20x%201440%20or%20larger-0078D4)](docs/quality.md)
 [![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-blue)](LICENSE)
 <!-- /made:badges -->
 
@@ -39,7 +39,7 @@
 ## Which designs are there?
 
 <!-- made:counts -->
-**5 designs, 10 pictures.** Every original has 2560 x 1440 pixels. The default is Silk, dark.
+**6 designs, 14 pictures.** Every wide original has 2560 x 1440 or more pixels. 1 of them has tall pictures for phones as well, at 1440 x 3120. The default is Silk, dark.
 <!-- /made:counts -->
 
 <!-- made:release -->
@@ -54,6 +54,7 @@
 | [Tideglass][3]<br>A wave of glass with light playing under it. | ![Tideglass, day][3d] | ![Tideglass, night][3n] |
 | [Faultline][4]<br>Stone, split by a vein of copper. | ![Faultline, day][4d] | ![Faultline, night][4n] |
 | [Strata][5]<br>Hills of folded paper, one behind the other. | ![Strata, day][5d] | ![Strata, night][5n] |
+| [Aurora][6]<br>A ribbon of light over low hills, green below and violet above. | ![Aurora, day][6d] | ![Aurora, night][6n] |
 
 [1]: https://wallpapers.impossibleos.co/#silk
 [1d]: web/silk-light-640.jpg
@@ -70,6 +71,9 @@
 [5]: https://wallpapers.impossibleos.co/#strata
 [5d]: web/strata-light-640.jpg
 [5n]: web/strata-dark-640.jpg
+[6]: https://wallpapers.impossibleos.co/#aurora
+[6d]: web/aurora-light-640.jpg
+[6n]: web/aurora-dark-640.jpg
 <!-- /made:designs -->
 
 ## How do I use one?

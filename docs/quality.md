@@ -32,6 +32,8 @@ The originals of Vesper, Tideglass and Faultline were enlarged from 1672 x 941 b
 | Faultline, night | `#FFFFFF` | 11.1:1 |
 | Strata, day | `#1B1B1B` | 15.1:1 |
 | Strata, night | `#FFFFFF` | 18.1:1 |
+| Aurora, day | `#1B1B1B` | 11.2:1 |
+| Aurora, night | `#FFFFFF` | 17.0:1 |
 <!-- /made:labels -->
 
 Each picture is laid on a desktop in 17 views: whole, at Full HD, and filled, stretched, fitted, centred and tiled at 1024 x 768, 1920 x 1080 and 3840 x 2160. `python3 tools/views.py --out build/views` draws them into a new folder. It works in `build/.staging`, which is its own and is emptied by each run, and `build/` has to be a plain folder on the same disk. They are scaled as Impossible OS does it: with the box filter when stretched or fitted, and bilinear at Full HD and when filled. Two things are not measured: the ground beside a picture that does not fill the screen, because the desktop chooses its colour, and icons at the right, where the designs have their shapes. A desktop with icons there puts a ground behind the labels.
@@ -59,3 +61,7 @@ A fault is named with its place: the picture, the view, the icon and the pixel f
 ## What did the first look find?
 
 All five pairs were looked at in December 2026 in seven views each: whole, Full HD, filled, stretched, fitted, centred and tiled. No seam, block or step was visible. That look had the icons at the right, with white labels and a shadow: they are readable there on Silk by night in every view, and on no day picture. So a desktop needs dark labels, or a ground behind them, on a day picture.
+
+## What did the look at Aurora find?
+
+Looked at on 25 December 2026, by day and by night, at full size, in all 17 views and on the three phones. No seam, block or step was visible, and the ribbon stays whole in every cut and on every phone. Tiled, or centred on a small screen, a 4K original shows only its upper left or its middle: there the desktop has sky. A cut of a 4K original is saved finer than the others, because the grain that hides the squares of a JPEG gets lost on the way down.

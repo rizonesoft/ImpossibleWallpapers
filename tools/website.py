@@ -70,7 +70,8 @@ def build(site):
     now = json.loads((root / "release.json").read_bytes())     # {} before the first release
     release = (f'<p id="release"><a href="{escape(now["archive"])}">Version {escape(now["version"])} of all originals</a> ({now["size"] / 1e6:.0f} MB, <time>{escape(now["date"])}</time>) never changes: '
                f'<a href="{escape(now["sums"])}">its checksums</a> (<a href="/docs/use/#how-do-i-check-a-download">how to check</a>), and <a href="{escape(now["address"])}">an archive for each design</a>.</p>') if now else ""
-    values = dict(release=release, count=count, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
+    few = -(-len(pairs) // 2)     # the tiles stand in one row, or in two on a phone and when they are many
+    values = dict(release=release, count=count, tiles=len(pairs) if len(pairs) <= 6 else few, few=few, mode=listed["default"]["mode"], first=first["id"], first_title=escape(first["title"]), first_line=escape(first["line"]), first_dark=first["dark"]["1920"]["path"],
                   first_light=first["light"]["1920"]["path"], desk=desk(), pick=pick, cards="".join(cards), files=len(originals), master="{} x {}".format(*listed["master"]) + (" or larger" if any(p["light"]["master"]["size"] != listed["master"] for p in pairs) else ""),
                   zip=f'{len(site.files["download/impossible-wallpapers.zip"]) / 1e6:.0f}',
                   screens=screen("wide", "1920", "Monitor, 16:9") + screen("lap", "laptop", "Laptop, 16:10") + screen("tab", "tablet", "Tablet, 4:3") + screen("pho", "phone", phone),

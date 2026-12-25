@@ -1,0 +1,131 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy
+from PIL import Image, ImageFilter
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import cuts
+import drawing
+import views
+
+SAME = .5     # measured: a committed file has .69 of the grain, the same one enlarged from half its size .31, and one moved by a pixel .10
+PAIRS = {pair["id"]: pair for pair in json.loads((ROOT / "manifest.json").read_bytes())["pairs"]}
+
+
+def committed(name):
+    """The file in wallpapers/ that has this name in an archive."""
+    paths = [path for pair in PAIRS.values() for mode in ("light", "dark") for path in cuts.originals(pair, mode).values()]
+    return Image.open(ROOT / next(path for path in paths if cuts.title(path) == name)).convert("RGB")
+
+
+def grain(picture):
+    grey = picture.convert("L")
+    return numpy.asarray(grey, numpy.float32) - numpy.asarray(grey.filter(ImageFilter.BoxBlur(2)), numpy.float32)
+
+
+def alike(one, other):
+    """How far two pictures have the same grain: 1 the same, 0 none of it."""
+    a, b = grain(one), grain(other)
+    return float((a * b).sum() / numpy.sqrt((a * a).sum() * (b * b).sum()))
+
+
+def edges(picture):
+    """Where a picture changes most."""
+    grey = numpy.asarray(picture.convert("L").resize((picture.width // 12, picture.height // 12), Image.Resampling.BOX), float)
+    much = numpy.hypot(*numpy.gradient(grey))
+    return much > numpy.percentile(much, 90)
+
+
+class Drawn:
+    """What holds for every design that a program draws. Each has a class of its own below, so that each can run alone."""
+    design = None
+
+    def test_the_program_draws_the_committed_files_and_no_others(self):
+        """At their own size. The grain comes from the program, so a file from anywhere else does not have it."""
+        for name, drawn in drawing.pictures(self.design):
+            there = committed(name)
+            self.assertEqual(there.size, drawn.size, name)
+            self.assertGreater(alike(drawn, there), SAME, name)
+            self.assertLess(numpy.abs(numpy.asarray(drawn, numpy.int16) - numpy.asarray(there, numpy.int16)).mean(), 1.5, name)
+            enlarged = there.resize((there.width // 2, there.height // 2), Image.Resampling.BOX).resize(there.size, Image.Resampling.LANCZOS)
+            moved = there.transform(there.size, Image.Transform.AFFINE, (1, 0, 1, 0, 1, 0))
+            other = committed("silk-dark.jpg").resize(there.size)
+            for what, wrong in (("enlarged", enlarged), ("moved by a pixel", moved), ("another picture", other)):
+                self.assertLess(alike(drawn, wrong), SAME, (name, what))
+
+    def test_no_cut_shows_the_squares_of_a_jpeg(self):
+        for mode in ("light", "dark"):
+            for name in PAIRS[self.design][mode].keys() - {"master", "phone", "640"}:
+                path = PAIRS[self.design][mode][name]["path"]
+                self.assertLess(views.surface(Image.open(ROOT / path).convert("RGB"))["blocks"][0], views.LIMITS["blocks"], path)
+
+    def test_day_and_night_are_one_place_and_two_pictures(self):
+        for kind in drawing.SIZES:
+            day, night = (committed(f"{self.design}-{mode}{kind}.jpg") for mode in ("light", "dark"))
+            self.assertGreater((edges(day) & edges(night)).sum() / edges(day).sum(), .5, (self.design, kind))     # by chance it is 0.1
+            # The day made darker keeps the order of light and dark everywhere. A night of its own does not.
+            a, b = (numpy.asarray(p.convert("L").resize((64, 64)), float).ravel() for p in (day, night))
+            self.assertLess(numpy.corrcoef(a, b)[0, 1], .9, (self.design, kind))
+
+
+class Aurora(Drawn, unittest.TestCase):
+    design = "aurora"
+
+
+class Every(unittest.TestCase):
+    def test_each_program_has_its_class(self):
+        self.assertEqual({one.design for one in Drawn.__subclasses__()}, set(drawing.DESIGNS))
+
+
+class Command(unittest.TestCase):
+    def setUp(self):
+        place = tempfile.TemporaryDirectory()
+        self.addCleanup(place.cleanup)
+        self.place = Path(place.name)
+        small = mock.patch.object(drawing, "SIZES", {"": (160, 90), "-phone": (90, 195)})
+        small.start()
+        self.addCleanup(small.stop)
+
+    def go(self, *words):
+        with mock.patch.object(sys, "argv", ["drawing.py", *map(str, words)]), mock.patch("sys.stdout"), mock.patch("sys.stderr") as said:
+            try:
+                end = drawing.main()
+            except SystemExit as stop:
+                end = stop.code
+        return end, "".join(call.args[0] for call in said.write.call_args_list)
+
+    def test_four_files_or_none(self):
+        out, real, saved = self.place / "new/aurora", Image.Image.save, []
+
+        def full(picture, path, **how):
+            saved.append(path)
+            if len(saved) == 3:
+                raise OSError(28, "No space left on device")
+            real(picture, path, **how)
+        with mock.patch.object(Image.Image, "save", full):
+            end, said = self.go("aurora", "--out", out)
+        self.assertEqual((end, "No space left on device" in said, list(out.parent.iterdir())), (1, True, []))
+        self.assertEqual(self.go("aurora", "--out", out), (0, ""))
+        files = {p.name: p.read_bytes() for p in out.iterdir()}
+        self.assertEqual(sorted(files), ["aurora-dark-phone.jpg", "aurora-dark.jpg", "aurora-light-phone.jpg", "aurora-light.jpg"])
+        end, said = self.go("aurora", "--out", out)
+        self.assertEqual((end, "exists already" in said), (1, True))
+        self.assertEqual({p.name: p.read_bytes() for p in out.iterdir()}, files)
+
+    def test_what_it_does_not_do(self):
+        end, said = self.go("aurora", "--out", ROOT / "wallpapers/new")
+        self.assertEqual((end, "lies in wallpapers/" in said, (ROOT / "wallpapers/new").exists()), (1, True, False))
+        self.assertEqual(self.go("silk", "--out", self.place / "silk")[0], 2)     # nothing here can draw it
+        (self.place / "file").write_text("")
+        end, said = self.go("aurora", "--out", self.place / "file/new")
+        self.assertEqual((end, "Traceback" in said), (1, False))
+
+
+if __name__ == "__main__":
+    unittest.main()

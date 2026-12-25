@@ -850,6 +850,213 @@
           "contrast": 18.1
         }
       }
+    },
+    {
+      "id": "aurora",
+      "title": "Aurora",
+      "line": "A ribbon of light over low hills, green below and violet above.",
+      "about": "It turns twice on its way from the horizon. The left half is open sky. Drawn at 4K, with a tall picture for phones.",
+      "focus": [
+        74,
+        50
+      ],
+      "approved": "2026-12-25",
+      "phone": true,
+      "colours": [
+        "#c9d9f1",
+        "#5fcbb2",
+        "#0a1a33"
+      ],
+      "light": {
+        "master": {
+          "path": "wallpapers/aurora-light.jpg",
+          "sha256": "3357931d96ab4831b0b5ba1a32fc1549fee6f3ece5dd44b07199bcd8f0a42505",
+          "bytes": 1788430,
+          "size": [
+            3840,
+            2160
+          ]
+        },
+        "2560": {
+          "path": "web/aurora-light-2560.jpg",
+          "sha256": "435eb0cd8327e7965a57d560ffd651c9e0227a77b9b4a5585728975646e5f032",
+          "bytes": 680886,
+          "of": "3357931d96ab4831b0b5ba1a32fc1549fee6f3ece5dd44b07199bcd8f0a42505",
+          "size": [
+            2560,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "1920": {
+          "path": "web/aurora-light-1920.jpg",
+          "sha256": "e8e2ee5bee6ef40bafc83d32ecd201a028958dfeb5c8bcbb960b015b1f99e1be",
+          "bytes": 338674,
+          "of": "3357931d96ab4831b0b5ba1a32fc1549fee6f3ece5dd44b07199bcd8f0a42505",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/aurora-light-laptop.jpg",
+          "sha256": "8be7ddd7e37dd4bfc9a609aa572a2651ff18c58141073613549012d7cbb5c7d3",
+          "bytes": 617504,
+          "of": "3357931d96ab4831b0b5ba1a32fc1549fee6f3ece5dd44b07199bcd8f0a42505",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/aurora-light-tablet.jpg",
+          "sha256": "8fb8f2238f2fb96242e7fb789aad6eaf4e3671bb79c34df0137884c47b4474f2",
+          "bytes": 519583,
+          "of": "3357931d96ab4831b0b5ba1a32fc1549fee6f3ece5dd44b07199bcd8f0a42505",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/aurora-light-640.jpg",
+          "sha256": "8cf86aedde04ca0d6549c3252856386fe788a3edcc1f230eb93a87155d357c4f",
+          "bytes": 8283,
+          "of": "3357931d96ab4831b0b5ba1a32fc1549fee6f3ece5dd44b07199bcd8f0a42505",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "phone": {
+          "path": "wallpapers/phone/aurora-light.jpg",
+          "sha256": "a0005db3a91ed414de1d209c48938281b491e5edfec1bbbc8d1d931b746d261c",
+          "bytes": 968735,
+          "size": [
+            1440,
+            3120
+          ]
+        }
+      },
+      "dark": {
+        "master": {
+          "path": "wallpapers/aurora-dark.jpg",
+          "sha256": "24106826c918ebcdd2ca20130cc843275e2f33f650ef439fe9e4f0c59c99a706",
+          "bytes": 1863923,
+          "size": [
+            3840,
+            2160
+          ]
+        },
+        "2560": {
+          "path": "web/aurora-dark-2560.jpg",
+          "sha256": "9de748acefcebeb688e02d066cff31c93d5ffdedacea18c6e40cc1006d2e5e21",
+          "bytes": 717115,
+          "of": "24106826c918ebcdd2ca20130cc843275e2f33f650ef439fe9e4f0c59c99a706",
+          "size": [
+            2560,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "1920": {
+          "path": "web/aurora-dark-1920.jpg",
+          "sha256": "4983509c32679c07cb303bfd7c7ee5d1626084b986e04b898e76ed97f9d13898",
+          "bytes": 363283,
+          "of": "24106826c918ebcdd2ca20130cc843275e2f33f650ef439fe9e4f0c59c99a706",
+          "size": [
+            1920,
+            1080
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "laptop": {
+          "path": "web/aurora-dark-laptop.jpg",
+          "sha256": "1f0832fa43faa41f3f525d489bdb6428ae72f2e0a5227f826ad1931cf50ab949",
+          "bytes": 651623,
+          "of": "24106826c918ebcdd2ca20130cc843275e2f33f650ef439fe9e4f0c59c99a706",
+          "size": [
+            2304,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "tablet": {
+          "path": "web/aurora-dark-tablet.jpg",
+          "sha256": "865c3036b7e86daa5c49913c853e5893ff871e2981f72bfbde8ea70a47da5630",
+          "bytes": 552681,
+          "of": "24106826c918ebcdd2ca20130cc843275e2f33f650ef439fe9e4f0c59c99a706",
+          "size": [
+            1920,
+            1440
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "640": {
+          "path": "web/aurora-dark-640.jpg",
+          "sha256": "305b48b82010dbe8c15e04a071ad5e79a74bad51780d739c39a8371eb2bed6f4",
+          "bytes": 10980,
+          "of": "24106826c918ebcdd2ca20130cc843275e2f33f650ef439fe9e4f0c59c99a706",
+          "size": [
+            640,
+            360
+          ],
+          "focus": [
+            74,
+            50
+          ]
+        },
+        "phone": {
+          "path": "wallpapers/phone/aurora-dark.jpg",
+          "sha256": "fb15b7cd64c48a65aca32407371b003753e522ac38d635e5059fb454026a8e35",
+          "bytes": 1021684,
+          "size": [
+            1440,
+            3120
+          ]
+        }
+      },
+      "labels": {
+        "light": {
+          "colour": "#1B1B1B",
+          "contrast": 11.2
+        },
+        "dark": {
+          "colour": "#FFFFFF",
+          "contrast": 17.0
+        }
+      }
     }
   ]
 }

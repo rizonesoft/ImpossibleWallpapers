@@ -139,10 +139,10 @@ def box(master, wanted, focus):
 
 
 def cut(whole, wanted, focus):
-    """The bytes of a cut."""
-    out, large = BytesIO(), wanted[0] > 640
+    """The bytes of a cut. A larger original loses its fine grain on the way down, and at 90 its soft sky would show the squares of a JPEG."""
+    out, large, fine = BytesIO(), wanted[0] > 640, 97 if whole.size[0] > LEAST[0] else 90
     image = whole.resize(tuple(wanted), Image.Resampling.LANCZOS, box=box(whole.size, wanted, focus))
-    image.save(out, "JPEG", quality=90 if large else 82, optimize=True, progressive=True, subsampling=0 if large else 2)
+    image.save(out, "JPEG", quality=fine if large else 82, optimize=True, progressive=True, subsampling=0 if large else 2)
     return out.getvalue()
 
 

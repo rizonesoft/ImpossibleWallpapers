@@ -619,7 +619,7 @@ class Opened(Folder):
         release.build(ROOT, self.root / "out")
         way = lambda zip_, to: [sys.executable, "-m", "zipfile", "-e", zip_, to]
         pairs = json.loads((ROOT / "manifest.json").read_bytes())["pairs"]
-        self.assertIn(f"{len(pairs) + 1} archives, {sum(len(p[mode]) + 1 for p in pairs for mode in ('light', 'dark'))} pictures", open_release.look(self.root / "out", way))
+        self.assertIn(f"{len(pairs) + 1} archives, {sum(len(p[mode]) + 1 + ('phone' in p[mode]) for p in pairs for mode in ('light', 'dark'))} pictures", open_release.look(self.root / "out", way))
         clean = lambda zip_, to: [sys.executable, "-c", "import os, sys, zipfile; assert 'PSModulePath' not in os.environ; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", zip_, to]
         with mock.patch.dict(os.environ, PSModulePath="C:/Program Files/PowerShell/7/Modules"):     # as a step of GitHub on Windows has it
             self.assertIn("all right", open_release.look(self.root / "out", clean))
