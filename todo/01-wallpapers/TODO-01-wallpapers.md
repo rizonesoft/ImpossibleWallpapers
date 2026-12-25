@@ -321,7 +321,7 @@ A design needs an address that can be shared and found, with its own title, pict
 - [ ] Offer first the file that fits the visitor's screen in `site/walls.js`. Done when: at 1920 x 1080, 2560 x 1440, 3840 x 2160 and on a phone the browser check gets the right file, and all others stay reachable. Cheaper substitute: the largest file for all.
 - [ ] Let the keys left and right go to the neighbouring design. Done when: the browser check goes round once and Back returns step by step. Cheaper substitute: the mouse alone.
 - [ ] Lead the old addresses `/#<design>` and `/#try-<design>` on. Done when: both still open the design in the browser check. Cheaper substitute: dead addresses.
-- [ ] Draw a clock on the phone of the page of a design with tall pictures, on a press of one button, in the place that `tools/views.py` measures and on each of its three phones. Done when: the browser check finds the clock inside that place on all three, by day and by night. Cheaper substitute: a sentence that says where the clock stands.
+- [ ] Draw a clock on the phone of the page of a design with tall pictures, on a press of one button, in the place that `tools/views.py` measures in the colour that it measures there, `#FFFFFF` or `#1B1B1B`, and on each of its three phones. Done when: the browser check finds the clock inside that place and in the measured colour on all three, by day and by night. Cheaper substitute: a sentence that says where the clock stands.
 - [ ] Commit: `site: every design has its page`
 
 **Test checkpoint:** `node tools/common/browser/check.mjs build/site --all` exits 0 and fails when a design loses its page.
@@ -344,7 +344,7 @@ Impossible SDK keeps the list of what every repository of the family takes from 
 - [ ] Read in each importer which commit of the wallpapers it has, and compare its files with that commit in `tools/drift.py`. Done when: a changed copy in an importer is found in a test and sent to its owner with `helio ask`. Cheaper substitute: trusting the commit it names.
 - [ ] Write the page `docs/who-uses-them.md` with the importers, made by `tools/readme.py`. Done when: each stands there with its commit and how far it is behind. Cheaper substitute: a list written once.
 - [ ] Ask Impossible Brand with `helio ask impossible/brand` whether its old copy is gone. Done when: the wallpapers are in one place only and `docs/who-uses-them.md` says so. Cheaper substitute: two places that may differ.
-- [ ] Ask Impossible OS with `helio ask impossible/os` whether a wallpaper of the website can be set as the background with one press. Done when: the answer and what follows from it stand in `docs/who-uses-them.md`. Cheaper substitute: the way by hand in `docs/use.md` alone.
+- [ ] Ask Impossible OS with `helio ask impossible/os` how the website hands it a wallpaper with one press, and offer that press beside the downloads. Done when: the browser check finds the button with the address that Impossible OS names, for the light that is shown, and nothing where the system has no such way; if Impossible OS refuses, its answer stands in `docs/who-uses-them.md`. Cheaper substitute: the way by hand in `docs/use.md` alone.
 - [ ] Commit: `family: every importer named and proven`
 
 **Test checkpoint:** `python3 tools/drift.py` exits 0 and names each importer; a planted change in a copy makes it fail.
