@@ -545,6 +545,12 @@ class Surface(Folder):
             return real(old, new, **more)
         with mock.patch.object(os, "rename", apart):
             self.assertEqual(make(99), "whole")
+        shutil.rmtree(build / "new")
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError(13, "Permission denied")):     # the folder is whole, so this is no failure
+            self.assertEqual(make(99), "whole")
+        self.assertTrue((build / "new/2.png").is_file() and (self.root / views.HALF).is_file())
+        shutil.rmtree(build / "new")
+        self.assertEqual((make(99), (self.root / views.HALF).exists()), ("whole", False))
         for place in (views.HALF, views.HALF + "/deep", "build"):
             self.assertRaises(Refused, views.folder(self.root, place).__enter__)
 

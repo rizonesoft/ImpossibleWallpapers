@@ -254,7 +254,6 @@ def folder(root, place):
         made.mkdir()
         yield made
         made.rename(there)
-        (root / HALF).unlink()
     except BaseException:
         with suppress(OSError):
             clear(root)
@@ -262,6 +261,8 @@ def folder(root, place):
             with suppress(OSError):
                 one.rmdir()
         raise
+    with suppress(OSError):     # the folder is there; a record that stays names nothing any more, and the next run takes it away
+        (root / HALF).unlink()
 
 
 def out(listed, root, place):
