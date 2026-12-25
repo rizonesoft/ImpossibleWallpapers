@@ -129,8 +129,8 @@ export default async function ({browser, engine, address, say, note}) {
     if (JSON.stringify(got.links) !== JSON.stringify([['light', 'day'], ['dark', 'night']].map(([m, day], n) => [want[n], `${id}-${m}-phone.jpg`, `${walls[id].title} for phones, ${day}`]))) say(`${engine}: the phone offers ${JSON.stringify(got.links)}`);
   };
   for (const id of ids) { await pick(id); await phoneShows(id); }
-  // The tiles: in one row up to six, else in two, and on a phone in two. What stands at the corners of a picture and along
-  // a name has to be that tile, so nothing hides a part of it: not the tile, not the row, not another part of the page.
+  // The tiles: in one row up to six, else in two, and on a phone in two. A picture and its name stand whole inside their
+  // tile, the window and everything around them that cuts off, and what is seen at their corners has to be that tile.
   const was = page.viewportSize(), tiles = () => page.evaluate(() => {
     const all = document.querySelector('.pick').getBoundingClientRect(), rows = new Map(), cut = [];
     scrollTo({top: scrollY + all.top + all.height / 2 - innerHeight / 2, behavior: 'instant'});
@@ -138,7 +138,10 @@ export default async function ({browser, engine, address, say, note}) {
       const text = document.createRange(), r = tile.getBoundingClientRect(), picture = tile.querySelector('span').getBoundingClientRect();
       text.selectNodeContents(tile.lastChild);
       const name = text.getBoundingClientRect(), points = [picture, name].flatMap(p => [.1, .5, .9].flatMap(x => [.1, .9].map(y => [p.left + p.width * x, p.top + p.height * y])));
-      if (name.height < 10 || name.top < picture.bottom || r.width < 60 || points.some(p => !tile.contains(document.elementFromPoint(...p)))) cut.push(tile.textContent.trim());
+      const within = o => [picture, name].every(p => p.left >= o.left - 1 && p.right <= o.right + 1 && p.top >= o.top - 1 && p.bottom <= o.bottom + 1);
+      let whole = within(r) && r.left >= 0 && r.right <= innerWidth && tile.scrollWidth <= tile.clientWidth;
+      for (let box = tile.parentElement; box !== document.body; box = box.parentElement) whole &&= getComputedStyle(box).overflow === 'visible' || within(box.getBoundingClientRect());
+      if (!whole || name.height < 10 || name.top < picture.bottom || r.width < 60 || points.some(p => !tile.contains(document.elementFromPoint(...p)))) cut.push(tile.textContent.trim());
       rows.set(Math.round(r.top), (rows.get(Math.round(r.top)) || 0) + 1);
     }
     return {rows: [...rows.values()], cut};
@@ -147,10 +150,11 @@ export default async function ({browser, engine, address, say, note}) {
     await page.setViewportSize({width, height: 844});
     const {rows, cut} = await tiles(), few = Math.ceil(ids.length / 2), want = width > 800 && ids.length <= 6 ? [ids.length] : [few, ids.length - few];
     if (rows.join() !== want.join() || cut.length) say(`${engine}: at ${width} the tiles stand in rows of ${rows}, not ${want}${cut.length ? ', and these are cut off: ' + cut : ''}`);
-    // The measure itself: it has to name the tiles of a page that hides their names, and of one that hides the last row.
-    for (const [what, css, least] of [['names', '.pick label{height:40px;overflow:hidden}', ids.length], ['the last row', '.pick{height:70px;overflow:hidden}', want.at(-1)]]) {
+    // The measure itself: it has to name the tiles of a page that is spoilt, also where only a narrow edge is lost.
+    for (const [what, css, least] of [['the names', '.pick label{height:40px;overflow:hidden}', ids.length], ['the last row', '.pick{height:70px;overflow:hidden}', want.at(-1)],
+      ['the left edge', '.pick{overflow:hidden}.pick label{position:relative;left:-3px}', want.length], ['the ends of the names', '.pick label{white-space:nowrap;letter-spacing:20em}', ids.length]]) {
       const spoilt = await page.addStyleTag({content: css});
-      if ((await tiles()).cut.length < least) say(`${engine}: at ${width} nobody sees that ${what} of the tiles are hidden`);
+      if ((await tiles()).cut.length < least) say(`${engine}: at ${width} nobody sees that ${what} of the tiles cannot be seen`);
       await spoilt.evaluate(style => style.remove());
     }
   }
