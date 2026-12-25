@@ -25,7 +25,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, suppress
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import numpy
 from PIL import Image, ImageChops
@@ -249,7 +249,7 @@ def folder(root, place):
     clear(root)
     new, made = [p for p in there.parents if not p.exists()], there.parent / f".views-{secrets.token_hex(16)}"
     try:
-        (root / HALF).write_text(str(made.relative_to(root.resolve())))
+        (root / HALF).write_text(str(PurePosixPath(place).parent / made.name))     # as it was asked for: build/ may be a link to another disk
         there.parent.mkdir(parents=True, exist_ok=True)
         made.mkdir()
         yield made

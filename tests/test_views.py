@@ -551,6 +551,20 @@ class Surface(Folder):
         self.assertTrue((build / "new/2.png").is_file() and (self.root / views.HALF).is_file())
         shutil.rmtree(build / "new")
         self.assertEqual((make(99), (self.root / views.HALF).exists()), ("whole", False))
+        shutil.rmtree(build / "new")
+        elsewhere = tempfile.TemporaryDirectory()
+        self.addCleanup(elsewhere.cleanup)
+        for target in (Path(elsewhere.name) / "disk", self.root / "store"):     # build/ is a link, to another place and to one in here
+            build.rename(self.root / "aside")
+            target.mkdir()
+            build.symlink_to(target)
+            for first in range(1, 9):
+                make(first)
+                self.assertTrue((build / "new").exists() or make(99) == "whole", (target, first))
+                self.assertEqual([p.name for p in target.iterdir()], ["new"], (target, first))
+                shutil.rmtree(target / "new")
+            build.unlink()
+            (self.root / "aside").rename(build)
         for place in (views.HALF, views.HALF + "/deep", "build"):
             self.assertRaises(Refused, views.folder(self.root, place).__enter__)
 
