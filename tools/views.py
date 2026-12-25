@@ -20,7 +20,6 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, suppress
 from io import BytesIO
@@ -42,7 +41,7 @@ LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
-HALF = ".views-unfinished-"     # begins the name of a folder that is being made, and is a file in it until it is whole
+HALF = "build/.views"     # where a folder is made. It is this tool's own: what a killed run left there goes when the next begins
 SHOWN = 256     # pixels on a side, of the place of a fault that is cut out
 APART = 12     # levels of 255 between an original and the one it replaces, in the worst cell of 16 pixels
 
@@ -231,30 +230,22 @@ def measure(listed, root, read=True, shown=None):
 
 @contextmanager
 def folder(root, place):
-    """A new folder under build/, there whole or not at all."""
-    there = inside(root, str(place), "build")
+    """A new folder under build/, made in HALF and moved to its place in one step, so it is there whole or not at all."""
+    there, half = inside(root, str(place), "build"), root / HALF
+    if there.is_relative_to(half) or half.is_relative_to(there):
+        raise Refused(f"{HALF} is where this tool works; name another folder")
     if there.exists():
         raise Refused(f"{place} exists already; name a new folder")
-    new, made = [p for p in there.parents if not p.exists()], None
+    new = [p for p in there.parents if not p.exists()]
     try:
+        if half.exists():
+            shutil.rmtree(half)
         there.parent.mkdir(parents=True, exist_ok=True)
-        for left in there.parent.glob(f"{HALF}*"):     # of a run that was killed; one runs at a time, and a folder of anybody else has no such mark
-            if (left / HALF).is_file():     # the mark goes last, so clearing that breaks off as well is done again
-                for one in left.iterdir():
-                    if one.name != HALF:
-                        one.unlink()
-                (left / HALF).unlink()
-            with suppress(OSError):     # only an empty one goes
-                left.rmdir()
-        made = Path(tempfile.mkdtemp(prefix=HALF, dir=there.parent))
-        (made / HALF).touch()
-        yield made
-        made.chmod(0o755)
-        made.rename(there)
-        (there / HALF).unlink()     # last: without the mark the next run would not know a half folder
+        half.mkdir()
+        yield half
+        half.rename(there)
     except BaseException:
-        if made:
-            shutil.rmtree(made, ignore_errors=True)
+        shutil.rmtree(half, ignore_errors=True)
         for one in new:     # the innermost first; one that somebody else uses by now stays
             with suppress(OSError):
                 one.rmdir()

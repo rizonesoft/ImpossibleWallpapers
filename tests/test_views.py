@@ -1,5 +1,6 @@
 """tools/views.py: where a desktop puts a picture, which label can be read on it, and what a spoilt surface shows."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -7,7 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
 from unittest import mock
@@ -462,13 +463,7 @@ class Surface(Folder):
             with mock.patch.object(Image.Image if call == "save" else Path, call, refuse):
                 end, said = self.go("--surface", "--faults", "build/deep/all")
             self.assertEqual((end, "No space left" in said, self.files() == before, (self.root / "build/deep").exists()), (2, True, True, False), said)
-        for left in (".views-unfinished-killed", ".views-review", ".views-unfinished-mine"):
-            (self.root / "build/deep" / left).mkdir(parents=True)
-            (self.root / "build/deep" / left / "one.png").touch()
-        (self.root / "build/deep/.views-unfinished-killed/.views-unfinished-").touch()
         end, said = self.go("--surface", "--faults", "build/deep/all")
-        self.assertEqual(sorted(p.name for p in (self.root / "build/deep").rglob("*") if p.suffix != ".png" or p.name == "one.png"),
-                         [".views-review", ".views-unfinished-mine", "all", "one.png", "one.png"])     # what a killed run left is gone, and nothing else
         names = sorted(p.name for p in (self.root / "build/deep/all").iterdir())
         self.assertEqual((end, len(names), "3 places in build/deep/all" in said), (1, 3, True), said)
         self.assertEqual([n.split("-")[3] for n in names], ["blocks", "seam", "steps"])
@@ -480,46 +475,58 @@ class Surface(Folder):
         self.assertEqual(self.go("--surface", "samples/small.jpg", "--faults", "build/small")[0], 1)     # too small to have a place
 
     def test_a_run_that_is_killed_anywhere_is_cleared_by_the_next(self):
-        """Killed at each call that changes the disk, once while it makes the folder and once more while it clears what is left."""
+        """Killed at each call of the system that changes the disk: while it makes, moves, cleans up after a full disk, or clears what an earlier one left."""
         class Killed(BaseException):
             pass
-        few = Image.new("RGB", (64, 64))
-        few.paste("#FFFFFF", (30, 0, 64, 64))
-        build, here = self.root / "build", {"one.png": few, "two.png": few}
+        build, one = self.root / "build", Image.new("RGB", (8, 8))
+        for kept in (".views-unfinished-review", ".viewsmine", "other"):     # folders of somebody else, one of them with a file
+            (build / kept).mkdir(parents=True)
+        (build / "other/one.png").touch()
+        others = sorted(build.rglob("*"))
 
-        def make(at):
-            """at: the call that never happens. Nothing after it does either: the process is gone, so nothing is cleaned."""
+        def make(at, full=False):
+            """How a run ends whose call number at never happens, nor any after it. full: the disk refuses the third picture."""
             left = [at]
 
             def dying(real):
                 def call(*words, **more):
+                    left[0] -= 1
                     if left[0] <= 0:
                         raise Killed
-                    left[0] -= 1
-                    return real(*words, **more) if left[0] else (_ for _ in ()).throw(Killed())
+                    return real(*words, **more)
                 return call
-            with mock.patch.object(Path, "unlink", dying(Path.unlink)), mock.patch.object(Path, "rename", dying(Path.rename)), mock.patch.object(Path, "touch", dying(Path.touch)), \
-                    mock.patch.object(Image.Image, "save", dying(Image.Image.save)), mock.patch.object(views.shutil, "rmtree", dying(shutil.rmtree)), mock.patch.object(Path, "rmdir", dying(Path.rmdir)):
+            with ExitStack() as patched:
+                for name in ("mkdir", "unlink", "rmdir", "rename"):
+                    patched.enter_context(mock.patch.object(os, name, dying(getattr(os, name))))
+                patched.enter_context(mock.patch.object(Image.Image, "save", dying(Image.Image.save)))
                 try:
                     with views.folder(self.root, "build/new") as made:
-                        for name, picture in here.items():
-                            picture.save(made / name)
-                    return True
+                        for n in range(3):
+                            if full and n == 2:
+                                raise OSError(28, "No space left on device")
+                            one.save(made / f"{n}.png")
+                    return "whole"
                 except Killed:
-                    return False
-        first = 1
-        while not make(first):
-            again = 1
-            while not (build / "new").exists() and not make(again):
-                again += 1
-                self.assertLess(again, 30)
-            if (build / "new").exists() and (build / "new" / views.HALF).exists():     # whole, only the mark was left
-                (build / "new" / views.HALF).unlink()
-            self.assertEqual(sorted(p.name for p in (build / "new").iterdir()), ["one.png", "two.png"], first)
-            self.assertEqual([p.name for p in build.iterdir()], ["new"], first)
-            shutil.rmtree(build)
-            first += 1
-        self.assertGreater(first, 4)
+                    return "killed"
+                except OSError:
+                    return "full"
+        seen = set()
+        for full in (False, True):
+            for first in range(1, 40):
+                ended = make(first, full)
+                seen.add(ended)
+                for again in range(1, 40):     # each later run is killed one call further on
+                    if (build / "new").exists() or make(again) == "whole":
+                        break
+                self.assertEqual(sorted(p.name for p in (build / "new").iterdir()), ["0.png", "1.png", "2.png"], (full, first))
+                shutil.rmtree(build / "new")
+                self.assertEqual(sorted(build.rglob("*")), others, (full, first))
+                if ended != "killed":
+                    break
+            self.assertGreater(first, 4)
+        self.assertEqual(seen, {"killed", "whole", "full"})
+        for place in ("build/.views", "build/.views/deep", "build"):
+            self.assertRaises(Refused, views.folder(self.root, place).__enter__)
 
     def test_a_bad_file_is_refused_by_every_command(self):
         sound = original("silk-dark")
