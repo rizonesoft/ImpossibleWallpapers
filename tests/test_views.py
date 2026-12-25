@@ -565,8 +565,17 @@ class Surface(Folder):
                 shutil.rmtree(target / "new")
             build.unlink()
             (self.root / "aside").rename(build)
-        for place in (views.HALF, views.HALF + "/deep", "build"):
+        shutil.rmtree(build)     # a fresh checkout
+        before = self.files()
+        (self.root / "store").rename(self.root / "store2")
+        build.symlink_to(self.root / "store2")
+        for place in (views.HALF, views.HALF + "/deep", "build", "store2/new", "./build/new", "build/../build/new", str(build / "new")):     # each other way to say it
             self.assertRaises(Refused, views.folder(self.root, place).__enter__)
+            self.assertEqual(self.go("--surface", "--faults", place)[0], 0 if place == "./build/new" else 2, place)     # the command line drops the "./" itself
+        build.unlink()
+        for place in ("build", "build/"):
+            self.assertEqual(self.go("--out", place)[0], 2)
+        self.assertEqual(self.files(), before)
 
     def test_a_bad_file_is_refused_by_every_command(self):
         sound = original("silk-dark")

@@ -230,20 +230,28 @@ def measure(listed, root, read=True, shown=None):
     return found, [f for _, faults, _ in seen for f in faults], [f for _, _, faults in seen for f in faults]
 
 
+def under(root, place):
+    """Where a folder of this name stands. It begins with build/, written so: what is asked for, made and cleared is read here alone."""
+    if not str(place).startswith("build/"):
+        raise Refused(f"{str(place)!r} is not a file of build/")
+    return inside(root, str(place), "build")
+
+
 def clear(root):
     """Take away the folder that a killed run left. HALF names it by 32 random digits, so it can be nobody else's; HALF goes last, so this can be killed too."""
     half = root / HALF
     if half.is_file():
         name = half.read_text(errors="replace")
-        if re.fullmatch(r"build/((?!\.\./)[^/]+/)*\.views-[0-9a-f]{32}", name) and (left := inside(root, name, "build")).is_dir():     # one that is cut short was killed before its folder was made
-            shutil.rmtree(left)
+        with suppress(Refused):     # one that is cut short was killed before its folder was made
+            if re.fullmatch(r"\.views-[0-9a-f]{32}", PurePosixPath(name).name) and (left := under(root, name)).is_dir():
+                shutil.rmtree(left)
         half.unlink()
 
 
 @contextmanager
 def folder(root, place):
     """A new folder under build/, made beside its place, so on the same disk, and moved there in one step: whole or not at all."""
-    there = inside(root, str(place), "build")
+    there = under(root, place)
     if there.exists():
         raise Refused(f"{place} exists already; name a new folder")
     clear(root)
@@ -389,7 +397,7 @@ def main():
     if given.faults and (given.write or given.out):
         parser.error("--faults goes with --check, --surface or --same")
     try:
-        if given.faults and inside(ROOT, str(given.faults), "build").exists():     # before a minute of measuring
+        if given.faults and under(ROOT, given.faults).exists():     # before a minute of measuring
             raise Refused(f"{given.faults} exists already; name a new folder")
         shown = {} if given.faults else None
         if given.surface:
