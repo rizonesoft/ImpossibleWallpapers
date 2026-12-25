@@ -1,6 +1,5 @@
 """tools/views.py: where a desktop puts a picture, which label can be read on it, and what a spoilt surface shows."""
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -8,7 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
 from unittest import mock
@@ -474,108 +473,33 @@ class Surface(Folder):
         Image.new("RGB", (8, 8)).save(self.root / "samples/small.jpg")
         self.assertEqual(self.go("--surface", "samples/small.jpg", "--faults", "build/small")[0], 1)     # too small to have a place
 
-    def test_a_run_that_is_killed_anywhere_is_cleared_by_the_next(self):
-        """Killed at each call of the system that changes the disk: while it makes, moves, cleans up after a full disk, or clears what an earlier one left."""
-        class Killed(BaseException):
-            pass
-        build, one = self.root / "build", Image.new("RGB", (8, 8))
-        for kept in (".views", ".views-unfinished", ".views-" + "0" * 32, "other"):     # folders of somebody else, two of them with a file
-            (build / kept).mkdir(parents=True)
-        for kept in (".views", "other"):     # the first is what somebody may have named after --out
-            (build / kept / "one.png").touch()
-        others = sorted(build.rglob("*"))
-        (self.root / ".views-unfinished").mkdir()     # where a version of 2026-12-25 made its folder
+    def test_what_a_killed_run_left_does_not_stop_the_next(self):
+        few = Image.new("RGB", (8, 8))
+        for path in ("build/.staging/old/half.png", "build/mine/one.png"):
+            (self.root / path).parent.mkdir(parents=True)
+            (self.root / path).touch()
+        with views.folder(self.root, "build/new") as made:
+            self.assertEqual((made, list(made.iterdir())), (self.root / "build/.staging", []))
+            few.save(made / "one.png")
+            self.assertFalse((self.root / "build/new").exists())
+        self.assertEqual(sorted(str(p.relative_to(self.root / "build")) for p in (self.root / "build").rglob("*")), ["mine", "mine/one.png", "new", "new/one.png"])
 
-        def make(at, full=False):
-            """How a run ends whose call number at never happens, nor any after it. full: the disk refuses the third picture."""
-            left = [at]
-
-            def dying(real):
-                def call(*words, **more):
-                    left[0] -= 1
-                    if left[0] <= 0:
-                        raise Killed
-                    return real(*words, **more)
-                return call
-            with ExitStack() as patched:
-                for name in ("mkdir", "unlink", "rmdir", "rename"):
-                    patched.enter_context(mock.patch.object(os, name, dying(getattr(os, name))))
-                patched.enter_context(mock.patch.object(Path, "write_text", dying(Path.write_text)))
-                patched.enter_context(mock.patch.object(Image.Image, "save", dying(Image.Image.save)))
-                try:
-                    with views.folder(self.root, "build/new") as made:
-                        for n in range(3):
-                            if full and n == 2:
-                                raise OSError(28, "No space left on device")
-                            one.save(made / f"{n}.png")
-                    return "whole"
-                except Killed:
-                    return "killed"
-                except OSError:
-                    return "full"
-        seen = set()
-        for full in (False, True):
-            for first in range(1, 40):
-                ended = make(first, full)
-                seen.add(ended)
-                for again in range(1, 40):     # each later run is killed one call further on
-                    if (build / "new").exists() or make(again) == "whole":
-                        break
-                self.assertEqual(sorted(p.name for p in (build / "new").iterdir()), ["0.png", "1.png", "2.png"], (full, first))
-                shutil.rmtree(build / "new")
-                self.assertEqual(sorted(build.rglob("*")), others, (full, first))
-                views.clear(self.root)     # killed after the move, only the record is left, and the next run begins with this
-                self.assertFalse((self.root / views.HALF).exists())
-                if ended != "killed":
-                    break
-            self.assertGreater(first, 4)
-        self.assertEqual(seen, {"killed", "whole", "full"})
-        self.assertEqual(subprocess.run(["git", "check-ignore", "-q", views.HALF], cwd=ROOT).returncode, 0)
-        for content in ("", "build/.views-12", "build/other", "wallpapers", "../x", "build/../wallpapers/.views-" + "0" * 32, "build/.views-" + "f" * 32):     # a record cut short, one by hand, one whose folder is gone
-            (self.root / views.HALF).write_text(content)
-            before = self.files().keys() - {views.HALF}
-            self.assertIn(make(99), ("whole",), content)
-            shutil.rmtree(build / "new")
-            self.assertEqual(self.files().keys(), before, content)
-        real = os.rename
-
-        def apart(old, new, **more):     # build/ is a disk of its own: nothing moves in from outside or out again
-            if (build in Path(old).parents) != (build in Path(new).parents):
-                raise OSError(18, "Invalid cross-device link")
-            return real(old, new, **more)
-        with mock.patch.object(os, "rename", apart):
-            self.assertEqual(make(99), "whole")
-        shutil.rmtree(build / "new")
-        with mock.patch.object(Path, "unlink", side_effect=PermissionError(13, "Permission denied")):     # the folder is whole, so this is no failure
-            self.assertEqual(make(99), "whole")
-        self.assertTrue((build / "new/2.png").is_file() and (self.root / views.HALF).is_file())
-        shutil.rmtree(build / "new")
-        self.assertEqual((make(99), (self.root / views.HALF).exists()), ("whole", False))
-        shutil.rmtree(build / "new")
-        elsewhere = tempfile.TemporaryDirectory()
-        self.addCleanup(elsewhere.cleanup)
-        for target in (Path(elsewhere.name) / "disk", self.root / "store"):     # build/ is a link, to another place and to one in here
-            build.rename(self.root / "aside")
-            target.mkdir()
-            build.symlink_to(target)
-            for first in range(1, 9):
-                make(first)
-                self.assertTrue((build / "new").exists() or make(99) == "whole", (target, first))
-                self.assertEqual([p.name for p in target.iterdir()], ["new"], (target, first))
-                shutil.rmtree(target / "new")
-            build.unlink()
-            (self.root / "aside").rename(build)
-        shutil.rmtree(build)     # a fresh checkout
-        before = self.files()
-        (self.root / "store").rename(self.root / "store2")
-        build.symlink_to(self.root / "store2")
-        for place in (views.HALF, views.HALF + "/deep", "build", "store2/new", "./build/new", "build/../build/new", str(build / "new")):     # each other way to say it
-            self.assertRaises(Refused, views.folder(self.root, place).__enter__)
-            self.assertEqual(self.go("--surface", "--faults", place)[0], 0 if place == "./build/new" else 2, place)     # the command line drops the "./" itself
-        build.unlink()
-        for place in ("build", "build/"):
-            self.assertEqual(self.go("--out", place)[0], 2)
-        self.assertEqual(self.files(), before)
+    def test_a_place_that_cannot_be_used_is_refused_by_name(self):
+        (self.root / "build").mkdir()
+        for place in ("build", "build/.staging", "build/.staging/deep"):
+            self.assertEqual(self.go("--out", place), (2, f"refused: {place} is this tool's own place; name a folder under build/\n"))
+        (self.root / "build").rmdir()
+        self.assertEqual(self.go("--out", "build")[0], 2)
+        (self.root / "store").mkdir()
+        (self.root / "build").symlink_to(self.root / "store")
+        for words in (("--out", "build/new"), ("--surface", "--faults", "build/new")):
+            self.assertEqual(self.go(*words), (2, "refused: build/ is a link or another disk: make it a plain folder\n"))
+        self.assertEqual(list((self.root / "store").iterdir()), [])
+        (self.root / "build").unlink()
+        (self.root / "build").mkdir()
+        real = Path.stat
+        with mock.patch.object(Path, "stat", lambda path, **more: mock.Mock(wraps=real(path, **more), st_dev=1, st_mode=real(path, **more).st_mode) if path.name == "build" else real(path, **more)):
+            self.assertIn("build/ is a link or another disk", self.go("--out", "build/new")[1])
 
     def test_a_bad_file_is_refused_by_every_command(self):
         sound = original("silk-dark")

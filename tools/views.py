@@ -17,15 +17,13 @@ not fill the screen the desktop chooses the colour, so that is not measured.
 """
 import argparse
 import json
-import re
-import secrets
 import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, suppress
 from io import BytesIO
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import numpy
 from PIL import Image, ImageChops
@@ -43,7 +41,7 @@ LIGHT = numpy.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 LABELS = {"#FFFFFF": "white", "#1B1B1B": "dark"}
 SMALLEST = 32     # pixels on a side, for the surface
 LIMITS = {"blocks": 1.8, "a seam": 3.5, "steps": 0.006}
-HALF = ".views-making"     # a file beside build/ with the name of the folder that is being made, written before there is one
+STAGING = "build/.staging"     # where a folder is made; only this tool uses it, and each run empties it first
 SHOWN = 256     # pixels on a side, of the place of a fault that is cut out
 APART = 12     # levels of 255 between an original and the one it replaces, in the worst cell of 16 pixels
 
@@ -231,46 +229,36 @@ def measure(listed, root, read=True, shown=None):
 
 
 def under(root, place):
-    """Where a folder of this name stands. It begins with build/, written so: what is asked for, made and cleared is read here alone."""
-    if not str(place).startswith("build/"):
-        raise Refused(f"{str(place)!r} is not a file of build/")
-    return inside(root, str(place), "build")
-
-
-def clear(root):
-    """Take away the folder that a killed run left. HALF names it by 32 random digits, so it can be nobody else's; HALF goes last, so this can be killed too."""
-    half = root / HALF
-    if half.is_file():
-        name = half.read_text(errors="replace")
-        with suppress(Refused):     # one that is cut short was killed before its folder was made
-            if re.fullmatch(r"\.views-[0-9a-f]{32}", PurePosixPath(name).name) and (left := under(root, name)).is_dir():
-                shutil.rmtree(left)
-        half.unlink()
+    """Where a new folder of this name goes: under build/, which has to be a plain folder on this disk, because the folder moves there in one step."""
+    build, staging = root / "build", root / STAGING
+    if build.is_symlink() or build.exists() and build.stat().st_dev != root.stat().st_dev:
+        raise Refused("build/ is a link or another disk: make it a plain folder")
+    there = inside(root, str(place), "build")
+    if there == build.resolve() or there.is_relative_to(staging.resolve()):
+        raise Refused(f"{place} is this tool's own place; name a folder under build/")
+    if there.exists():
+        raise Refused(f"{place} exists already; name a new folder")
+    return there
 
 
 @contextmanager
 def folder(root, place):
-    """A new folder under build/, made beside its place, so on the same disk, and moved there in one step: whole or not at all."""
-    there = under(root, place)
-    if there.exists():
-        raise Refused(f"{place} exists already; name a new folder")
-    clear(root)
-    new, made = [p for p in there.parents if not p.exists()], there.parent / f".views-{secrets.token_hex(16)}"
+    """A new folder under build/, there whole or not at all: made in STAGING and moved. A run that is killed costs one more run."""
+    there, staging = under(root, place), root / STAGING
+    new = [p for p in there.parents if not p.exists()]
     try:
-        (root / HALF).write_text(str(PurePosixPath(place).parent / made.name))     # as it was asked for: build/ may be a link to another disk
+        if staging.exists():
+            shutil.rmtree(staging)
+        staging.mkdir(parents=True)
+        yield staging
         there.parent.mkdir(parents=True, exist_ok=True)
-        made.mkdir()
-        yield made
-        made.rename(there)
+        staging.rename(there)
     except BaseException:
-        with suppress(OSError):
-            clear(root)
+        shutil.rmtree(staging, ignore_errors=True)
         for one in new:     # the innermost first; one that somebody else uses by now stays
             with suppress(OSError):
                 one.rmdir()
         raise
-    with suppress(OSError):     # the folder is there; a record that stays names nothing any more, and the next run takes it away
-        (root / HALF).unlink()
 
 
 def out(listed, root, place):
@@ -397,8 +385,8 @@ def main():
     if given.faults and (given.write or given.out):
         parser.error("--faults goes with --check, --surface or --same")
     try:
-        if given.faults and under(ROOT, given.faults).exists():     # before a minute of measuring
-            raise Refused(f"{given.faults} exists already; name a new folder")
+        if given.faults:
+            under(ROOT, given.faults)     # before a minute of measuring
         shown = {} if given.faults else None
         if given.surface:
             found = []
