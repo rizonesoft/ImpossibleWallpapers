@@ -548,6 +548,9 @@ class Newest(Folder):
         code.write_text(text)
         (self.root / "release.json").write_text("{}\n")
         subprocess.run([sys.executable, "tools/readme.py", "--write"], cwd=self.root, check=True)
+        # tools/drift.py writes over a file only as git here has it
+        for words in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-qm", "all"]):
+            subprocess.run(["git", *words], cwd=self.root, check=True)
 
         def look(*words):
             done = subprocess.run([sys.executable, "tools/drift.py", "--report", "report", *words], cwd=self.root, capture_output=True, text=True)
