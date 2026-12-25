@@ -1,0 +1,111 @@
+{
+  "ref": "D01 T01 \u00a77",
+  "title": "Origami, folded planes of one sheet",
+  "implementation_sha": "cb0fef558735fdbc507d40610d9e3ba355d2e263",
+  "date": "2026-12-25",
+  "reviews": [
+    {
+      "round": 1,
+      "report": "docs/reviews/01-wallpapers/D01-T01-s7.md",
+      "verdict": "fixed",
+      "writer_model": "claude-opus-5-6"
+    }
+  ],
+  "checks": [
+    "tools/cuts.py -> 78 pictures match",
+    "tools/views.py --check -> 14 pictures in 17 views, 4 tall ones on 3 phones",
+    "unittest tests.test_wallpapers tests.test_drawing tests.test_release -> 76 tests OK",
+    "tools/common/browser/all.sh build/site on cb0fef5 -> 7 pages, chromium, firefox, webkit: all right"
+  ],
+  "completion": {
+    "report": "docs/reviews/01-wallpapers/D01-T01-s7.md",
+    "verdict": "reconciled",
+    "candidate": "cb0fef558735fdbc507d40610d9e3ba355d2e263",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "filed": [],
+    "writer_model": "claude-opus-5-6"
+  },
+  "rounds_spent": 1,
+  "round_cap": 33,
+  "plan": {
+    "report": "docs/reviews/01-wallpapers/D01-T01-s7.md",
+    "candidate": "68ac6052f1d52b9dbe89b75611d6f1f69fc1ad52",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "lenses": [
+      "plan"
+    ],
+    "writer_model": "claude-opus-5-6"
+  },
+  "schedule_sha": "68ac6052f1d52b9dbe89b75611d6f1f69fc1ad52",
+  "schedule": {
+    "policy": "three-pass",
+    "pass_cap": 33,
+    "blocking": [
+      "P1",
+      "P2"
+    ],
+    "finding_classes": true,
+    "recurrence_cap": 3,
+    "replan_cap": 2,
+    "threat_model": true,
+    "plan": {
+      "effort": "medium",
+      "lenses": [
+        "plan"
+      ]
+    },
+    "rounds": [
+      {
+        "effort": "medium",
+        "lenses": [
+          "adversarial",
+          "integration",
+          "source-defect",
+          "consistency",
+          "quality",
+          "optimization",
+          "design"
+        ]
+      }
+    ],
+    "completion": {
+      "effort": "low",
+      "lenses": [
+        "plan-delivery",
+        "record",
+        "excellence"
+      ]
+    },
+    "reconciliation": {
+      "effort": "low",
+      "lenses": [
+        "adversarial",
+        "integration",
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "lenses": {
+      "thread-safety": "Which state is reached from two threads (UI, worker, callback, timer) without one lock or atomic owning it, and which lock order, wait, cancellation or teardown can deadlock or run after its owner is gone?",
+      "memory-safety": "Which pointer, reference, view, handle or iterator can outlive what it refers to, and which size, index or cast is trusted unchecked?"
+    }
+  },
+  "passes_spent": 5,
+  "pass_cap": 33,
+  "writer_model": "claude-opus-5-6",
+  "reconciliations": [
+    {
+      "run": "2026-12-25T19:59:51Z",
+      "candidate": "020dcfbc6f2bedbfe116c2571e2454059212002b",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-25T20:19:54Z",
+      "candidate": "cb0fef558735fdbc507d40610d9e3ba355d2e263",
+      "writer_model": "claude-opus-5-6"
+    }
+  ]
+}

@@ -39,7 +39,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 4 | §4 | Room for originals at 4K, and tools that compare and show | §3 | [x] |
 | 5 | §5 | Room for tall pictures, made for phones | §4 | [x] |
 | 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [x] |
-| 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [ ] |
+| 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [x] |
 | 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [ ] |
 | 9 | §9 | Pictures that follow the day | §4 | [ ] |
 | 10 | §10 | Page of its own for every design | §5, §9 | [ ] |
@@ -263,9 +263,12 @@ One sheet of paper folded into large planes, warm white by day and graphite by n
 - [x] Add it to `manifest.json` with `"phone": true`, its colours and its focus, and make its sizes with `tools/cuts.py --write`. Done when: `python3 tools/cuts.py` exits 0; the laptop and the tablet cut keep the place where the folds meet; the website offers the originals at 3840 x 2160, the cut at 2560 x 1440 and the tall ones; no other design changes a byte; `README.md` counts Origami and shows it; and the browser check, on a website built for it, finds the phone of every design right, Origami with its tall pictures. Seven tiles stand in two rows, four and three, at 390 and 1280 pixels, until Lumen (§8) fills the second. The browser check measures that at both widths: the tiles of each row, no tile and no name cut off, none outside the page. Cheaper substitute: files without a row.
 - [x] Look at it in all views of `tools/views.py --out`, and measure its labels. Done when: `docs/quality.md` holds the label and its contrast for both lights and says what the look found, also under the icons and the open window of the website's desktop in both lights: the shapes do not compete with the labels, and `docs/sizes.md` says which design has a 4K original and tall pictures, and how to draw it again. Cheaper substitute: the whole picture alone.
 - [x] Show it on the existing private page "Impossible Wallpapers progress": first, large, by day and by night, with the commit that brought its files, which is pushed first, and every older entry kept. Done when: the page, read back, has both pictures first and at the full width of the page, that commit, and every entry that it had before, by a list made before and after, and is private. Cheaper substitute: a file that the operator has to find.
-- [ ] Commit: `wallpapers: Origami, for the day and for the night`
+- [x] Commit: `wallpapers: Origami, for the day and for the night`
 
 **Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --check` exit 0, `python3 -m unittest tests.test_wallpapers tests.test_drawing tests.test_release` exits 0 and fails when one of the new files is changed, and `python3 tools/website.py --out build/site`, into a folder that was not there, and `tools/common/browser/all.sh build/site` exit 0.
+
+> **Verified:** 2026-12-25 | §7 | cb0fef558735fdbc507d40610d9e3ba355d2e263
+> **Review:** `docs/reviews/d01-t01-s7.json`
 
 ## 8. Lumen, the impossible logo as light
 
