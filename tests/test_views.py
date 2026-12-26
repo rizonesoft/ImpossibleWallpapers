@@ -512,7 +512,10 @@ class Written(Folder):
         patch = git("diff", "--cached", "--binary")
         git("reset", "-q", "--hard")
         self.assertEqual([p.read_bytes() for p in both], old)
-        git("apply", input=patch)
+        git("apply", "--cached", input=patch)
+        subprocess.run([sys.executable, "-B", "tools/common/repairs.py"], cwd=self.root, input=git("diff", "--cached", "--raw", "-z", "--no-renames"), capture_output=True, check=True)
+        git("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-qm", "repair")
+        git("reset", "-q", "--hard")
         self.assertEqual(look(), (0, "in step"))
         self.assertTrue(all(p.read_bytes() != was for p, was in zip(both, right)))
 
