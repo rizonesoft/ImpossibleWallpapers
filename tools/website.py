@@ -54,6 +54,7 @@ def build(site):
     screen = lambda kind, cut, label: (f'<figure><div class="s {kind}">' + "".join(
         f'<img src="/{first[mode].get(cut, first[mode]["tablet"])["path"]}" alt="" data-mode="{mode}" data-cut="{cut}" loading="lazy" style="object-position:{"50% 50%" if cut == "phone" else "{}% {}%".format(*first["focus"])}">' for mode in ("light", "dark"))
         + f"</div><figcaption>{label}</figcaption></figure>")
+    now = json.loads((root / "release.json").read_bytes())     # {} before the first release
     cards = []
     for p in pairs:
         size = lambda name, mode: "{} x {}".format(*p[mode][name]["size"])
@@ -62,12 +63,14 @@ def build(site):
         two = "".join(f'<a href="/{p[mode]["master"]["path"]}" aria-label="{escape(p["title"])} for the {day}, over the whole screen"><img src="/{p[mode]["tablet"]["path"]}" alt="" width="1920" height="1440" loading="lazy"></a>'
                       for mode, day in (("light", "day"), ("dark", "night")))
         dots = "".join(f'<li style="background:{c}" title="{c}"><span class="sr">{c}</span></li>' for c in p["colours"])
-        cards.append(f'<article class="design" id="{p["id"]}"><div class="two">{two}</div><div><h3>{escape(p["title"])}</h3><p>{escape(p["line"])} {escape(p["about"])}</p><ul class="dots" aria-label="Colours">{dots}</ul><div class="sizes">{rows}</div></div></article>')
+        given = now.get("packs", {}).get(p["id"], {})     # what the newest public release has
+        packs = ('<div class="packs"><span><b>Day and night in one</b> <a href="/docs/use/#how-do-i-change-it-with-the-time-of-day">how it works</a></span>' + "".join(
+            f'<a href="{escape(given[kind]["address"])}" aria-label="{escape(p["title"])} for {system}, day and night in one file, {given[kind]["size"] / 1e6:.0f} MB">{system} <small>{given[kind]["size"] / 1e6:.0f} MB</small></a>' for kind, system in (("windows", "Windows"), ("mac", "Mac"), ("gnome", "GNOME"))) + "</div>") if given else ""
+        cards.append(f'<article class="design" id="{p["id"]}"><div class="two">{two}</div><div><h3>{escape(p["title"])}</h3><p>{escape(p["line"])} {escape(p["about"])}</p><ul class="dots" aria-label="Colours">{dots}</ul><div class="sizes">{rows}</div>{packs}</div></article>')
     count = number(len(pairs))
     links = "".join(f'<a href="/{first[mode].get("phone", first[mode]["tablet"])["path"]}" download="{first["id"]}-{mode}-phone.jpg" data-mode="{mode}" aria-label="{escape(first["title"])} for phones, {day.lower()}">{day}</a>' for mode, day in (("light", "Day"), ("dark", "Night")))
     phone = (f'Phone<span id="wide"{" hidden" if first.get("phone") else ""}>, the middle of the tablet picture</span>'
              f'<span id="tall"{"" if first.get("phone") else " hidden"}>, {listed["phone"][0]} x {listed["phone"][1]} {links}</span>')
-    now = json.loads((root / "release.json").read_bytes())     # {} before the first release
     release = (f'<p id="release"><a href="{escape(now["archive"])}">Version {escape(now["version"])} of all originals</a> ({now["size"] / 1e6:.0f} MB, <time>{escape(now["date"])}</time>) never changes: '
                f'<a href="{escape(now["sums"])}">its checksums</a> (<a href="/docs/use/#how-do-i-check-a-download">how to check</a>), and <a href="{escape(now["address"])}">an archive for each design</a>.</p>') if now else ""
     few = -(-len(pairs) // 2)     # the tiles stand in one row, or in two on a phone and when they are many

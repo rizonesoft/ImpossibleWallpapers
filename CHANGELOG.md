@@ -2,6 +2,17 @@
 
 A picture that is replaced, added or taken away gets a line here. Each version is [a release](https://github.com/rizonesoft/ImpossibleWallpapers/releases) with its archives and checksums.
 
+## 1.2.0 (2026-12-26)
+
+Each design now comes as one file for your system, and the picture changes with the light or dark appearance. No picture changed.
+
+- **Windows 11:** a ZIP with a small program that waits for the change and brings your old wallpaper back when you take it away, and a theme for each light.
+- **Mac:** one `.heic` with both pictures.
+- **GNOME:** a ZIP that puts the design into the list of Settings, for the light and the dark style.
+- GitHub signs where each file of a release was built, and `gh attestation verify` checks it.
+
+[How do I use them?](https://wallpapers.impossibleos.co/docs/use/#how-do-i-change-it-with-the-time-of-day)
+
 ## 1.1.0 (2026-12-26)
 
 Three new designs, the first at 4K and the first with pictures made for phones. The first five are unchanged, byte for byte.

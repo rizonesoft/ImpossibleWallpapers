@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 
 import cuts
+import packs
 from common import drift
 from common.shell import ROOT, Refused, archive, commit_of, digest, facts, inside, slug
 
@@ -78,8 +79,8 @@ def current(root, tag=None):
     return newest
 
 
-def contents(root):
-    """(version, {name: bytes}) of every file of the release of this commit: all originals in one archive, and one for each design with every size."""
+def contents(root, macs=None):
+    """(version, {name: bytes}) of every file of the release of this commit: all originals in one archive, one for each design with every size, and the packs. "macs" has the .heic files that a run made before: they are looked at, not made again, because no two makers write the same bytes."""
     version, _, notes = current(root)
     listed = cuts.read(root)
     if found := cuts.faults(listed, root):
@@ -90,6 +91,7 @@ def contents(root):
     files[f"impossible-wallpapers-{version}.zip"] = archive(licence | {named(r): bytes_of(r) for p in listed["pairs"] for mode in ("light", "dark") for r in (p[mode][name] for name in cuts.originals(p, mode))})
     for pair in listed["pairs"]:
         files[f"impossible-wallpapers-{slug(pair['id'])}-{version}.zip"] = archive(licence | {named(r): bytes_of(r) for mode in ("light", "dark") for r in pair[mode].values()})
+    files |= packs.make(root, listed, version, macs)
     files[SUMS] = "".join(f"{digest(files[name])}  {name}\n" for name in sorted(files)).encode()
     files[NOTES] = (notes + "\n").encode()
     return version, files
@@ -194,7 +196,7 @@ def publish(root, tag, folder, hub, commit):
     version, _, notes = current(root, tag)
     title = f"Impossible Wallpapers {version}"
     built = {p.name: p.read_bytes() for p in folder.iterdir()}
-    if built != contents(root)[1]:
+    if built != contents(root, {name: content for name, content in built.items() if name.endswith(".heic")})[1]:
         raise Refused(f"{folder} is not what --out makes of this commit")
     del built[NOTES]     # it is the text of the release
 
@@ -268,7 +270,7 @@ def newest(repository, tries=4):
         date = datetime.datetime.strptime(best["published_at"], "%Y-%m-%dT%H:%M:%SZ").date().isoformat()
         version, tag = best["tag_name"][1:], best["tag_name"]
         # Only a release that is whole is named: from the list of its files the very bytes of SHA256SUMS are made as contents() writes them, and they have to be the ones that are there.
-        archive_, whole = re.compile(rf"impossible-wallpapers-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?{re.escape(version)}\.zip"), re.compile("sha256:([0-9a-f]{64})")
+        archive_, whole = re.compile(rf"impossible-wallpapers-(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?{re.escape(version)}\.(?:zip|heic)"), re.compile("sha256:([0-9a-f]{64})")
         if len({a["name"] for a in best["assets"]}) != len(best["assets"]) or any(a["state"] != "uploaded" or type(a["size"]) is not int or a["size"] < 1 or not whole.fullmatch(a["digest"]) for a in best["assets"]):
             raise ValueError
         (sums,), archives = [a for a in best["assets"] if a["name"] == SUMS], sorted((a for a in best["assets"] if a["name"] != SUMS), key=lambda a: a["name"])
@@ -276,13 +278,19 @@ def newest(repository, tries=4):
         lines = "".join(f"{whole.fullmatch(a['digest'])[1]}  {a['name']}\n" for a in archives).encode()
         if len(archives) < 2 or not all(archive_.fullmatch(a["name"]) for a in archives) or (sums["size"], sums["digest"]) != (len(lines), "sha256:" + digest(lines)):
             raise ValueError
+        held = {}
+        for one in archives:
+            if said := packs.NAME.fullmatch(one["name"]):
+                held.setdefault(said["design"], {})[said["kind"]] = {"address": f"https://github.com/{repository}/releases/download/{tag}/{one['name']}", "size": one["size"]}
+        if any(set(kinds) != set(packs.KINDS) for kinds in held.values()):
+            raise ValueError
         address = sums["url"]
         if ask(address, take="application/octet-stream") != lines:
             raise ValueError
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, Refused) as error:
         raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
     home = f"https://github.com/{repository}/releases"
-    return {"version": version, "date": date, "address": f"{home}/tag/{tag}", "archive": f"{home}/download/{tag}/impossible-wallpapers-{version}.zip", "size": size, "sums": f"{home}/download/{tag}/{SUMS}"}
+    return {"version": version, "date": date, "address": f"{home}/tag/{tag}", "archive": f"{home}/download/{tag}/impossible-wallpapers-{version}.zip", "size": size, "sums": f"{home}/download/{tag}/{SUMS}"} | ({"packs": held} if held else {})
 
 
 def renew(root, write):

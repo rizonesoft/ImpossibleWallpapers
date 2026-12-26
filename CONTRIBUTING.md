@@ -24,7 +24,7 @@ python3 -m http.server --directory build/site
 
 ## How do I make a release?
 
-A picture that is replaced, added or taken away gets a release: an archive with all originals, one for each design with every size, and checksums.
+A picture that is replaced, added or taken away gets a release: an archive with all originals, one for each design with every size, a file for each system that changes with the day, and checksums.
 
 1. Raise `version` in [`family.json`](family.json), and write what changed at the top of [`CHANGELOG.md`](CHANGELOG.md).
 2. Look at it: `python3 tools/release.py --check` and `python3 tools/release.py --out build/release`.
@@ -35,7 +35,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-GitHub then checks the tag, tests its commit, unpacks the archives on Windows, Mac and Linux, puts them into a draft, reads every file back and only then makes the release public. The website and the README name it a few minutes later; `gh workflow run drift.yml` looks at once.
+GitHub then checks the tag, tests its commit, unpacks the archives on Windows, Mac and Linux, uses the files that change with the day on each system, signs where they come from, puts them into a draft, reads every file back and only then makes the release public. The website and the README name it a few minutes later; `gh workflow run drift.yml` looks at once.
 
 **What do I do when it fails?** Look at [the releases](https://github.com/rizonesoft/ImpossibleWallpapers/releases) first.
 

@@ -1,0 +1,120 @@
+name: Systems
+
+# The packs that change with the day, used on Windows, macOS and GNOME as docs/use.md says. release.yml calls this with the files it
+# is about to publish, and publishes nothing before it is green. A push that changes a pack makes files of its own.
+on:
+  push:
+    branches: [main]
+    paths: ["install/**", "tools/packs.py", "tests/gnome*", "tests/mac.sh", "tests/windows*", ".github/workflows/systems.yml"]
+  workflow_dispatch:
+  workflow_call:     # by a release, which has made the files already, as "release"
+    inputs:
+      commit:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !inputs.commit }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python3 -m pip install --quiet -r requirements.txt
+      - run: python3 tools/release.py --out build/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: build/release
+          if-no-files-found: error
+          overwrite: true     # the run is started again
+
+  windows:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: windows-2025     # the build of Windows 11 24H2
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build/release
+      - name: On a branch of the registry
+        shell: cmd     # the PowerShell of Windows, without the modules of another one
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows.ps1
+      - name: On the desktop
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_desktop.ps1 -Release build/release -Out build/seen
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: seen-windows
+          path: build/seen
+          overwrite: true
+
+  # macOS 15 takes the file and its mark, but a program cannot choose "Automatic" there, so only the newest is asked to change.
+  mac:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build/release
+      - run: bash tests/mac.sh build/release build/seen
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: seen-${{ matrix.os }}
+          path: build/seen
+          overwrite: true
+
+  gnome:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["24.04", "26.04"]     # GNOME 46 and the newest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build/release
+      - run: docker build --quiet --build-arg SYSTEM=ubuntu:${{ matrix.system }} --tag gnome --file tests/gnome.Dockerfile tests
+      - run: mkdir -p build/seen && docker run --rm --volume "$PWD:/it:ro" --volume "$PWD/build/release:/release:ro" --volume "$PWD/build/seen:/out" gnome bash /it/tests/gnome.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: seen-gnome-${{ matrix.system }}
+          path: build/seen
+          overwrite: true

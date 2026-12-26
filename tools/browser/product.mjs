@@ -255,6 +255,28 @@ export default async function ({browser, engine, address, say, note}) {
   const still = await plain.newPage();
   await still.goto(address, {waitUntil: 'load'});
   if (await still.locator('.sizes a[download]:visible').count() !== ids.flatMap(i => [walls[i].light, walls[i].dark]).flatMap(Object.keys).filter(size => size !== '640').length || await still.locator('.two a[href$=".jpg"]:visible').count() !== 2 * ids.length) say(`${engine}: a download is missing without scripts`);
+  // The files that change with the day: each is a link of its own design, named with its system and size, at both widths and in both lights, by keyboard.
+  const given = newest.packs ?? {}, systems = {windows: 'Windows', mac: 'Mac', gnome: 'GNOME'};
+  for (const [width, colorScheme] of [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']]) {
+    const small = await browser.newContext({javaScriptEnabled: false, viewport: {width, height: 900}, colorScheme}), page = await small.newPage();
+    await page.goto(address, {waitUntil: 'load'});
+    const rows = await page.locator('.packs').count(), where = `${engine}: at ${width}, ${colorScheme}`;
+    if (Object.keys(given).length && rows !== ids.filter(i => given[i]).length) say(`${where}, ${rows} designs offer a file that changes with the day`);
+    for (const id of ids) {
+      const links = page.locator(`#${id} .packs > a`), count = await links.count();
+      if (count && count !== 3) say(`${where}, ${id} offers ${count} systems`);
+      for (let n = 0; n < count; n++) {
+        const link = links.nth(n), kind = Object.keys(systems)[n];
+        await link.focus();
+        const has = await link.evaluate(a => { const b = a.getBoundingClientRect(), on = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return {href: a.href, name: a.getAttribute('aria-label'), text: a.innerText.replace(/\s+/g, ' ').trim(), high: b.height, inside: b.left >= 0 && b.right <= innerWidth, seen: a.contains(on), line: getComputedStyle(a).outlineStyle !== 'none' && document.activeElement === a}; });
+        const size = has.text.match(/^(\S+) (\d+ MB)$/);
+        if (size?.[1] !== systems[kind] || has.name !== `${walls[id].title} for ${systems[kind]}, day and night in one file, ${size[2]}`) say(`${where}, ${id} for ${kind} is called "${has.text}" and "${has.name}"`);
+        if (!has.href.includes(`/impossible-wallpapers-${id}-${kind}-`) || given[id] && has.href !== given[id][kind].address) say(`${where}, ${id} for ${kind} leads to ${has.href}`);
+        if (has.high < 32 || !has.inside || !has.seen || !has.line) say(`${where}, ${id} for ${kind} cannot be reached: ${JSON.stringify(has)}`);
+      }
+    }
+    await small.close();
+  }
   const idle = await still.locator('main button:visible, main input:visible').count();
   if (idle) say(`${engine}: ${idle} controls do nothing without scripts`);
   for (const path of ['/', '/docs/', '/docs/use/', '/docs/designs/', '/docs/sizes/', '/docs/quality/', '/404.html']) {

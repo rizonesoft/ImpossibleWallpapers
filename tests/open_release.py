@@ -1,4 +1,5 @@
 """Opens every archive of a release with the program the system has for it, and compares what comes out with manifest.json.
+The packs that change with the day are used on their systems by systems.yml; here each holds the right pictures and is listed.
 
     python tests/open_release.py build/release
 
@@ -25,19 +26,29 @@ def look(folder, way):
     version = json.loads((ROOT / "family.json").read_bytes())["version"]
     want = {f"impossible-wallpapers-{version}.zip": held(pair[mode][kind] for pair in listed["pairs"] for mode in ("light", "dark") for kind in ("master", "phone") if kind in pair[mode])}
     want |= {f"impossible-wallpapers-{pair['id']}-{version}.zip": held(row for mode in ("light", "dark") for row in pair[mode].values()) for pair in listed["pairs"]}
+    given = {}     # what a pack holds beside the pictures: a digest, or None for a file that systems.yml looks at
+    for pair in listed["pairs"]:
+        two, start = held(pair[mode]["master"] for mode in ("light", "dark")), f"impossible-wallpapers-{pair['id']}"
+        given[f"{start}-gnome-{version}.zip"] = two | {"how.txt": None, "gnome.sh": digest(ROOT / "install/gnome.sh")}
+        given[f"{start}-windows-{version}.zip"] = two | {"how.txt": None, "windows.ps1": digest(ROOT / "install/windows.ps1")} | {f"{pair['id']}-{mode}.themepack": None for mode in ("light", "dark")}
+    want |= given
+    macs = {f"impossible-wallpapers-{pair['id']}-mac-{version}.heic" for pair in listed["pairs"]}
     # PowerShell 7 hands its modules down, and the PowerShell of Windows cannot open an archive with those. Nobody else sets this.
     env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     sums = dict(reversed(line.split("  ")) for line in (folder / "SHA256SUMS").read_text().splitlines())
-    assert {p.name for p in folder.glob("*.zip")} == set(sums) == set(want), "these are not the archives of this version, or SHA256SUMS does not name them"
+    assert {p.name for p in folder.iterdir()} - {"SHA256SUMS", "notes.md"} == set(sums) == set(want) | macs, "these are not the archives of this version, or SHA256SUMS does not name them"
     for archive, said in sums.items():
         assert digest(folder / archive) == said, f"{archive} has another digest"
+        if archive in macs:
+            continue
         with tempfile.TemporaryDirectory() as place:
             to = Path(place).resolve() / "out"
             subprocess.run([str(w) for w in way((folder / archive).resolve(), to)], check=True, env=env)
             files = [p for p in to.rglob("*") if p.is_file()]
             out = {p.relative_to(to).as_posix(): digest(p) for p in files}
-            assert out == want[archive], f"{archive} does not hold what the manifest says: {sorted(out.items() ^ want[archive].items())}"
-    return f"{len(sums)} archives, {sum(len(w) - 1 for w in want.values())} pictures: all right"
+            out |= {name: None for name, said in want[archive].items() if said is None and name in out}
+            assert out == want[archive], f"{archive} does not hold what the manifest says: {sorted(map(str, out.items() ^ want[archive].items()))}"
+    return f"{len(sums)} archives, {sum(n.endswith(".jpg") for w in want.values() for n in w)} pictures: all right"
 
 
 if __name__ == "__main__":

@@ -42,24 +42,64 @@ sha256sum -c --ignore-missing SHA256SUMS
 
 ## How do I set one on Linux?
 
-GNOME holds one picture for light and one for dark, which is what a pair is made for:
-
-```
-gsettings set org.gnome.desktop.background picture-uri "file://$HOME/Pictures/vesper-light.jpg"
-gsettings set org.gnome.desktop.background picture-uri-dark "file://$HOME/Pictures/vesper-dark.jpg"
-```
+In GNOME, open Settings, Appearance, press "Add Picture" and choose it. GNOME can hold one picture for light and one for dark: [use the file for GNOME](#how-do-i-change-it-with-the-time-of-day).
 
 In KDE Plasma, right-click the desktop, choose "Configure Desktop and Wallpaper" and add the picture.
 
 ## How do I change it with the time of day?
 
-GNOME does it with the two lines above when the appearance changes. Windows has no setting for it. A scheduled task that runs this in PowerShell at a time you choose sets a picture:
+Take the file for your system: it stands beside each design on [the website](https://wallpapers.impossibleos.co/), under "Day and night in one". The picture then changes together with the light or dark appearance of the system. None of them needs an administrator.
+
+### Windows 11
+
+1. Open the ZIP, press "Extract all", and open the folder `impossible-wallpapers-...` that it made.
+2. Right-click an empty place in the folder, choose "Open in Terminal", and run:
 
 ```
-$path = "$env:USERPROFILE\Pictures\vesper-dark.jpg"
-Add-Type -Name Desk -Namespace Wall -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int a, int b, string c, int d);'
-[Wall.Desk]::SystemParametersInfo(20, 0, $path, 3)
+powershell -ExecutionPolicy Bypass -File windows.ps1
 ```
+
+It says which design is your wallpaper. From now on the picture changes when you choose Light or Dark in Settings, Personalization, Colors, or when a program does that for you. Windows itself has no clock for it.
+
+**To another design:** do the same with its ZIP. **Back:** run the line again with `-Remove` at its end. The wallpaper you had before comes back, and nothing stays.
+
+What it does: it keeps the two pictures and itself in `%LOCALAPPDATA%\Impossible Wallpapers`, and starts with Windows. It waits until Windows tells it about a change, and holds about 100 MB of memory while it waits. When you choose another wallpaper yourself, that one stays.
+
+- **"Your background is a slide show, Spotlight or a picture for each screen":** those are not one file, so they could not come back. Choose one picture first, or add `-Force`.
+- **"Unpack the whole archive first":** the terminal is in the ZIP and not in the folder that "Extract all" made.
+- **It stopped half way:** run it again, or run it with `-Remove`. Both end well.
+
+**Only one light:** open `...-light.themepack` or `...-dark.themepack` in the same folder. It is an ordinary theme of Windows and also sets the colour. Save your own theme first, in Settings, Personalization, Themes, "Save", and choose it there again to go back.
+
+### Mac
+
+1. Put the `.heic` into your Pictures folder, and leave it there.
+2. Open System Settings, Wallpaper, press "Add Photo", and choose it.
+3. If a menu beside the picture offers "Automatic", choose that.
+
+The picture changes with Light and Dark in System Settings, Appearance, where "Auto" follows the sun. **Back:** choose your earlier wallpaper in the same window, then delete the file.
+
+We tried it on macOS 26, which changes the picture without step 3. On macOS 15 we saw that it reads both pictures, and that a program cannot choose "Automatic" for you, also not for a picture of Apple; the menu itself we have not tried.
+
+### GNOME
+
+GNOME 46 and newer, such as Ubuntu 24.04. Unpack the ZIP, open a terminal in its folder, and run:
+
+```
+sh gnome.sh
+```
+
+The background changes with the style in Settings, Appearance, and the design stands there in the list. **To another design:** do the same with its ZIP, or choose it in the list. **Back:** `sh gnome.sh --remove`. Both backgrounds from before come back, and nothing stays.
+
+## How do I know that a file comes from here?
+
+GitHub signs where each file of a release was built, from version 1.2.0 on. With [its program](https://cli.github.com/), in the folder of the file:
+
+```
+gh attestation verify impossible-wallpapers-lumen-windows-1.2.0.zip --repo rizonesoft/ImpossibleWallpapers
+```
+
+It ends with "Verification succeeded" for a file that our release made, and with an error for every other one.
 
 ## How does a program find them?
 

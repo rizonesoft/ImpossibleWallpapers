@@ -1,5 +1,6 @@
-"""A website of this repository in which one design has tall pictures: python3 tests/tall_site.py build/tall, then
-tools/common/browser/all.sh build/tall. The page of today shows that branch only once a design has them."""
+"""A website of this repository in which one design more has tall pictures, and each has the files that change with the day: python3 tests/tall_site.py build/tall, then
+tools/common/browser/all.sh build/tall. The page of today shows those only once a design, and a release, has them."""
+import json
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,9 @@ def main(out):
         (copy / "wallpapers/phone").mkdir(exist_ok=True)
         for mode, colour in (("light", "#E8D8F0"), ("dark", "#2A1038")):
             Image.new("RGB", (1440, 3120), colour).save(copy / f"wallpapers/phone/{NAME}-{mode}.jpg", quality=90)
+        now, start = json.loads((copy / "release.json").read_text()), "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v0.0.0/impossible-wallpapers"
+        packs = {pair["id"]: {kind: {"address": f"{start}-{pair['id']}-{kind}-0.0.0.{end}", "size": size} for kind, end, size in (("windows", "zip", 7_300_000), ("mac", "heic", 5_700_000), ("gnome", "zip", 13_600_000))} for pair in json.loads(text)["pairs"]}
+        (copy / "release.json").write_text(json.dumps({"packs": packs} | now))
         for words in (["tools/cuts.py", "--write"], ["tools/website.py", "--out", str(out.resolve())]):
             subprocess.run([sys.executable, *words], cwd=copy, check=True)
 

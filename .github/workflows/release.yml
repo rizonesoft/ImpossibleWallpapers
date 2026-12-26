@@ -1,7 +1,7 @@
 name: Release
 
 # A pushed tag v1.0.0 becomes a release: the tag is checked, its commit tested, the archives built and opened on each system, put into a draft,
-# read back and only then made public. Then drift.yml, which starts when this ends, writes release.json, so the page and
+# read back and only then made public. The packs are used on Windows, macOS and GNOME before that, and GitHub signs where each file comes from. Then drift.yml, which starts when this ends, writes release.json, so the page and
 # the README name only what is public. CONTRIBUTING.md says how to make one and what to do when it fails.
 on:
   push:
@@ -87,12 +87,20 @@ jobs:
           path: build/release
       - run: python tests/open_release.py build/release
 
+  systems:
+    needs: build
+    uses: ./.github/workflows/systems.yml
+    with:
+      commit: ${{ github.sha }}
+
   publish:
-    needs: [tests, open]
+    needs: [tests, open, systems]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write         # signs as this workflow, without a key of our own
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -107,6 +115,12 @@ jobs:
         with:
           name: release
           path: build/release
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            build/release/*.zip
+            build/release/*.heic
+            build/release/SHA256SUMS
       - name: A draft, read back, then public
         env:
           GH_TOKEN: ${{ github.token }}

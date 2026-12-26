@@ -16,6 +16,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import packs
 import release
 from common import repairs
 from common import drift
@@ -23,8 +24,17 @@ from common.shell import Refused, digest
 
 LISTED = json.loads((ROOT / "manifest.json").read_bytes())
 SOME = json.loads((ROOT / "manifest.json").read_bytes())["pairs"][0]["id"]     # a design that is there
+TITLE = next(p["title"] for p in json.loads((ROOT / "manifest.json").read_bytes())["pairs"] if p["id"] == SOME)
 HERE, OTHER, ADDRESS = "a" * 40, "b" * 40, "https://github.com/rizonesoft/ImpossibleWallpapers/releases/tag/v1.0.0"
 NOTES = "## 1.10.0 (2027-01-31)\n\nMore.\n\n## 1.9.0 (2027-01-30)\n\nLess.\n\n## 1.0.0 (2026-12-24)\n\nFirst.\n"
+
+
+def setUpModule():
+    """A .heic takes long to make, and tests/test_packs.py makes real ones. Here each is a short text of the pair it is for."""
+    for name, does in (("mac", lambda pair: b"both of " + digest(pair["light"] + pair["dark"]).encode()), ("look", lambda heic, pair: None if heic == packs.mac(pair) else "it is another file")):
+        change = mock.patch.object(packs, name, does)
+        change.start()
+        unittest.addModuleCleanup(change.stop)
 
 
 class Folder(unittest.TestCase):
@@ -93,8 +103,9 @@ class Archives(Folder):
         designs = {p["id"]: p for p in LISTED["pairs"]}
         zips = {f"impossible-wallpapers-{version}.zip": {f"{i}-{m}{'' if n == 'master' else '-' + n}.jpg": p[m][n]["sha256"] for i, p in designs.items() for m in ("light", "dark") for n in ("master", "phone") if n in p[m]}}
         zips |= {f"impossible-wallpapers-{i}-{version}.zip": {f"{i}-{m}{'' if n == 'master' else '-' + n}.jpg": p[m][n]["sha256"] for m in ("light", "dark") for n in p[m]} for i, p in designs.items()}
-        self.assertEqual(one.keys(), zips.keys() | {"SHA256SUMS", "notes.md"})
-        self.assertEqual(one["SHA256SUMS"].decode().splitlines(), [f"{digest(one[n])}  {n}" for n in sorted(zips)])
+        extra = {packs.name(i, kind, version) for i in designs for kind in packs.KINDS}
+        self.assertEqual(one.keys(), zips.keys() | extra | {"SHA256SUMS", "notes.md"})
+        self.assertEqual(one["SHA256SUMS"].decode().splitlines(), [f"{digest(one[n])}  {n}" for n in sorted(zips.keys() | extra)])
         for name, pictures in zips.items():
             with zipfile.ZipFile(io.BytesIO(one[name])) as opened:
                 held = {n: opened.read(n) for n in opened.namelist()}
@@ -127,7 +138,7 @@ class Archives(Folder):
         self.assertTrue(commands)
         version, _ = release.build(ROOT, self.root / "out")
         one = self.root / "out" / f"impossible-wallpapers-{version}.zip"
-        for archive in (self.root / "out").glob("*.zip"):
+        for archive in (self.root / "out").glob("impossible-*"):
             archive == one or archive.unlink()
         for command in commands:
             look = lambda: subprocess.run(command.split(), cwd=self.root / "out", capture_output=True, text=True)
@@ -432,13 +443,32 @@ class Newest(Folder):
                 got = release.newest("rizonesoft/ImpossibleWallpapers")
             self.assertEqual(got if want is not None else got["version"], want if want is not None else "1.10.0")
 
+    def with_packs(self, *names):
+        """(the answer of GitHub, its SHA256SUMS) for version 1.0.0 with these files too."""
+        entry = said("v1.0.0")
+        entry["assets"] = sorted(entry["assets"][:3] + [{"name": n, "size": 5_000_000, "state": "uploaded", "digest": "sha256:" + digest(n.encode())} for n in names], key=lambda a: a["name"])
+        lines = "".join(f"{a['digest'][7:]}  {a['name']}\n" for a in entry["assets"]).encode()
+        entry["assets"].append({"name": "SHA256SUMS", "size": len(lines), "state": "uploaded", "digest": "sha256:" + digest(lines), "url": "https://api.github.com/sums/v1.0.0"})
+        return entry, lines
+
+    def test_the_packs_of_a_release_are_named_by_design_and_system(self):
+        names = [packs.name(design, kind, "1.0.0") for design in ("silk", "vesper") for kind in packs.KINDS]
+        entry, lines = self.with_packs(*names)
+        with hub([[entry]], lines):
+            got = release.newest("rizonesoft/ImpossibleWallpapers")
+        self.assertEqual(got, self.ONE | {"packs": {d: {k: {"address": f"{self.FILES}/{packs.name(d, k, '1.0.0')}", "size": 5_000_000} for k in packs.KINDS} for d in ("silk", "vesper")}})
+        entry, lines = self.with_packs(*names[:-1])     # a system is missing for one design: nobody named this release whole
+        with hub([[entry]], lines):
+            self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+
     def test_the_page_offers_the_newest_release_or_says_nothing(self):
         import website
         from common.shell import Site
         for name in ("wallpapers", "web", "site", "docs", "tools", "identity", "requirements.txt", "manifest.json", "family.json", "LICENSE", "README.md", "release.json"):
             if (ROOT / name).exists():
                 (shutil.copytree if (ROOT / name).is_dir() else shutil.copy)(ROOT / name, self.root / name, **({"ignore": shutil.ignore_patterns("node_modules")} if (ROOT / name).is_dir() else {}))
-        for now in ({}, self.ONE):
+        files = {kind: {"address": f"{self.FILES}/{packs.name(SOME, kind, '1.0.0')}", "size": size} for kind, size in (("windows", 7_300_000), ("mac", 4_600_000), ("gnome", 3_500_000))}
+        for now in ({}, self.ONE, self.ONE | {"packs": {SOME: files, "a-design-that-went": files}}):
             (self.root / "release.json").write_text(json.dumps(now))
             site = Site(self.root, "a" * 40)
             website.build(site)
@@ -446,6 +476,10 @@ class Newest(Folder):
             links = re.findall(r'href="([^"]+)"', re.search(r'<p id="release">.*?</p>', page)[0]) if now else []
             self.assertEqual(links, [now["archive"], now["sums"], "/docs/use/#how-do-i-check-a-download", now["address"]] if now else [])
             self.assertEqual('id="release"' in page, bool(now))
+            rows = re.findall(r'<article class="design" id="([^"]+)">(?:(?!</article>).)*?<div class="packs">(.*?)</div>', page, re.S)
+            self.assertEqual([design for design, _ in rows], [SOME] if "packs" in now else [])
+            for _, row in rows:
+                self.assertEqual(re.findall(r'<a href="([^"]+)" aria-label="([^"]+)">', row), [(files[k]["address"], f"{TITLE} for {system}, day and night in one file, {size} MB") for k, system, size in (("windows", "Windows", 7), ("mac", "Mac", 5), ("gnome", "GNOME", 4))])
 
     def test_a_busy_server_is_asked_again_and_the_token_goes_nowhere_else(self):
         calls, answers = [], [500, b"<html>", json.dumps([said("v1.0.0")]).encode(), 500, sums("v1.0.0")]
@@ -585,21 +619,29 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("workflow_dispatch", head)
         self.assertIn("permissions:\n  contents: read\n", head)
         jobs = dict(re.findall(r"(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|^  # |\Z)", jobs))
-        self.assertEqual(list(jobs), ["check", "tests", "build", "open", "publish"])
+        self.assertEqual(list(jobs), ["check", "tests", "build", "open", "systems", "publish"])
         needs = {name: re.findall(r"(?m)^    needs: (.+)$", job) for name, job in jobs.items()}
-        self.assertEqual(needs, {"check": [], "tests": ["check"], "build": ["check"], "open": ["build"], "publish": ["[tests, open]"]})
-        rights = {name: re.findall(r"(?m)^      ([a-z-]+: write)$", job) for name, job in jobs.items()}
-        self.assertEqual(rights, {name: ["contents: write"] if name == "publish" else [] for name in jobs})
+        self.assertEqual(needs, {"check": [], "tests": ["check"], "build": ["check"], "open": ["build"], "systems": ["build"], "publish": ["[tests, open, systems]"]})
+        rights = {name: re.findall(r"(?m)^      ([a-z-]+: write)\b", job) for name, job in jobs.items()}
+        self.assertEqual(rights, {name: ["contents: write", "id-token: write", "attestations: write"] if name == "publish" else [] for name in jobs})
         for job in jobs.values():
             self.assertNotIn("\n    if:", "\n" + job)     # a job runs only when the one before it succeeded
             self.assertNotIn("continue-on-error", job)
             self.assertEqual(job.count("actions/checkout@"), job.count("ref: ${{ github.sha }}"))
-        for name in ("tests",):
+        for name in ("tests", "systems"):
             self.assertIn(f"    uses: ./.github/workflows/{name}.yml\n    with:\n      commit: ${{{{ github.sha }}}}\n", jobs[name])
             called = (ROOT / f".github/workflows/{name}.yml").read_text()
             self.assertRegex(called, r"\n  workflow_call:[^\n]*\n    inputs:\n      commit:\n")
             self.assertEqual(called.count("actions/checkout@"), called.count("ref: ${{ inputs.commit }}"))
             self.assertNotIn("continue-on-error", called)
+        jobs_there = dict(re.findall(r"(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|^  # |\Z)", called.split("\njobs:\n")[1]))     # of systems.yml
+        self.assertEqual(list(jobs_there), ["build", "windows", "mac", "gnome"])
+        self.assertIn("    if: ${{ !inputs.commit }}\n", jobs_there.pop("build"))     # a release hands its own files over
+        for name, job in jobs_there.items():
+            self.assertIn("    needs: build\n    if: ${{ !failure() && !cancelled() }}\n", job)
+            self.assertLess(job.index("          name: release\n          path: build/release\n"), job.index(f"tests/{name}"), name)
+            self.assertNotIn("--out", job)
+        self.assertLess(jobs["publish"].index("actions/attest@v4"), jobs["publish"].index("--publish \"$TAG\" --from"))     # what is public is signed
         self.assertIn("os: [ubuntu-latest, windows-latest, macos-latest]", jobs["open"])
         self.assertIn("merge-base --is-ancestor HEAD origin/main", jobs["check"])
         self.assertIn('--check "$TAG"', jobs["check"])
@@ -622,24 +664,36 @@ class Opened(Folder):
         release.build(ROOT, self.root / "out")
         way = lambda zip_, to: [sys.executable, "-m", "zipfile", "-e", zip_, to]
         pairs = json.loads((ROOT / "manifest.json").read_bytes())["pairs"]
-        self.assertIn(f"{len(pairs) + 1} archives, {sum(len(p[mode]) + 1 + ('phone' in p[mode]) for p in pairs for mode in ('light', 'dark'))} pictures", open_release.look(self.root / "out", way))
+        self.assertIn(f"{4 * len(pairs) + 1} archives, {sum(len(p[mode]) + 3 + ('phone' in p[mode]) for p in pairs for mode in ('light', 'dark'))} pictures", open_release.look(self.root / "out", way))
         clean = lambda zip_, to: [sys.executable, "-c", "import os, sys, zipfile; assert 'PSModulePath' not in os.environ; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", zip_, to]
         with mock.patch.dict(os.environ, PSModulePath="C:/Program Files/PowerShell/7/Modules"):     # as a step of GitHub on Windows has it
             self.assertIn("all right", open_release.look(self.root / "out", clean))
-        one = next((self.root / "out").glob(f"*-{SOME}-*.zip"))
+        one = next((self.root / "out").glob(f"*-{SOME}-[0-9]*.zip"))
         with zipfile.ZipFile(one, "a") as more:
             more.writestr("other.jpg", b"other")
         self.assertRaisesRegex(AssertionError, "has another digest", open_release.look, self.root / "out", way)
         sums = self.root / "out/SHA256SUMS"
-        sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("*.zip"))))
+        sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("impossible-*"))))
         self.assertRaisesRegex(AssertionError, "does not hold what the manifest says: .*other.jpg", open_release.look, self.root / "out", way)
+        plain = one.read_bytes()
         with zipfile.ZipFile(one) as old:     # a picture that is in another archive too is missed here
             kept = {n: old.read(n) for n in old.namelist() if n not in ("other.jpg", f"{SOME}-dark.jpg")}
         with zipfile.ZipFile(one, "w") as new:
             for name, content in kept.items():
                 new.writestr(name, content)
-        sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("*.zip"))))
+        sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("impossible-*"))))
         self.assertRaisesRegex(AssertionError, f"does not hold what the manifest says: .*{SOME}-dark.jpg", open_release.look, self.root / "out", way)
+        with zipfile.ZipFile(io.BytesIO(plain)) as old, zipfile.ZipFile(one, "w") as new:     # that one is right again
+            for name in old.namelist():
+                if name != "other.jpg":
+                    new.writestr(name, old.read(name))
+        pack = next((self.root / "out").glob(f"*-{SOME}-gnome-*.zip"))
+        with zipfile.ZipFile(io.BytesIO(pack.read_bytes())) as old, zipfile.ZipFile(pack, "w") as new:     # its two lights are changed over
+            for name in old.namelist():
+                turned = {f"{SOME}-light.jpg": f"{SOME}-dark.jpg", f"{SOME}-dark.jpg": f"{SOME}-light.jpg"}.get(name, name)
+                new.writestr(turned, old.read(name))
+        sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("impossible-*"))))
+        self.assertRaisesRegex(AssertionError, f"{pack.name} does not hold what the manifest says", open_release.look, self.root / "out", way)
 
 
 if __name__ == "__main__":
