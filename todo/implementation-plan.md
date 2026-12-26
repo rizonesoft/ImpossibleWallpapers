@@ -35,7 +35,7 @@ Sections: 7 | Checklist items: 40
 | [x]    | D01 T01 §5  | Room for tall pictures, made for phones                   | none           | 5     |
 | [x]    | D01 T01 §6  | Aurora, light over a dark horizon                         | none           | 7     |
 | [x]    | D01 T01 §7  | Origami, folded planes of one sheet                       | none           | 7     |
-| [ ]    | D01 T01 §8  | Lumen, the impossible logo as light                       | none           | 7     |
+| [x]    | D01 T01 §8  | Lumen, the impossible logo as light                       | none           | 7     |
 | [ ]    | D01 T01 §14 | Originals at 4K for the first five designs                | owner-decision | 5     |
 | [ ]    | D01 T01 §15 | Phone pictures for the first five designs                 | owner-decision | 3     |
 
@@ -56,6 +56,6 @@ Sections: 1 | Checklist items: 2
 | ------ | ----------- | ---------------------------------- | -------- | ----- |
 | [ ]    | D01 T01 §12 | Picture for shared links on GitHub | operator | 2     |
 
-Progress: 7/15 verified sections, 2 ready to run now.
+Progress: 8/15 verified sections, 1 ready to run now.
 
-Checklist: 52/94 items completed (includes Commit items).
+Checklist: 59/94 items completed (includes Commit items).
