@@ -2,6 +2,15 @@
 
 A picture that is replaced, added or taken away gets a line here. Each version is [a release](https://github.com/rizonesoft/ImpossibleWallpapers/releases) with its archives and checksums.
 
+## 1.2.2 (2026-12-27)
+
+A repair for GNOME and Windows. No picture changed, and the files for Mac work as before.
+
+- **GNOME:** when the disk becomes full in the middle of a change, both backgrounds from before stay. Until now the light one could be new and the dark one old.
+- **Windows 11:** a wallpaper of your own, in a folder that also has a `light.jpg` or a `dark.jpg`, stays in every moment when you choose it. When one of the two pictures of a design is gone, Windows now tells you so once.
+
+[How do I use them?](https://wallpapers.impossibleos.co/docs/use/#how-do-i-change-it-with-the-time-of-day)
+
 ## 1.2.1 (2026-12-26)
 
 A repair for Windows. No picture changed, and the files for Mac work as before.

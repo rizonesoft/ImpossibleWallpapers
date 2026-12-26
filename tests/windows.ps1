@@ -113,9 +113,13 @@ try {
     $one = Watch
     Start-Sleep 2; Colour 0; Start-Sleep 4
     Same 'what is shown stays, and the program too' "$((Now) -eq $day) $($one.HasExited)" 'True False'
+    Same 'it is said' (Get-ItemProperty -LiteralPath $own).Said 1
+    Set-ItemProperty -LiteralPath $desktop -Name WallpaperStyle -Value 10; Start-Sleep 3
+    Same 'once' (Get-ItemProperty -LiteralPath $own).Said 1
     Rename-Item -LiteralPath (Join-Path (Split-Path $day) 'away.jpg') -NewName 'dark.jpg'
     Colour 1; Start-Sleep 1; Colour 0; Until 'and it changes when the picture is there again' { (Shown) -eq $dark }
     Remove-Item -LiteralPath $day; Colour 1; Start-Sleep 3
+    Same 'the next one that is gone is said again' (Get-ItemProperty -LiteralPath $own).Said 2
     [void] (Run $silk); Same 'the archive makes it whole' (Test-Path -LiteralPath (Now)) $true
     [void] (Run $silk '-Remove'); Same 'and all is as before' "$(State) $(Gone)" "$before $nothing"
     Colour 1
@@ -155,6 +159,18 @@ try {
     Colour 0; Start-Sleep 2; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value "$place\dog.jpg"
     Same 'ends the program' $one.WaitForExit(20000) $true
     Same 'and stays' (Now) "$place\dog.jpg"
+    [void] (Run $slow '-Remove')
+
+    'And one of a folder with the same names, chosen while the program looks whose the wallpaper is'
+    [void] (Fresh $usual); $other = New-Item -ItemType Directory -Path (Join-Path $place 'holiday') -Force
+    foreach ($mode in 'light', 'dark') { Set-Content -LiteralPath (Join-Path $other "$mode.jpg") -Value mine -NoNewline }
+    $line = '        if (-not $now) { Remove-ItemProperty'
+    Same 'the line is found' $all_.Contains($line) $true
+    Set-Content -LiteralPath $slow -Value $all_.Replace($line, "        if ((Get-Value `$colours 'AppsUseLightTheme') -eq 0) { Start-Sleep 4 }`n$line") -NoNewline
+    [void] (Run $slow); $one = Watch; Start-Sleep 3
+    Colour 0; Start-Sleep 2; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value "$other\light.jpg"
+    Same 'ends the program' $one.WaitForExit(20000) $true
+    Same 'and stays' (Now) "$other\light.jpg"
     [void] (Run $slow '-Remove')
 
     'A program that starts while another run is at work'

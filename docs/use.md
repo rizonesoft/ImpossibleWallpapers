@@ -64,7 +64,7 @@ What it does: it keeps the two pictures and itself in a folder of its own in `%L
 - **"Your background is a slide show, Spotlight or a picture for each screen":** those are more than one file, so they could not come back. Choose one picture in Settings, Personalization, Background first.
 - **"Unpack the whole archive":** it was opened inside the ZIP, or a file is missing or damaged. Extract it again.
 - **It stopped half way:** open `Use.cmd` again, or `Remove.cmd`. Both end well.
-- **It stays light, or stays dark:** one of its two pictures is gone or held by another program. What is shown stays. Open `Use.cmd` again.
+- **It stays light, or stays dark:** one of its two pictures is gone or held by another program. What is shown stays, and Windows tells you once. Open `Use.cmd` again.
 - **You would rather type:** `powershell -ExecutionPolicy Bypass -File windows.ps1`, and `-Remove` at its end to go back.
 
 **Only one light:** open `...-light.themepack` or `...-dark.themepack` in the same folder. It is an ordinary theme of Windows and also sets the colour. Save your own theme first, in Settings, Personalization, Themes, "Save", and choose it there again to go back.
@@ -95,7 +95,7 @@ The background changes with the style in Settings, Appearance, and the design st
 GitHub signs where each file of a release was built, from version 1.2.0 on. With [its program](https://cli.github.com/), in the folder of the file:
 
 ```
-gh attestation verify impossible-wallpapers-lumen-windows-1.2.1.zip --repo rizonesoft/ImpossibleWallpapers --signer-workflow rizonesoft/ImpossibleWallpapers/.github/workflows/release.yml
+gh attestation verify impossible-wallpapers-lumen-windows-1.2.2.zip --repo rizonesoft/ImpossibleWallpapers --signer-workflow rizonesoft/ImpossibleWallpapers/.github/workflows/release.yml
 ```
 
 It ends with "Verification succeeded" for a file with exactly the bytes that one of our releases made, whatever its name, and with an error for every other one.

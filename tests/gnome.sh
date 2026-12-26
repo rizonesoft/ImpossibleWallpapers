@@ -14,7 +14,7 @@ cd; faults=0
 same() { if [ "$2" = "$3" ]; then echo "  right: $1"; else echo "  WRONG: $1: has '$2', wanted '$3'"; faults=$((faults + 1)); fi; }
 key() { gsettings get org.gnome.desktop.background "$1"; }
 state() { for k in picture-uri picture-uri-dark picture-options; do key $k; done; }
-left() { find .local/share/backgrounds .local/share/gnome-background-properties ! -type d 2>/dev/null | wc -l; }
+left() { find .local/share/backgrounds .local/share/gnome-background-properties /settings/user.* ! -type d 2>/dev/null | wc -l; }
 shot() { bare; sleep "${2:-4}"; bare; gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "/out/$1.png" >/dev/null; }
 style() { gsettings set org.gnome.desktop.interface color-scheme "$1"; }
 # which of the originals of a design is behind the desktop: compared at 32 x 18 in the lower half, where no bar and no window is
@@ -121,7 +121,7 @@ later picture-uri /later.jpg "$d" zoom silk
 mine
 
 echo 'A run that is killed, at each line that changes something'
-cp -r silk cut; killed=0; steps=$(awk '/^    now\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|mkdir|cp|keep|set_|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep)\(\)/ { print NR }' silk/gnome.sh)
+cp -r silk cut; killed=0; steps=$(awk '/^    now\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|if put|if ! change|mkdir|cp|keep|change|done_=|return|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep|change)\(\)/ { print NR }' silk/gnome.sh)
 [ "$(echo "$steps" | wc -l)" -ge 16 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
 for step in $steps; do for turn in 1 2 3; do
     awk -v n="$step" -v t="$turn" 'NR == n { print "echo >>/tmp/turns; [ $(wc -l </tmp/turns) != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
@@ -144,17 +144,20 @@ n=$(($(cat /tmp/asked) + 1)); echo $n >/tmp/asked
 [ $n != "$FAILS" ] || exit 1
 exec /usr/bin/gsettings "$@"
 F
-chmod +x fake/gsettings; failed=0
-for first in none lumen; do for what in '' --remove; do for turn in 1 2 3 4 5 6 7 8 9; do
+chmod +x fake/gsettings; silent=0
+for first in none lumen; do for what in '' --remove; do for turn in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
     mine; [ $first = none ] || (cd lumen && sh gnome.sh >/dev/null)
     [ -z "$what" ] || (cd silk && sh gnome.sh >/dev/null)
     echo 0 >/tmp/asked; code=0; (cd silk && FAILS=$turn PATH=$HOME/fake:$PATH sh gnome.sh $what >/dev/null 2>&1) || code=$?
-    [ $code = 0 ] || failed=$((failed + 1))
+    [ "$(cat /tmp/asked)" -lt $turn ] || silent=$((silent + 1))
+    if [ $code = 0 ]; then      # it asked again, and then all is done
+        case $what$(key picture-uri)$(key picture-uri-dark) in *silk*silk*) ;; *) [ "$what $(state)" = "--remove $before" ] ;; esac || { echo "  WRONG: $first, '$what', question $turn: it says that all is well, and has $(state)"; faults=$((faults + 1)); }
+    fi
     [ $((turn % 2)) = 1 ] || (cd lumen && sh gnome.sh >/dev/null)
     (cd lumen && sh gnome.sh --remove >/dev/null)
     [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: $first, '$what', question $turn: $(state) $(left)"; faults=$((faults + 1)); }
 done; done; done
-same 'it did not answer in each of them' "$failed" 36
+same 'it was silent often enough' "$([ $silent -ge 36 ] && echo yes || echo "$silent times")" yes
 
 echo 'What it refuses'
 wrong() { said=$(cd cut && sh gnome.sh 2>&1) && code=0 || code=$?; same "$1" "$code $(echo "$said" | grep -c 'Unpack the whole archive again') $(state) $(left)" "1 1 $before 0"; rm -r cut; cp -r silk cut; }
@@ -226,4 +229,23 @@ for what in '' --remove; do
     rm /settings/other
 done
 (cd lumen && sh gnome.sh --remove >/dev/null); same 'and with room all goes back' "$(state) $(left)" "$before 0"
+cat >fake/gsettings <<'F'
+#!/bin/sh
+[ "$1" = set ] || exec /usr/bin/gsettings "$@"
+n=$(($(cat /tmp/asked) + 1)); echo $n >/tmp/asked
+[ $n != "$FAILS" ] || head -c 9000000 /dev/zero >/settings/other 2>/dev/null
+exec /usr/bin/gsettings "$@"
+F
+for first in none silk; do for what in '' --remove; do for turn in 1 2 3; do      # it fills right before the write number <turn>
+    [ "$first$what" != none--remove ] || continue
+    mine; [ $first = none ] || (cd silk && sh gnome.sh >/dev/null)
+    was=$(state); echo 0 >/tmp/asked
+    said=$(cd lumen && FAILS=$turn PATH=$HOME/fake:$PATH sh gnome.sh $what 2>&1) && code=0 || code=$?
+    whole=whole; [ $first = none ] || { cmp silk/silk-light.jpg "$there"/silk-*/light.jpg && cmp silk/silk-dark.jpg "$there"/silk-*/dark.jpg; } || whole=broken
+    rm -f /settings/other
+    if [ "$first$what$turn" = silk3 ]; then      # the way to fill the screen is the same for two designs, so there is no third write
+        same 'silk to lumen is two writes' "$code $(cat /tmp/asked)" '0 2'
+    else same "full before write $turn, $first, lumen $what: both backgrounds are as they were" "$code $(echo "$said" | grep -c 'Make room on the disk') $(state) $whole" "1 1 $was whole"; fi
+    (cd lumen && sh gnome.sh --remove >/dev/null); [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: and not back: $(state) $(left)"; faults=$((faults + 1)); }
+done; done; done
 echo "$faults faults"; [ "$faults" = 0 ]

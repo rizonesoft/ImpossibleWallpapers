@@ -88,6 +88,21 @@ if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 15)) {
 Same 'Windows started it' (Wait-For { @(Watcher).Count -eq 1 } 120) $true
 Same 'a colour that changed meanwhile is caught up' (Until 'sign-in' $design 'dark') 'dark'
 
+'A picture that is gone'
+function Read-Messages {     # what stands in the list of messages of Windows. On the computers of GitHub it is all that is to be seen: they do not want to be disturbed.
+    foreach ($file in Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Notifications\wpndatabase.db*')) {
+        $open = New-Object IO.StreamReader ([IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite, Delete')); try { $open.ReadToEnd() } catch [IO.IOException] { } finally { $open.Dispose() }
+    }
+}
+Same 'nothing is said yet' ([bool] ((Read-Messages) -match 'cannot be shown')) $false
+$light = (Get-ItemProperty $desktop).WallPaper -replace 'dark\.jpg$', 'light.jpg'; $away = $light -replace 'light\.jpg$', 'away.jpg'
+Rename-Item -LiteralPath $light -NewName 'away.jpg'; Colour 1
+Same 'Windows says so' (Wait-For { (Read-Messages) -match 'The picture light.jpg cannot be shown' } 30) $true
+Same 'and what is shown stays' (Until 'gone' $design 'dark') 'dark'
+Rename-Item -LiteralPath $away -NewName 'light.jpg'; Colour 0; Start-Sleep 2; Colour 1
+Same 'and it changes when the picture is there again' (Until 'gone-back' $design 'light') 'light'
+Colour 0; Start-Sleep 3
+
 'Another wallpaper, chosen by the person'
 $mine = Join-Path $root 'wallpapers\silk-light.jpg'
 [void] [Test.Desktop]::SystemParametersInfo(20, 0, $mine, 3)
