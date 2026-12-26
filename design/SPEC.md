@@ -9,7 +9,7 @@
 | Designs | One tile for each, day and night in one picture; a press changes the desktop, the screens and the download |
 | Controls | Show the desktop, full screen, download |
 | On every screen | The same design on a monitor, a laptop, a tablet and a phone, each with the part that is kept; the phone shows the tall picture of a design that has one, and offers it |
-| All designs | Both pictures, what the design is, its colours, and every size for the day and for the night |
+| All designs | Both pictures, what the design is, its colours, every size for the day and for the night, and one file for each system that changes with the day, with its size |
 | Family footer | Every other website of the family |
 
 - The address keeps the design: `/#try-vesper` opens it, `/#vesper` goes to its downloads.
