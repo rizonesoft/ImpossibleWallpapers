@@ -29,6 +29,7 @@ $apps = Join-Path $Root 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Imp
 $own = Join-Path $Root 'Software\Impossible Wallpapers'
 $values = 'WallpaperStyle', 'TileWallpaper', 'WallPaper'     # WallPaper last: until then a run that is killed can be repeated
 $title = 'Impossible Wallpapers'
+$all = 'light.jpg', 'dark.jpg', 'windows.ps1'     # what one of our folders holds
 $name = 'ImpossibleWallpapers-' + ($Root -replace '[^A-Za-z0-9]', '-')
 
 function Get-Value($key, $value) { (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).$value }
@@ -106,7 +107,8 @@ if ($Remove) {
         if ($before.There) { 'The wallpaper from before is back.' } else { "The wallpaper from before was $($before.Picture), and that file is gone. Choose another one in Settings, Personalization, Background." }
     }
     else { 'Impossible Wallpapers is gone from here, and the wallpaper you chose stays.' }
-    foreach ($names in @('light.jpg', 'dark.jpg'), @('windows.ps1')) {     # this file goes last: until then Settings, Apps can run it once more
+    foreach ($names in @('light.jpg', 'dark.jpg'), @('windows.ps1')) {     # the program goes last, and only after it is written down that nothing else is left to do
+        if ($names -eq 'windows.ps1') { Set-ItemProperty -LiteralPath $own -Name Last -Value 1 -Type DWord }
         Remove-Files (Get-Files $names)
         if ($held = @(Get-Files $names)) { throw "Another program holds $($held -join ' and '). Close it, then take Impossible Wallpapers away once more." }
     }
@@ -149,25 +151,31 @@ if (-not (Test-Own)) {
     Get-ChildItem -LiteralPath $own | Where-Object PSChildName -NE "$turn" | Remove-Item -Recurse
 }
 $old = @(Get-Value $own 'Pieces' | Where-Object { $_ })
-$new = "$design-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
-$piece = Join-Path $Folder $new
+do { $new = "$design-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"; $piece = Join-Path $Folder $new } while (Test-Path -LiteralPath $piece)
 $here = Join-Path $piece 'windows.ps1'
+Set-ItemProperty -LiteralPath $own -Name Last -Value 0 -Type DWord
 Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] ($old + $new)) -Type MultiString     # before it is there
 [void] (New-Item -ItemType Directory -Path $Folder -Force)
-[void] (New-Item -ItemType Directory -Path $piece)     # new, so that nothing in it is of somebody else
+try { [void] (New-Item -ItemType Directory -Path $piece) }     # new, so that nothing in it is of somebody else
+catch { Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] $old) -Type MultiString; throw }
 try {
     foreach ($mode in 'light', 'dark') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "$design-$mode.jpg") -Destination (Join-Path $piece "$mode.jpg") }
     Copy-Item -LiteralPath $PSCommandPath -Destination $here
 }
 catch {
-    Remove-Files ('light.jpg', 'dark.jpg', 'windows.ps1' | ForEach-Object { Join-Path $piece $_ })
+    Remove-Files ($all | ForEach-Object { Join-Path $piece $_ })
     Remove-Folders $piece
+    Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] $old) -Type MultiString
     throw "The pictures could not be written, so your wallpaper is as it was. $($_.Exception.Message) Then run this again."
 }
-# What Settings, Apps runs. When this file is gone already, because a run that took it away was killed right after, the line itself does what was left.
+# What Settings, Apps runs: the program in any folder of ours. When a run that took it away was killed right after the last one, this line ends it.
+# When the program is gone for another reason, nothing is thrown away.
 $quoted = { "'" + ($args[0] -replace "'", "''") + "'" }
 $test = if ($real) { '' } else { " -Root $(& $quoted $Root) -Folder $(& $quoted $Folder)" }
-$away = "`$file = $(& $quoted $here); if (Test-Path -LiteralPath `$file) { & `$file -Remove$test; exit `$LASTEXITCODE }; foreach (`$one in $(& $quoted $piece), $(& $quoted $Folder)) { try { [IO.Directory]::Delete(`$one) } catch { } }; if (Test-Path -LiteralPath $(& $quoted $piece)) { 'A file is missing. Open Remove.cmd in the folder of a ZIP.'; exit 1 }; Remove-Item -LiteralPath $(& $quoted $apps), $(& $quoted $own) -Recurse -ErrorAction SilentlyContinue"
+$away = "`$own = Get-ItemProperty -LiteralPath $(& $quoted $own); `$folders = @(`$own.Pieces | Where-Object { `$_ } | ForEach-Object { Join-Path $(& $quoted $Folder) `$_ }); " +
+    "foreach (`$one in `$folders) { `$file = Join-Path `$one 'windows.ps1'; if (Test-Path -LiteralPath `$file) { & `$file -Remove$test; exit `$LASTEXITCODE } }; " +
+    "if (`$own.Last -ne 1) { 'A file is missing. Open Remove.cmd in the folder of a ZIP.'; exit 1 }; " +
+    "foreach (`$one in `$folders + $(& $quoted $Folder)) { try { [IO.Directory]::Delete(`$one) } catch { } }; Remove-Item -LiteralPath $(& $quoted $apps), $(& $quoted $own) -Recurse"
 if (-not (Test-Path -LiteralPath $apps)) { [void] (New-Item -Path $apps -Force) }
 $said = [ordered] @{ UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"$away`""; Publisher = 'Impossible'; InstallLocation = $Folder; URLInfoAbout = 'https://wallpapers.impossibleos.co'; DisplayName = $title }     # the name last: only then it is listed
 foreach ($value in $said.Keys) { Set-ItemProperty -LiteralPath $apps -Name $value -Value $said[$value] }
@@ -184,7 +192,6 @@ $line = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$h
 if (-not (Test-Path -LiteralPath $start)) { [void] (New-Item -Path $start -Force) }
 Set-ItemProperty -LiteralPath $start -Name $title -Value "conhost.exe $line"
 if ($real) { Start-Process conhost.exe $line }
-$all = 'light.jpg', 'dark.jpg', 'windows.ps1'
 Remove-Files (Get-Files $all | Where-Object { (Split-Path $_) -ne $piece })
 Remove-Folders (Get-Pieces | Where-Object { $_ -ne $piece })
 $held = @(Get-Files $all | Where-Object { (Split-Path $_) -ne $piece } | ForEach-Object { Split-Path (Split-Path $_) -Leaf } | Sort-Object -Unique)     # one that is held goes with the next run

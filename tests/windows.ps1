@@ -137,7 +137,7 @@ try {
     $text = Get-Content -LiteralPath $source -Raw
     $from, $to = $text.IndexOf('if ($Remove) {'), $text.IndexOf('# Nothing is changed before')
     $lines = @([regex]::Matches($text, '(?m)^ *(?![ }#]|catch).*(?:Set-ItemProperty|New-Item|Copy-Item|Remove-|Show-Picture|Stop-Watch).*') | Where-Object { $_.Index -gt $from } | ForEach-Object { [pscustomobject] @{ At = $_.Index; Number = ($text.Substring(0, $_.Index) -split "`n").Count; Back = $_.Index -lt $to; Text = $_.Value.Trim() } })
-    $lines = @($lines | Where-Object { $_.Text -notmatch '^(?:Remove-Files \(.light|Remove-Folders \$piece$)' })     # those of a disk that is full are tried below
+    $lines = @($lines | Where-Object { $_.Text -notmatch '^(?:Remove-Files \(\$all \||Remove-Folders \$piece$|Set-ItemProperty .*\(\[string\[\]\] \$old\))' })     # those of a disk that is full are tried below
     Same 'the lines are found' "$(@($lines | Where-Object { -not $_.Back }).Count -ge 20) $(@($lines | Where-Object Back).Count -ge 10)" 'True True'
     foreach ($line in $lines | Where-Object { -not $_.Back }) {
         $cut = Pack 'cut'
@@ -243,6 +243,23 @@ try {
     Same 'Settings throws nothing away when only the program is missing' "$((Settings).Code) $(Shown) $(Test-Path -LiteralPath $own)" "1 $light True"
     [void] (Run $silk '-Remove')
     Same 'and the archive takes it away' "$(State) $(Gone)" "$before $nothing"
+    [void] (Run $silk); Remove-Item -LiteralPath $folder -Recurse
+    Same 'nor when the whole folder is' "$((Settings).Code) $(Test-Path -LiteralPath $own)" '1 True'
+    [void] (Run $silk '-Remove')
+    Same 'and the archive brings the wallpaper back' "$(State) $(Gone)" "$before $nothing"
+    [void] (Run $silk); $old = Installed
+    $held = [IO.File]::Open($old, 'Open', 'Read', 'Read')     # read by another program, which lets nobody delete it
+    try {
+        Same 'an old program that is held keeps nobody from the next design' "$((Run $lumen).Code) $(Shown) $(Test-Path -LiteralPath $old)" "0 $light2 True"
+        Same 'it is named on the way back' "$((Settings).Code) $(Test-Path -LiteralPath $old)" '1 True'
+    } finally { $held.Dispose() }
+    Same 'and Settings ends it' "$((Settings).Code) $(State) $(Gone)" "0 $before $nothing"
+    [void] (Run $silk); $piece = Split-Path (Now); Set-Content -LiteralPath (Join-Path $piece 'holiday.jpg') -Value 'mine' -NoNewline
+    $cut = Pack 'cut'
+    Set-Content -LiteralPath $cut -Value $text.Insert($text.IndexOf('    Remove-Folders (@(Get-Pieces)'), "[Environment]::Exit(9)`n") -NoNewline
+    Same 'killed right after the program is gone' "$((Run $cut '-Remove').Code) $(Test-Path -LiteralPath (Join-Path $piece 'windows.ps1'))" '9 False'
+    Same 'Settings ends that too, with a file of the person in our folder' "$((Settings).Code) $(State) $(Kept) $(Test-Path -LiteralPath $own) $(Test-Path -LiteralPath $apps)" "0 $before mine False False"
+    $before = Fresh $usual
 
     'A picture of the person that is gone'
     $gone = Fresh @{ WallPaper = 'String', "$place\lost.jpg" }

@@ -15,7 +15,7 @@ same() { if [ "$2" = "$3" ]; then echo "  right: $1"; else echo "  WRONG: $1: ha
 key() { gsettings get org.gnome.desktop.background "$1"; }
 state() { for k in picture-uri picture-uri-dark picture-options; do key $k; done; }
 left() { find .local/share/backgrounds .local/share/gnome-background-properties ! -type d 2>/dev/null | wc -l; }
-shot() { sleep "${2:-4}"; gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "/out/$1.png" >/dev/null; }
+shot() { bare; sleep "${2:-4}"; bare; gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "/out/$1.png" >/dev/null; }
 style() { gsettings set org.gnome.desktop.interface color-scheme "$1"; }
 # which of the originals of a design is behind the desktop: compared at 32 x 18 in the lower half, where no bar and no window is
 is() { python3 - "/out/$1.png" /it/wallpapers "$2" <<'P'
@@ -37,7 +37,8 @@ for design in $designs; do mkdir -p "$design"; unzip -q "/release/impossible-wal
 
 (gnome-shell --headless --no-x11 --unsafe-mode --virtual-monitor 1280x720 >/tmp/shell.log 2>&1 &)
 hidden() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide(); Main.overview.visible' 2>/dev/null; }
-for _ in $(seq 60); do [ "$(hidden)" = "(true, 'false')" ] && break; sleep 1; done     # it starts with the overview
+bare() { for _ in $(seq 60); do [ "$(hidden)" = "(true, 'false')" ] && return; sleep 1; done; }     # it starts with the overview, on a busy machine late
+bare
 gsettings set org.gnome.desktop.interface toolkit-accessibility true
 gsettings set org.gnome.desktop.background picture-uri "'file:///home/person/my light.jpg'"; gsettings set org.gnome.desktop.background picture-uri-dark "'file:///home/person/my dark.jpg'"; gsettings set org.gnome.desktop.background picture-options "'centered'"
 before=$(state)
@@ -107,20 +108,39 @@ later picture-uri /later.jpg "$d" zoom silk
 mine
 
 echo 'A run that is killed, at each line that changes something'
-cp -r silk cut; steps=$(awk '/= --remove/ { on = 1 } on && /^ +(for key|clear_|rm|rmdir|if ours|value=|mkdir|cp|keep|set_|cat >|light=|piece=|! kept)/ { print NR }' silk/gnome.sh)
+cp -r silk cut; steps=$(awk '/^    now\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|mkdir|cp|keep|set_|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep)\(\)/ { print NR }' silk/gnome.sh)
 [ "$(echo "$steps" | wc -l)" -ge 16 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
 for step in $steps; do for turn in 1 2 3; do
     awk -v n="$step" -v t="$turn" 'NR == n { print "turn=$((${turn:-0} + 1)); [ $turn != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
     mine
-    code=0; (cd cut && sh gnome.sh >/dev/null) || code=$?
-    if [ $code = 0 ]; then (cd cut && sh gnome.sh --remove >/dev/null) || code=$?; [ $code = 0 ] || (cd cut && [ $code = 9 ]); fi
-    if [ $code = 9 ]; then
+    code=0; (cd cut && sh gnome.sh >/dev/null 2>&1) || code=$?
+    if [ $code = 0 ]; then (cd cut && sh gnome.sh --remove >/dev/null 2>&1) || code=$?; fi
+    if [ $code != 0 ]; then
         [ $((turn % 2)) = 1 ] || (cd silk && sh gnome.sh >/dev/null)
         (cd silk && sh gnome.sh --remove >/dev/null)
     fi
     [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: killed at line $step, turn $turn: $(state) $(left)"; faults=$((faults + 1)); }
 done; done
 echo "  $(echo "$steps" | wc -l) lines, three turns each"
+
+echo 'GNOME that does not answer, at each question and each order'
+mkdir -p fake; cat >fake/gsettings <<'F'
+#!/bin/sh
+n=$(($(cat /tmp/asked) + 1)); echo $n >/tmp/asked
+[ $n != "$FAILS" ] || exit 1
+exec /usr/bin/gsettings "$@"
+F
+chmod +x fake/gsettings; failed=0
+for first in none lumen; do for what in '' --remove; do for turn in 1 2 3 4 5 6; do
+    mine; [ $first = none ] || (cd lumen && sh gnome.sh >/dev/null)
+    [ -z "$what" ] || (cd silk && sh gnome.sh >/dev/null)
+    echo 0 >/tmp/asked; code=0; (cd silk && FAILS=$turn PATH=$HOME/fake:$PATH sh gnome.sh $what >/dev/null 2>&1) || code=$?
+    [ $code = 0 ] || failed=$((failed + 1))
+    [ $((turn % 2)) = 1 ] || (cd lumen && sh gnome.sh >/dev/null)
+    (cd lumen && sh gnome.sh --remove >/dev/null)
+    [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: $first, '$what', question $turn: $(state) $(left)"; faults=$((faults + 1)); }
+done; done; done
+same 'it did not answer in each of them' "$failed" 24
 
 echo 'What it refuses'
 wrong() { said=$(cd cut && sh gnome.sh 2>&1) && code=0 || code=$?; same "$1" "$code $(echo "$said" | grep -c 'Unpack the whole archive again') $(state) $(left)" "1 1 $before 0"; rm -r cut; cp -r silk cut; }
@@ -131,6 +151,7 @@ truncate -s -20000 cut/silk-light.jpg; wrong 'half a picture'
 cp cut/silk-dark.jpg cut/silk-light.jpg; wrong 'the dark picture twice'
 rm cut/pictures.sha256; wrong 'no list'
 sed -i 2d cut/pictures.sha256; wrong 'half a list'
+sed -i '2{p;s/dark/more/}' cut/pictures.sha256; wrong 'a longer list'
 
 echo 'Files of somebody else'
 there=/home/person/.local/share/backgrounds/impossible-wallpapers lists=/home/person/.local/share/gnome-background-properties

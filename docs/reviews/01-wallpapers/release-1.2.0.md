@@ -66,3 +66,57 @@ OVERALL: needs-attention
 - Implemented: finding 8, the test writes the picture as Windows does, as plain text, and tries each line with a value of folder names too, in b3ff657 at tests/windows.ps1:68; tests/windows.ps1, 497 checks -> OK
 - Implemented: finding 9, each kill on the way back is followed by the very line that Settings runs, by the archive, or by another design, in b3ff657 at tests/windows.ps1:163; tests/windows.ps1, 497 checks -> OK
 - Implemented: finding 10, files of somebody else are put there before, between and after runs, filled and empty, in b3ff657 at tests/gnome.sh:137; tests/gnome.sh on GNOME 46 and the newest -> OK
+
+## Round 2: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-26T10:04:50Z
+- Candidate: 02c9eb4a3501e7da31a6c75b3b785ad08564cfb9
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization
+- Lines: 42
+- Digest: 228bbc83772d615f
+
+## adversarial: needs-attention
+
+1. **P1.** GNOME can commit an incomplete recovery record. Path: A `gsettings get` process fails or is killed while the installer captures the original wallpaper. Evidence: ran the functions extracted from `install/gnome.sh:24-43,92` under `sh` with `get picture-uri` returning 1 and `keep` printing its argument. The output contained the header, options and dark URI, omitted the light URI and folder name, then printed `continued`. The command substitution loses the failure status. Installation can proceed without the information required to restore the wallpaper.
+
+2. **P1.** The Windows Settings fallback can discard the original wallpaper snapshot without restoring it. Path: Install a design, remove its installed folder through Explorer, then uninstall through Settings. Evidence: traced `install/windows.ps1:170-173`. When both the script and its folder are absent, the fallback deletes the application and recovery keys without checking the active wallpaper or restoring its saved values. It also leaves the sign-in registration behind.
+
+3. **P2.** GNOME records ownership before directory creation succeeds. Path: A generated directory name collides with an existing directory containing personal `light.jpg` or `dark.jpg` files. Evidence: traced `install/gnome.sh:88-95,44-48,65`. The installer records the name, `mkdir` refuses the collision, and subsequent removal deletes the existing pictures. The random suffix makes this uncommon, but the failed creation never revokes the ownership claim.
+
+## integration: needs-attention
+
+4. **P1.** Windows loses the retry route for a locked older installer. Path: Hold the installed Silk `windows.ps1` open without delete sharing, install Lumen, then uninstall through Settings while the lock remains. Evidence: traced `install/windows.ps1:188-191,109-115,170`. Reinstallation retains Silk's locked script in `Pieces`. Removal deletes Lumen's script before detecting the surviving Silk script. Once the lock is released, Settings runs the fallback, which checks only Lumen's directory and deletes the recovery key. Silk's script and directory remain permanently untracked.
+
+5. **P2.** Windows Settings cannot finish interrupted removal when a personal file survives inside the active directory. Path: Add `holiday.jpg` to the installed directory, terminate removal immediately after it deletes `windows.ps1`, then retry through Settings without the ZIP. Evidence: traced `install/windows.ps1:109-115,170`. The fallback cannot delete the nonempty directory and treats its continued existence as an incomplete installation. It repeatedly demands the archive despite the documented archive-independent removal route in `docs/use.md:59`.
+
+## source-defect: needs-attention
+
+6. **P2.** The release reader accepts a complete omission of a design and its packs. Path: GitHub returns the aggregate ZIP and the complete Silk set for a release that should also contain Vesper, with matching checksums for the remaining assets. Evidence: traced `tools/release.py:284-298`. Both expected design membership and actual pack membership come from the same response. Removing Vesper's ordinary archive and all three packs leaves the sets equal. The reader cannot enforce the missing-file requirement in `todo/01-wallpapers/TODO-01-wallpapers.md:323`.
+
+## consistency: needs-attention
+
+7. **P3.** GNOME and Windows disagree about checksum manifest completeness. `install/gnome.sh:78-80` accepts additional valid checksum entries after the required pair, while `install/windows.ps1:121-124` requires exactly two entries. Append a third valid checksum line to an extracted pack and compare the installers.
+
+## quality: needs-attention
+
+8. **P2.** The browser check no longer establishes that a download occurs. Path: Run the keyboard and touch checks with a route that receives the expected URL but aborts the response. Evidence: traced `tools/browser/product.mjs:285-292`. `waitForRequest` resolves before delivery, and a failed response can leave the page URL unchanged. The check passes without receiving a file. The change weakens this assertion in every browser.
+
+9. **P2.** The GNOME interruption suite omits the recovery record's internal operations. Path: Run the interruption suite with a failure during settings capture or between creation and replacement of the recovery link. Evidence: traced `tests/gnome.sh:109-123` and `install/gnome.sh:26-36`. The line selector begins at the removal branch, excluding the earlier helper bodies. It injects termination before `keep`, never inside it. Finding 1 therefore escapes the claimed interruption coverage.
+
+10. **P2.** Windows interruption tests omit the combination of retained files and Settings recovery. Path: Run the suite with an older installed script held across replacement and removal. Evidence: traced `tests/windows.ps1:157-175,230-245`. Removal interruption cases begin with one fresh installation. The sharing-violation cases hold pictures exclusively. Neither exercises the script deletion order responsible for finding 4.
+
+## optimization: approve
+
+No measured performance target violation identified.
+
+LENS adversarial: findings
+LENS integration: findings
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+HIGHEST: P1
+OVERALL: needs-attention

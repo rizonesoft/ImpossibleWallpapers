@@ -19,25 +19,28 @@ main() {
     first='# Impossible Wallpapers: what was here before, and which folders are ours'
 
     fail() { echo "gnome.sh: $*" >&2; exit 1; }
-    get() { gsettings get org.gnome.desktop.background "$1"; }
     set_() { gsettings set org.gnome.desktop.background "$1" "$2"; }
     kept() { [ -L "$1" ] && [ "$(readlink "$1" | head -n 1)" = "$first" ]; }     # a record of this script
     was() { ! kept "$before" || readlink "$before" | sed -n "s|^$1 ||p"; }
+    now() { case $1 in picture-options) echo "$options" ;; picture-uri-dark) echo "$uri_dark" ;; *) echo "$uri" ;; esac; }
     record() {      # the settings from before, and these folders
-        {
-            echo "$first"
-            for key in $keys; do
-                if ours "$key"; then value=$(was "$key"); else value=$(get "$key"); fi
-                [ -z "$value" ] || echo "$key $value"
-            done
-            for one in "$@"; do echo "piece $one"; done
-        }
+        echo "$first"
+        for key in $keys; do
+            if ours "$key"; then value=$(was "$key"); else value=$(now "$key"); fi
+            [ -n "$value" ] || return 1
+            echo "$key $value"
+        done
+        for one in "$@"; do echo "piece $one"; done
     }
-    keep() { ln -s "$1" "$before.new" && mv "$before.new" "$before"; }
+    keep() {      # never one that is not whole
+        text=$(record "$@") || return 1
+        ln -s "$text" "$before.new" || return 1
+        mv "$before.new" "$before"
+    }
     # is this setting still what we made it? The way to fill the screen belongs to the light picture.
     ours() {
-        if [ "$1" = picture-options ]; then [ "$(get picture-options)" = "'zoom'" ] && ours picture-uri; return; fi
-        at=$(get "$1")
+        if [ "$1" = picture-options ]; then [ "$options" = "'zoom'" ] && ours picture-uri; return; fi
+        at=$(now "$1")
         for one in $(was piece); do case $at in "'file://$folder/$one/light.jpg'" | "'file://$folder/$one/dark.jpg'") return 0 ;; esac; done
         return 1
     }
@@ -48,7 +51,9 @@ main() {
         done
     }
 
-    get picture-uri-dark >/dev/null 2>&1 || fail 'this GNOME has no background for the dark style. Use a newer one: this is tried on GNOME 46 and newer.'
+    # Read once and whole: without all three nothing is changed, because nothing could be brought back.
+    uri_dark=$(gsettings get org.gnome.desktop.background picture-uri-dark 2>/dev/null) && [ -n "$uri_dark" ] || fail 'this GNOME has no background for the dark style. Use a newer one: this is tried on GNOME 46 and newer.'
+    uri=$(gsettings get org.gnome.desktop.background picture-uri) && options=$(gsettings get org.gnome.desktop.background picture-options) && [ -n "$uri" ] && [ -n "$options" ] || fail 'GNOME does not say which background is there now, so nothing was changed. Run this again.'
     case $folder in *[!A-Za-z0-9/._-]*) fail "the path $folder has a character that a list of GNOME cannot hold as it is." ;; esac
 
     if [ "${1:-}" = --remove ]; then
@@ -56,10 +61,7 @@ main() {
         said='Nothing of Impossible Wallpapers is here.'
         if kept "$before"; then
             for key in $keys; do      # the light picture last: it says whose the way to fill the screen is
-                if ours "$key"; then
-                    value=$(was "$key")
-                    if [ -n "$value" ]; then set_ "$key" "$value"; else gsettings reset org.gnome.desktop.background "$key"; fi
-                fi
+                if ours "$key"; then set_ "$key" "$(was "$key")"; fi
             done
             # shellcheck disable=SC2046
             clear_ $(was piece)
@@ -76,7 +78,7 @@ main() {
     again='Unpack the whole archive again, and run this in the folder it makes.'
     [ -f "$here/pictures.sha256" ] || fail "the list pictures.sha256 is not beside this file. $again"
     design=$(sed -n '1s/^[0-9a-f]\{64\}  \([a-z0-9-]*\)-light\.jpg$/\1/p' "$here/pictures.sha256")
-    [ -n "$design" ] && [ "$(sed -n '2s/^[0-9a-f]\{64\}  //p' "$here/pictures.sha256")" = "$design-dark.jpg" ] || fail "the list pictures.sha256 is not whole. $again"
+    [ -n "$design" ] && [ "$(wc -l <"$here/pictures.sha256")" = 2 ] && [ "$(sed -n '2s/^[0-9a-f]\{64\}  //p' "$here/pictures.sha256")" = "$design-dark.jpg" ] || fail "the list pictures.sha256 is not whole. $again"
     (cd "$here" && sha256sum -c pictures.sha256 >/dev/null 2>&1) || fail "$design-light.jpg or $design-dark.jpg is not there, or not whole. $again"
     title=$(echo "$design" | awk '{ gsub("-", " "); print toupper(substr($0, 1, 1)) substr($0, 2) }')
 
@@ -85,17 +87,21 @@ main() {
     done
     ! kept "$before.new" || rm "$before.new"
     room='It could not be written, so your background is as it was. Make room on the disk, then run this again, or run it with --remove.'
-    piece=$design-$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n')
+    piece=
+    while [ -z "$piece" ] || [ -e "$folder/$piece" ] || [ -e "$lists/impossible-wallpapers-$piece.xml" ]; do piece=$design-$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n'); done
     old=$(was piece)
     mkdir -p "$folder" "$lists" || fail "$room"
     # shellcheck disable=SC2086
-    keep "$(record $old "$piece")" || fail "$room"
+    keep $old "$piece" || fail "$room"
+    # shellcheck disable=SC2086
+    give_up() { clear_ "$piece"; keep $old || true; fail "$room"; }
 
     light=$folder/$piece/light.jpg dark=$folder/$piece/dark.jpg
-    mkdir "$folder/$piece" || fail "$room"      # new, so that nothing in it is of somebody else
-    cp "$here/$design-light.jpg" "$light" || { clear_ "$piece"; fail "$room"; }
-    cp "$here/$design-dark.jpg" "$dark" || { clear_ "$piece"; fail "$room"; }
-    cat >"$lists/impossible-wallpapers-$piece.xml" <<XML || { clear_ "$piece"; fail "$room"; }
+    # shellcheck disable=SC2086
+    mkdir "$folder/$piece" || { keep $old || true; fail "$room"; }      # new, so that nothing in it is of somebody else
+    cp "$here/$design-light.jpg" "$light" || give_up
+    cp "$here/$design-dark.jpg" "$dark" || give_up
+    cat >"$lists/impossible-wallpapers-$piece.xml" <<XML || give_up
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
 <wallpapers>
@@ -115,7 +121,7 @@ XML
     set_ picture-options "'zoom'"
     # shellcheck disable=SC2086
     clear_ $old
-    keep "$(record "$piece")" || true      # the longer one is as right
+    keep "$piece" || true      # the longer one is as right
     echo "$title is your background, light and dark. It follows Settings, Appearance, Style. To go back: sh gnome.sh --remove"
 }
 main "$@"

@@ -287,9 +287,9 @@ export default async function ({browser, engine, address, say, note}) {
       const stays = page.url(), own = await page.evaluate(() => [...document.querySelectorAll('.packs')].map(p => p.closest('.design').id));
       const press = async link => { if (how === 'touch') await link.tap(); else { await link.focus(); await page.keyboard.press('Enter'); } };
       for (const id of own) for (let n = 0; n < 3; n++) {
-        const link = page.locator(`#${id} .packs > a`).nth(n), href = await link.getAttribute('href'), got = page.waitForRequest(href, {timeout: 5000}).catch(() => null);     // not the download: WebKit makes none of an answer that a test gives
+        const link = page.locator(`#${id} .packs > a`).nth(n), href = await link.getAttribute('href'), got = page.waitForEvent(...(engine === 'webkit' ? ['requestfinished', {predicate: r => r.url() === href, timeout: 5000}] : ['download', {timeout: 5000}])).catch(() => null);     // WebKit makes no download of an answer that a test gives
         await press(link);
-        if (!await got || page.url() !== stays) say(`${engine}: by ${how}, ${href} is not what is loaded (${asked.at(-1)}, on ${page.url()})`);
+        if (!await got || asked.at(-1) !== href || page.url() !== stays) say(`${engine}: by ${how}, ${href} is not what is loaded (${asked.at(-1)}, on ${page.url()})`);
       }
       const help = page.locator('.packs span a').first();
       if (await help.textContent() !== 'how it works') say(`${engine}: the help is called ${await help.textContent()}`);
