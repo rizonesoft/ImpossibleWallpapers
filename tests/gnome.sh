@@ -14,7 +14,7 @@ cd; faults=0
 same() { if [ "$2" = "$3" ]; then echo "  right: $1"; else echo "  WRONG: $1: has '$2', wanted '$3'"; faults=$((faults + 1)); fi; }
 key() { gsettings get org.gnome.desktop.background "$1"; }
 state() { for k in picture-uri picture-uri-dark picture-options; do key $k; done; }
-left() { find .local/share/backgrounds .local/share/gnome-background-properties -type f 2>/dev/null | wc -l; }
+left() { find .local/share/backgrounds .local/share/gnome-background-properties ! -type d 2>/dev/null | wc -l; }
 shot() { sleep "${2:-4}"; gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "/out/$1.png" >/dev/null; }
 style() { gsettings set org.gnome.desktop.interface color-scheme "$1"; }
 # which of the originals of a design is behind the desktop: compared at 32 x 18 in the lower half, where no bar and no window is
@@ -107,7 +107,7 @@ later picture-uri /later.jpg "$d" zoom silk
 mine
 
 echo 'A run that is killed, at each line that changes something'
-cp -r silk cut; steps=$(grep -nE '^ {8,}(for key|was file|rm|rmdir|if ours|value=)|^ {4}(mkdir|cp|mv|set_|cat >|for file)' silk/gnome.sh | cut -d: -f1)
+cp -r silk cut; steps=$(awk '/= --remove/ { on = 1 } on && /^ +(for key|clear_|rm|rmdir|if ours|value=|mkdir|cp|keep|set_|cat >|light=|piece=|! kept)/ { print NR }' silk/gnome.sh)
 [ "$(echo "$steps" | wc -l)" -ge 16 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
 for step in $steps; do for turn in 1 2 3; do
     awk -v n="$step" -v t="$turn" 'NR == n { print "turn=$((${turn:-0} + 1)); [ $turn != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
@@ -133,18 +133,31 @@ rm cut/pictures.sha256; wrong 'no list'
 sed -i 2d cut/pictures.sha256; wrong 'half a list'
 
 echo 'Files of somebody else'
-there=.local/share/backgrounds/impossible-wallpapers list=.local/share/gnome-background-properties/impossible-wallpapers-silk.xml
-for file in $there/silk-dark.jpg $there/silk-light.jpg.new $list $list.new $there/before $there/before.new; do
-    mkdir -p $there; echo mine >"$file"
-    said=$(cd silk && sh gnome.sh 2>&1) && code=0 || code=$?
-    (cd silk && sh gnome.sh --remove >/dev/null)
-    same "$file is not written over" "$code $(echo "$said" | grep -c 'not from here') $(cat "$file") $(state)" "1 1 mine $before"; rm "$file"
-done
+there=/home/person/.local/share/backgrounds/impossible-wallpapers lists=/home/person/.local/share/gnome-background-properties
+for say in mine ''; do for case in 'before none' 'before.new none' 'before.new silk'; do      # also an empty one, and one that comes when a design is there already
+    file=${case% *} first=${case#* }
+    [ "$first" = none ] || (cd silk && sh gnome.sh >/dev/null)
+    mkdir -p $there; printf %s "$say" >"$there/$file"; was=$(state)
+    said=$(cd lumen && sh gnome.sh 2>&1) && code=0 || code=$?
+    same "a file $file of somebody else, '$say', after $first" "$code $(echo "$said" | grep -c 'not from here') $(state)" "1 1 $was"
+    (cd lumen && sh gnome.sh --remove >/dev/null)
+    same 'and stays on the way back' "$([ -f "$there/$file" ] && cat "$there/$file") $(state) $(left)" "$say $before 1"
+    rm -f /home/person/.local/share/backgrounds/impossible-wallpapers/before /home/person/.local/share/backgrounds/impossible-wallpapers/before.new
+done; done
+mkdir -p $there $lists
+for file in silk-light.jpg silk-light.jpg.new holiday-deadbeef-light.jpg light.jpg; do echo mine >"$there/$file"; done
+for file in impossible-wallpapers-silk.xml impossible-wallpapers-silk.xml.new; do echo mine >"$lists/$file"; done
+(cd silk && sh gnome.sh >/dev/null)
+echo mine >"$(find $there -mindepth 1 -type d)/holiday.jpg"      # also in the folder that we made
+(cd silk && sh gnome.sh >/dev/null); (cd lumen && sh gnome.sh >/dev/null && sh gnome.sh --remove >/dev/null)
+same 'theirs outlive three runs and the way back' "$(find $there $lists -type f -exec cat {} + | sort | uniq -c | tr -s ' ') $(left) $(state)" " 7 mine 7 $before"
+rm -r /home/person/.local/share/backgrounds/impossible-wallpapers /home/person/.local/share/gnome-background-properties
+mkdir -p $lists
 mkdir -p $there; echo mine >$there/holiday.jpg; echo mine >.local/share/gnome-background-properties/other.xml
 (cd silk && sh gnome.sh >/dev/null); (cd lumen && sh gnome.sh >/dev/null && sh gnome.sh --remove >/dev/null)
 same 'others outlive two designs and --remove' "$(cat $there/holiday.jpg .local/share/gnome-background-properties/other.xml | tr '\n' ' ')$(left) $(state)" "mine mine 2 $before"
-mine; (cd silk && sh gnome.sh >/dev/null); gsettings set org.gnome.desktop.background picture-uri "'file://$PWD/$there/holiday.jpg'"; (cd silk && sh gnome.sh --remove >/dev/null)
-same 'a picture of the person in our folder stays the background' "$(key picture-uri) $(key picture-uri-dark)" "'file://$PWD/$there/holiday.jpg' 'file://$d'"; mine
+mine; (cd silk && sh gnome.sh >/dev/null); gsettings set org.gnome.desktop.background picture-uri "'file://$there/holiday.jpg'"; (cd silk && sh gnome.sh --remove >/dev/null)
+same 'a picture of the person in our folder stays the background' "$(key picture-uri) $(key picture-uri-dark)" "'file://$there/holiday.jpg' 'file://$d'"; mine
 rm $there/holiday.jpg .local/share/gnome-background-properties/other.xml
 
 echo 'A full disk'
@@ -158,11 +171,11 @@ for first in none silk; do for room in 0 1 600 1200 1900 2600 3300; do
     if [ $code != 0 ]; then
         tried=$((tried + 1))
         [ "$(state) $(echo "$said" | grep -c 'Make room on the disk')" = "$was 1" ] || { echo "  WRONG: $first, $room KB: $said $(state)"; faults=$((faults + 1)); }
-        [ $first = none ] || (cd silk && sha256sum --quiet -c pictures.sha256 && cmp silk-light.jpg /full/data/backgrounds/impossible-wallpapers/silk-light.jpg && cmp silk-dark.jpg /full/data/backgrounds/impossible-wallpapers/silk-dark.jpg) || { echo "  WRONG: silk is not whole"; faults=$((faults + 1)); }
+        [ $first = none ] || (cd silk && sha256sum --quiet -c pictures.sha256 && cmp silk-light.jpg /full/data/backgrounds/impossible-wallpapers/silk-*/light.jpg && cmp silk-dark.jpg /full/data/backgrounds/impossible-wallpapers/silk-*/dark.jpg) || { echo "  WRONG: silk is not whole"; faults=$((faults + 1)); }
         [ $((tried % 2)) = 1 ] || { rm -rf /full/other; (cd lumen && sh gnome.sh >/dev/null) || { echo "  WRONG: $first, $room KB, again"; faults=$((faults + 1)); }; }
     fi
     (cd lumen && sh gnome.sh --remove >/dev/null)
-    [ "$(state) $(find /full/data -type f 2>/dev/null | wc -l)" = "$before 0" ] || { echo "  WRONG: $first, $room KB, back: $(state)"; faults=$((faults + 1)); }
+    [ "$(state) $(find /full/data ! -type d 2>/dev/null | wc -l)" = "$before 0" ] || { echo "  WRONG: $first, $room KB, back: $(state)"; faults=$((faults + 1)); }
 done; done
 same 'it was full often enough' "$([ $tried -ge 8 ] && echo yes || echo "$tried times")" yes
 echo "$faults faults"; [ "$faults" = 0 ]

@@ -30,6 +30,7 @@ from common.shell import ROOT, Refused, archive, commit_of, digest, facts, insid
 NUMBER = r"(?:0|[1-9]\d{0,5})"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}", re.ASCII)
 SUMS, NOTES = "SHA256SUMS", "notes.md"
+FIRST_PACKS = "1.2.0"     # the version from which on each design has a file for each system
 HOSTS = ("https://api.github.com/", "https://uploads.github.com/")     # nobody else gets the token
 US = "github-actions[bot]"     # who makes the drafts of release.yml
 
@@ -284,11 +285,16 @@ def newest(repository, tries=4):
         lines = "".join(f"{whole.fullmatch(a['digest'])[1]}  {a['name']}\n" for a in archives).encode()
         if len(archives) < 2 or not all(archive_.fullmatch(a["name"]) for a in archives) or (sums["size"], sums["digest"]) != (len(lines), "sha256:" + digest(lines)):
             raise ValueError
-        held = {}
+        held, designs = {}, set()
         for one in archives:
             if said := packs.NAME.fullmatch(one["name"]):
                 held.setdefault(said["design"], {})[said["kind"]] = {"address": f"https://github.com/{repository}/releases/download/{tag}/{one['name']}", "size": one["size"]}
-        if any(set(kinds) != set(packs.KINDS) for kinds in held.values()):
+            elif one["name"].endswith(".zip"):
+                designs.add(one["name"][len("impossible-wallpapers-"):-len(f"{version}.zip")].rstrip("-"))
+            else:
+                raise ValueError
+        # From 1.2.0 on every design has a pack for each system, so a name that is neither is missing here and too many there.
+        if (held or order(version) >= order(FIRST_PACKS)) and (set(held) != designs - {""} or any(set(kinds) != set(packs.KINDS) for kinds in held.values())):
             raise ValueError
         address = sums["url"]
         if ask(address, take="application/octet-stream") != lines:

@@ -450,17 +450,17 @@ class Newest(Folder):
 
     def test_the_highest_public_version_is_the_newest(self):
         many = [said("v1.0.0"), said("v0.9.0", "2027-01-01T00:00:00Z"), said("v2.0.0", None, draft=True), said("v3.0.0", prerelease=True), said("nightly")]
-        for answer, want in ((many, self.ONE), ([], {}), ([said("v1.9.0"), said("v1.10.0")], None)):
+        for answer, want in ((many, self.ONE), ([], {}), ([said("v0.9.0"), said("v0.10.0")], None)):
             with hub([answer]):
                 got = release.newest("rizonesoft/ImpossibleWallpapers")
-            self.assertEqual(got if want is not None else got["version"], want if want is not None else "1.10.0")
+            self.assertEqual(got if want is not None else got["version"], want if want is not None else "0.10.0")
 
-    def with_packs(self, *names):
-        """(the answer of GitHub, its SHA256SUMS) for version 1.0.0 with these files too."""
-        entry = said("v1.0.0")
+    def with_packs(self, *names, version="1.0.0"):
+        """(the answer of GitHub, its SHA256SUMS) for this version with these files too."""
+        entry = said(f"v{version}")
         entry["assets"] = sorted(entry["assets"][:3] + [{"name": n, "size": 5_000_000, "state": "uploaded", "digest": "sha256:" + digest(n.encode())} for n in names], key=lambda a: a["name"])
         lines = "".join(f"{a['digest'][7:]}  {a['name']}\n" for a in entry["assets"]).encode()
-        entry["assets"].append({"name": "SHA256SUMS", "size": len(lines), "state": "uploaded", "digest": "sha256:" + digest(lines), "url": "https://api.github.com/sums/v1.0.0"})
+        entry["assets"].append({"name": "SHA256SUMS", "size": len(lines), "state": "uploaded", "digest": "sha256:" + digest(lines), "url": f"https://api.github.com/sums/v{version}"})
         return entry, lines
 
     def test_the_packs_of_a_release_are_named_by_design_and_system(self):
@@ -469,6 +469,15 @@ class Newest(Folder):
         with hub([[entry]], lines):
             got = release.newest("rizonesoft/ImpossibleWallpapers")
         self.assertEqual(got, self.ONE | {"packs": {d: {k: {"address": f"{self.FILES}/{packs.name(d, k, '1.0.0')}", "size": 5_000_000} for k in packs.KINDS} for d in ("silk", "vesper")}})
+        for version, some in (("1.2.0", []), ("1.10.0", []), ("1.0.0", ["impossible-wallpapers-silk-mac-1.0.0.heic.zip"]), ("1.0.0", ["impossible-wallpapers-silk-1.0.0.heic"])):
+            entry, lines = self.with_packs(*some, version=version)     # without its packs, or with a name that is none
+            with self.subTest(version=version, some=some), hub([[entry]], lines):
+                self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+        right = [packs.name(design, kind, "1.2.0") for design in ("silk", "vesper") for kind in packs.KINDS]
+        for some in ([n.replace(".heic", ".zip") for n in right], [n.replace("windows", "win") for n in right], right[:3]):
+            entry, lines = self.with_packs(*some, version="1.2.0")
+            with self.subTest(some=some), hub([[entry]], lines):
+                self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         entry, lines = self.with_packs(*names[:-1])     # a system is missing for one design: nobody named this release whole
         with hub([[entry]], lines):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
@@ -522,13 +531,13 @@ class Newest(Folder):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
 
     def test_a_broken_entry_is_no_answer(self):
-        for more in ({"draft": None}, {"draft": "false"}, {"prerelease": 0}, {"date": "2026-12-24garbage"}, {"date": "2026-12-24"}, {"date": None}, {"tag": None}, {"assets": []}, {"assets": None}, {"assets": said("v8.0.0")["assets"][:1]}, {"assets": said("v8.0.0")["assets"][1:]},
-                     {"assets": said("v8.0.0")["assets"][::3]}, {"assets": said("v8.0.0")["assets"][:2] + said("v8.0.0")["assets"][3:]}, {"assets": said("v8.0.0")["assets"][:3] + [{"name": "SHA256SUMS", "state": "uploaded"}]},
-                     {"assets": [f | {"name": f["name"].replace("silk", "milk")} for f in said("v8.0.0")["assets"]]}, {"assets": [f | {"digest": None} for f in said("v8.0.0")["assets"]]},
-                     {"assets": [f | {"digest": "sha256:" + "1" * 64} for f in said("v8.0.0")["assets"]]}, {"assets": said("v8.0.0")["assets"][:1] + said("v8.0.0")["assets"]},
-                     {"assets": said("v8.0.0")["assets"] + [said("v8.0.0")["assets"][0] | {"name": "more.zip"}]},
-                     {"assets": [f | {"state": "starter"} for f in said("v8.0.0")["assets"]]}, {"assets": [f | {"size": "1"} for f in said("v8.0.0")["assets"]]}):
-            entry = said(more.pop("tag", "v8.0.0"), more.pop("date", "2026-12-24T10:00:00Z"), **more)
+        for more in ({"draft": None}, {"draft": "false"}, {"prerelease": 0}, {"date": "2026-12-24garbage"}, {"date": "2026-12-24"}, {"date": None}, {"tag": None}, {"assets": []}, {"assets": None}, {"assets": said("v1.1.9")["assets"][:1]}, {"assets": said("v1.1.9")["assets"][1:]},
+                     {"assets": said("v1.1.9")["assets"][::3]}, {"assets": said("v1.1.9")["assets"][:2] + said("v1.1.9")["assets"][3:]}, {"assets": said("v1.1.9")["assets"][:3] + [{"name": "SHA256SUMS", "state": "uploaded"}]},
+                     {"assets": [f | {"name": f["name"].replace("silk", "milk")} for f in said("v1.1.9")["assets"]]}, {"assets": [f | {"digest": None} for f in said("v1.1.9")["assets"]]},
+                     {"assets": [f | {"digest": "sha256:" + "1" * 64} for f in said("v1.1.9")["assets"]]}, {"assets": said("v1.1.9")["assets"][:1] + said("v1.1.9")["assets"]},
+                     {"assets": said("v1.1.9")["assets"] + [said("v1.1.9")["assets"][0] | {"name": "more.zip"}]},
+                     {"assets": [f | {"state": "starter"} for f in said("v1.1.9")["assets"]]}, {"assets": [f | {"size": "1"} for f in said("v1.1.9")["assets"]]}):
+            entry = said(more.pop("tag", "v1.1.9"), more.pop("date", "2026-12-24T10:00:00Z"), **more)
             with hub([[said("v1.0.0"), entry]]), self.subTest(entry):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
 
@@ -537,26 +546,26 @@ class Newest(Folder):
         for at in range(4):
             for key, values in (("size", (0, -1, None, "300", 1.5, True)), ("digest", ("", None, "sha256:" + "1" * 64, "1" * 64)), ("name", ("", None, "x")), ("state", ("starter", None))):
                 for value in values if key != "size" or at != 3 else (*values, 299):
-                    entry = said("v8.0.0")
+                    entry = said("v1.1.9")
                     entry["assets"][at] = entry["assets"][at] | {key: value}
                     with hub([[said("v1.0.0"), entry]]), self.subTest(at=at, key=key, value=value):
                         self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
-        good = sums("v8.0.0")
+        good = sums("v1.1.9")
         for content in (b"", good[:-1], good + b"\n", good.replace(b"silk", b"milk"), b"\xff" * len(good), good.replace(b"\n", b"\r\n"), good.replace(b"\n", b"\x0b"), good.replace(b"  ", b" *")):
-            with hub([[said("v1.0.0"), said("v8.0.0")]], content), self.subTest(content=content):
+            with hub([[said("v1.0.0"), said("v1.1.9")]], content), self.subTest(content=content):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
-        entry = said("v8.0.0")     # the list and the checksums agree with each other, and not with the digest of SHA256SUMS
+        entry = said("v1.1.9")     # the list and the checksums agree with each other, and not with the digest of SHA256SUMS
         entry["assets"] = [f | {"name": f["name"].replace("silk", "milk")} for f in entry["assets"]]
         with hub([[entry]], good.replace(b"silk", b"milk")):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         for at in range(4):     # the right digest without its prefix, or in another form
             for form in (lambda d: d[7:], str.upper, lambda d: d + "\n", lambda d: "sha512:" + d[7:]):
-                entry = said("v8.0.0")
+                entry = said("v1.1.9")
                 entry["assets"][at] |= {"digest": form(entry["assets"][at]["digest"])}
                 with hub([[said("v1.0.0"), entry]]), self.subTest(at=at, digest=entry["assets"][at]["digest"]):
                     self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         for one, other in ((1, 2), (2, 1), (0, 1), (1, 0)):     # a file twice, in the list and in the checksums
-            entry = said("v8.0.0")
+            entry = said("v1.1.9")
             entry["assets"][one] = entry["assets"][other]
             content = "".join(sorted((f"{f['digest'][7:]}  {f['name']}\n" for f in entry["assets"][:3]), key=lambda line: line[66:])).encode()
             entry["assets"][3] |= {"size": len(content), "digest": "sha256:" + digest(content)}
@@ -564,19 +573,19 @@ class Newest(Folder):
                 with hub([[said("v1.0.0"), entry | {"assets": assets}]], content), self.subTest(one=one, other=other):
                     self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         for separator in ("\x0b", "\x0c", "\r\n", "\r", "\x85", "\u2028"):     # Python ends a line at each, and sha256sum does not
-            entry, content = said("v8.0.0"), good.decode().replace("\n", separator).encode()
+            entry, content = said("v1.1.9"), good.decode().replace("\n", separator).encode()
             entry["assets"][3] |= {"size": len(content), "digest": "sha256:" + digest(content)}
             with hub([[said("v1.0.0"), entry]], content), self.subTest(separator=separator):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
-        for old, new in ((digest(b"impossible-wallpapers-silk-8.0.0.zip"), "bad"), (digest(b"impossible-wallpapers-silk-8.0.0.zip"), "G" * 64), (digest(b"impossible-wallpapers-silk-8.0.0.zip"), "A" * 64),
-                         ("wallpapers-silk-8.0.0", "wallpapers-silk-7.0.0"), ("wallpapers-silk-8.0.0.zip", "wallpapers-../8.0.0.zip"), ("wallpapers-silk-8.0.0.zip", "wallpapers-silk-8.0.0.exe")):
-            entry, content = said("v8.0.0"), good.decode().replace(old, new).encode()     # everything GitHub says agrees, and is of no use
+        for old, new in ((digest(b"impossible-wallpapers-silk-1.1.9.zip"), "bad"), (digest(b"impossible-wallpapers-silk-1.1.9.zip"), "G" * 64), (digest(b"impossible-wallpapers-silk-1.1.9.zip"), "A" * 64),
+                         ("wallpapers-silk-1.1.9", "wallpapers-silk-1.1.7"), ("wallpapers-silk-1.1.9.zip", "wallpapers-../1.1.9.zip"), ("wallpapers-silk-1.1.9.zip", "wallpapers-silk-1.1.9.exe")):
+            entry, content = said("v1.1.9"), good.decode().replace(old, new).encode()     # everything GitHub says agrees, and is of no use
             entry["assets"] = [f | {"name": f["name"].replace(old, new), "digest": f["digest"].replace(old, new)} for f in entry["assets"]]
             entry["assets"][3] |= {"size": len(content), "digest": "sha256:" + digest(content)}
             with hub([[said("v1.0.0"), entry]], content), self.subTest(new=new):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
-        with hub([[said("v1.0.0"), said("v8.0.0")]]):
-            self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers")["version"], "8.0.0")
+        with hub([[said("v1.0.0"), said("v1.1.9")]]):
+            self.assertEqual(release.newest("rizonesoft/ImpossibleWallpapers")["version"], "1.1.9")
 
     def test_the_row_of_family_json(self):
         """The real tools/drift.py on a copy, with an answer of GitHub that stands in a file."""

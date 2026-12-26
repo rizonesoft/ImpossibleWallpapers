@@ -8,8 +8,9 @@ Two pictures of one design, changed when the apps of Windows 11 become dark or l
 starts it at sign-in and its place in that list. It waits for Windows to say that something changed and asks for nothing in between.
 When you choose another wallpaper yourself, that one stays and this ends.
 
-A design never writes over another one: its files have a name of their own, the wallpaper is changed when they are all there, and only
-then the older ones go. So a full disk or a file that is held leaves what was there, and the next run ends well.
+Each run makes a folder of its own with a name nobody has, writes that name down first, and only what it put there is ever taken away.
+The wallpaper is changed when all of it is there, and only then the older folder goes. So a full disk or a file that is held leaves what
+was there, and the next run ends well.
 #>
 param(
     [switch] $Remove,
@@ -29,23 +30,31 @@ $own = Join-Path $Root 'Software\Impossible Wallpapers'
 $values = 'WallpaperStyle', 'TileWallpaper', 'WallPaper'     # WallPaper last: until then a run that is killed can be repeated
 $title = 'Impossible Wallpapers'
 $name = 'ImpossibleWallpapers-' + ($Root -replace '[^A-Za-z0-9]', '-')
-$here = Join-Path $Folder 'windows.ps1'
-$ours = '^[a-z0-9-]+-[0-9a-f]{8}-(light|dark)\.jpg$'     # the design, the start of both checksums, the light
 
 function Get-Value($key, $value) { (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).$value }
-function Get-Files { if (Test-Path -LiteralPath $Folder) { Get-ChildItem -LiteralPath $Folder -File -Force | Where-Object { ($_.Name -replace '\.new$', '') -match $ours -or $_.Name -in 'windows.ps1', 'windows.ps1.new' } } }
-function Test-Own {
-    $now = Get-Value $desktop 'WallPaper'
-    [bool] $now -and (Split-Path $now) -eq $Folder -and (Split-Path $now -Leaf) -match $ours
+function Get-Pieces { @(Get-Value $own 'Pieces') | Where-Object { $_ } | ForEach-Object { Join-Path $Folder $_ } }     # the folders that are ours
+function Get-Files($names) { foreach ($piece in Get-Pieces) { foreach ($name in $names) { $file = Join-Path $piece $name; if (Test-Path -LiteralPath $file) { $file } } } }
+function Remove-Files($files) { foreach ($file in $files) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue } }
+function Remove-Folders($folders) { foreach ($one in $folders) { try { [IO.Directory]::Delete($one) } catch { } } }     # an empty one: a file of somebody else keeps it
+function Get-Before {     # the settings from before, and the picture they lead to, when it is there
+    $key = Get-Item -LiteralPath (Join-Path $own (Get-Value $own 'Before'))
+    $picture = [string] $key.GetValue('WallPaper')     # with the names of folders filled in
+    $there = -not $picture -or (Test-Path -LiteralPath $picture)
+    @{ Key = $key; Picture = $picture; There = $there; Shown = $(if ($there) { $picture } else { '' }) }
 }
-function Get-Picture($of) { $of -replace '-(light|dark)\.jpg$', $(if ((Get-Value $colours 'AppsUseLightTheme') -eq 0) { '-dark.jpg' } else { '-light.jpg' }) }
+function Test-Own {     # is the wallpaper of now ours, or on its way back?
+    $now = [string] (Get-Value $desktop 'WallPaper')
+    foreach ($piece in Get-Pieces) { if ($now -in (Join-Path $piece 'light.jpg'), (Join-Path $piece 'dark.jpg')) { return $true } }
+    [bool] ((Get-Value $own 'Back') -and $now -eq (Get-Before).Shown)
+}
+function Get-Picture($piece) { Join-Path $piece $(if ((Get-Value $colours 'AppsUseLightTheme') -eq 0) { 'dark.jpg' } else { 'light.jpg' }) }
 function Get-Sum($path) {
     $file = [IO.File]::OpenRead($path)
     try { -join ([Security.Cryptography.SHA256]::Create().ComputeHash($file) | ForEach-Object { $_.ToString('x2') }) } finally { $file.Dispose() }
 }
 
 function Show-Picture($path) {
-    if (-not $real) { Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $path; return }
+    if (-not $real) { Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $path -Type String; return }     # as Windows writes it
     if (-not ('ImpossibleWallpapers.Desktop' -as [type])) {
         Add-Type -Namespace ImpossibleWallpapers -Name Desktop -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(int action, int number, string path, int how);'
     }
@@ -73,7 +82,7 @@ if ($Watch) {
         }
         if (-not (Test-Own)) { Remove-ItemProperty -LiteralPath $start -Name $title -ErrorAction SilentlyContinue; break }
         $now = Get-Value $desktop 'WallPaper'
-        if ((Get-Picture $now) -ne $now) { Show-Picture (Get-Picture $now) }
+        if ((Get-Picture (Split-Path $now)) -ne $now) { Show-Picture (Get-Picture (Split-Path $now)) }
         $told = [Threading.WaitHandle]::WaitAny(@($stop, $keys[0].Changed, $keys[1].Changed))
         if ($told -eq 0) { break }
         [void] $keys[$told - 1].Changed.Set()     # taken by the wait, and needed above
@@ -87,22 +96,21 @@ if ($Remove) {
     Remove-ItemProperty -LiteralPath $start -Name $title -ErrorAction SilentlyContinue
     Stop-Watch
     if (Test-Own) {
-        $before = Get-Item -LiteralPath (Join-Path $own (Get-Value $own 'Before'))
-        $picture = [string] $before.GetValue('WallPaper')     # with the names of folders filled in
-        $there = -not $picture -or (Test-Path -LiteralPath $picture)
+        $before = Get-Before
+        Set-ItemProperty -LiteralPath $own -Name Back -Value 1 -Type DWord     # so that a run that is killed on the way goes on
         foreach ($value in $values) {
-            if ($real -and $value -eq 'WallPaper') { Show-Picture $(if ($there) { $picture } else { '' }) }
-            if ($value -in $before.GetValueNames()) { Set-ItemProperty -LiteralPath $desktop -Name $value -Value $before.GetValue($value, $null, 'DoNotExpandEnvironmentNames') -Type $before.GetValueKind($value) }
+            if ($value -eq 'WallPaper') { Show-Picture $before.Shown }     # it writes the place as plain text, and the next line as it was
+            if ($value -in $before.Key.GetValueNames()) { Set-ItemProperty -LiteralPath $desktop -Name $value -Value $before.Key.GetValue($value, $null, 'DoNotExpandEnvironmentNames') -Type $before.Key.GetValueKind($value) }
             else { Remove-ItemProperty -LiteralPath $desktop -Name $value -ErrorAction SilentlyContinue }
         }
-        if ($there) { 'The wallpaper from before is back.' } else { "The wallpaper from before was $picture, and that file is gone. Choose another one in Settings, Personalization, Background." }
+        if ($before.There) { 'The wallpaper from before is back.' } else { "The wallpaper from before was $($before.Picture), and that file is gone. Choose another one in Settings, Personalization, Background." }
     }
     else { 'Impossible Wallpapers is gone from here, and the wallpaper you chose stays.' }
-    foreach ($last in $false, $true) {     # this file goes last: until then Settings, Apps can try once more
-        foreach ($file in Get-Files | Where-Object { $last -or $_.FullName -ne $here }) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
-        if ($held = @(Get-Files | Where-Object { $last -or $_.FullName -ne $here })) { throw "Another program holds $($held.Name -join ' and ') in $Folder. Close it, then take Impossible Wallpapers away once more." }
+    foreach ($names in @('light.jpg', 'dark.jpg'), @('windows.ps1')) {     # this file goes last: until then Settings, Apps can run it once more
+        Remove-Files (Get-Files $names)
+        if ($held = @(Get-Files $names)) { throw "Another program holds $($held -join ' and '). Close it, then take Impossible Wallpapers away once more." }
     }
-    if ((Test-Path -LiteralPath $Folder) -and -not (Get-ChildItem -LiteralPath $Folder -Force)) { Remove-Item -LiteralPath $Folder }
+    Remove-Folders (@(Get-Pieces) + $Folder)
     if (Test-Path -LiteralPath $apps) { Remove-Item -LiteralPath $apps -Recurse }
     Remove-Item -LiteralPath $own -Recurse     # last: a run that was killed before this can be repeated
     exit
@@ -115,15 +123,11 @@ if ($sums.Count -ne 2 -or $sums[0] -notmatch '^([0-9a-f]{64})  ([a-z0-9-]+)-ligh
 $light, $design = $Matches[1], $Matches[2]
 if ($sums[1] -notmatch "^([0-9a-f]{64})  $design-dark\.jpg$") { throw "The list pictures.sha256 is not whole. $again" }
 $dark = $Matches[1]
-$files = [ordered] @{}
 foreach ($one in @('light', $light), @('dark', $dark)) {
     $from = Join-Path $PSScriptRoot "$design-$($one[0]).jpg"
     if (-not (Test-Path -LiteralPath $from)) { throw "$design-$($one[0]).jpg is not beside this file. $again" }
     if ((Get-Sum $from) -ne $one[1]) { throw "$design-$($one[0]).jpg is not whole. $again" }
-    $files["$design-$($light.Substring(0, 4))$($dark.Substring(0, 4))-$($one[0]).jpg"] = $from
 }
-$old = @(Get-Files)
-if ($old -and -not (Test-Path -LiteralPath $own)) { throw "$Folder has $($old.Name -join ' and '), and not from here. Move it to another place, then run this again." }
 
 if (-not (Test-Own)) {
     # What is there now is what comes back. A slide show, Spotlight or a picture for each screen is more than one file.
@@ -144,20 +148,35 @@ if (-not (Test-Own)) {
     Set-ItemProperty -LiteralPath $own -Name Before -Value $turn -Type DWord     # in one step from the older one to this one, which is whole
     Get-ChildItem -LiteralPath $own | Where-Object PSChildName -NE "$turn" | Remove-Item -Recurse
 }
+$old = @(Get-Value $own 'Pieces' | Where-Object { $_ })
+$new = "$design-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+$piece = Join-Path $Folder $new
+$here = Join-Path $piece 'windows.ps1'
+Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] ($old + $new)) -Type MultiString     # before it is there
 [void] (New-Item -ItemType Directory -Path $Folder -Force)
-foreach ($file in $files.Keys) {
-    $to = Join-Path $Folder $file
-    if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $files[$file] -Destination "$to.new" -Force; Move-Item -LiteralPath "$to.new" -Destination $to }
+[void] (New-Item -ItemType Directory -Path $piece)     # new, so that nothing in it is of somebody else
+try {
+    foreach ($mode in 'light', 'dark') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "$design-$mode.jpg") -Destination (Join-Path $piece "$mode.jpg") }
+    Copy-Item -LiteralPath $PSCommandPath -Destination $here
 }
-if ($PSCommandPath -ne $here) { Copy-Item -LiteralPath $PSCommandPath -Destination "$here.new" -Force; Move-Item -LiteralPath "$here.new" -Destination $here -Force }
-[void] (New-Item -Path $apps -Force)
-$said = @{ DisplayName = $title; Publisher = 'Impossible'; InstallLocation = $Folder; URLInfoAbout = 'https://wallpapers.impossibleos.co'; UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$here`" -Remove" }
+catch {
+    Remove-Files ('light.jpg', 'dark.jpg', 'windows.ps1' | ForEach-Object { Join-Path $piece $_ })
+    Remove-Folders $piece
+    throw "The pictures could not be written, so your wallpaper is as it was. $($_.Exception.Message) Then run this again."
+}
+# What Settings, Apps runs. When this file is gone already, because a run that took it away was killed right after, the line itself does what was left.
+$quoted = { "'" + ($args[0] -replace "'", "''") + "'" }
+$test = if ($real) { '' } else { " -Root $(& $quoted $Root) -Folder $(& $quoted $Folder)" }
+$away = "`$file = $(& $quoted $here); if (Test-Path -LiteralPath `$file) { & `$file -Remove$test; exit `$LASTEXITCODE }; foreach (`$one in $(& $quoted $piece), $(& $quoted $Folder)) { try { [IO.Directory]::Delete(`$one) } catch { } }; if (Test-Path -LiteralPath $(& $quoted $piece)) { 'A file is missing. Open Remove.cmd in the folder of a ZIP.'; exit 1 }; Remove-Item -LiteralPath $(& $quoted $apps), $(& $quoted $own) -Recurse -ErrorAction SilentlyContinue"
+if (-not (Test-Path -LiteralPath $apps)) { [void] (New-Item -Path $apps -Force) }
+$said = [ordered] @{ UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"$away`""; Publisher = 'Impossible'; InstallLocation = $Folder; URLInfoAbout = 'https://wallpapers.impossibleos.co'; DisplayName = $title }     # the name last: only then it is listed
 foreach ($value in $said.Keys) { Set-ItemProperty -LiteralPath $apps -Name $value -Value $said[$value] }
 foreach ($value in 'NoModify', 'NoRepair') { Set-ItemProperty -LiteralPath $apps -Name $value -Value 1 -Type DWord }
 
 Stop-Watch
-$picture = Get-Picture (Join-Path $Folder @($files.Keys)[0])
+$picture = Get-Picture $piece
 Show-Picture $picture     # first: from here on -Remove knows that it is ours
+Set-ItemProperty -LiteralPath $own -Name Back -Value 0 -Type DWord
 Set-ItemProperty -LiteralPath $desktop -Name WallpaperStyle -Value '10'     # Fill
 Set-ItemProperty -LiteralPath $desktop -Name TileWallpaper -Value '0'
 if ($real) { Show-Picture $picture }     # Windows reads how to fill the screen when it takes a picture
@@ -165,6 +184,10 @@ $line = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$h
 if (-not (Test-Path -LiteralPath $start)) { [void] (New-Item -Path $start -Force) }
 Set-ItemProperty -LiteralPath $start -Name $title -Value "conhost.exe $line"
 if ($real) { Start-Process conhost.exe $line }
-Get-Files | Where-Object { $_.Name -notin $files.Keys -and $_.Name -ne 'windows.ps1' } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }     # one that is held goes with the next run
+$all = 'light.jpg', 'dark.jpg', 'windows.ps1'
+Remove-Files (Get-Files $all | Where-Object { (Split-Path $_) -ne $piece })
+Remove-Folders (Get-Pieces | Where-Object { $_ -ne $piece })
+$held = @(Get-Files $all | Where-Object { (Split-Path $_) -ne $piece } | ForEach-Object { Split-Path (Split-Path $_) -Leaf } | Sort-Object -Unique)     # one that is held goes with the next run
+Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] ($held + $new)) -Type MultiString
 "$((Get-Culture).TextInfo.ToTitleCase(($design -replace '-', ' '))) is your wallpaper, light and dark. It follows Settings, Personalization, Colors, `"Choose your mode`"."
 "To go back: Remove.cmd beside this file, or Settings, Apps, Installed apps, $title, Uninstall."
