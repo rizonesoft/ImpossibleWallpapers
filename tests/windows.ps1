@@ -137,27 +137,37 @@ try {
     $text = Get-Content -LiteralPath $source -Raw
     $from, $to = $text.IndexOf('if ($Remove) {'), $text.IndexOf('# Nothing is changed before')
     $lines = @([regex]::Matches($text, '(?m)^ *(?![ }#]|catch).*(?:Set-ItemProperty|New-Item|Copy-Item|Remove-|Show-Picture|Stop-Watch).*') | Where-Object { $_.Index -gt $from } | ForEach-Object { [pscustomobject] @{ At = $_.Index; Number = ($text.Substring(0, $_.Index) -split "`n").Count; Back = $_.Index -lt $to; Text = $_.Value.Trim() } })
-    $lines = @($lines | Where-Object { $_.Text -notmatch '^(?:Remove-Files \(\$all \||Remove-Folders \$piece$|Set-ItemProperty .*\(\[string\[\]\] \$old\))' })     # those of a disk that is full are tried below
+    $lines = @($lines | Where-Object { $_.Text -notmatch '^(?:Remove-Files \(\$all \||Remove-Folders \$piece$|.*\(\[string\[\]\] \$old\)|")' })     # those of a disk that is full are tried below
     Same 'the lines are found' "$(@($lines | Where-Object { -not $_.Back }).Count -ge 20) $(@($lines | Where-Object Back).Count -ge 10)" 'True True'
     foreach ($line in $lines | Where-Object { -not $_.Back }) {
-        $cut = Pack 'cut'
-        Set-Content -LiteralPath $cut -Value $text.Insert($line.At, "[Environment]::Exit(9)`n") -NoNewline
-        foreach ($over in $false, $true) {
-            $where = "line $($line.Number)$(if ($over) { ' over another design' })"
+        $loop = $line.Text -match '^foreach[^{]*\{ ' -and $line.Text -notlike '*|*'     # also between its turns
+        foreach ($turn in 1, 2, 3, 5) {
+          if ($turn -gt 1 -and -not $loop -and $line.Text -notlike 'if ($value -in*') { break }
+          $cut = Pack 'cut'
+          $at = if ($turn -gt 1 -and $loop) { $text.IndexOf('{ ', $line.At) + 2 } else { $line.At }
+          Set-Content -LiteralPath $cut -Value $text.Insert($at, "if (++`$script:killing -eq $turn) { [Environment]::Exit(9) }`n") -NoNewline
+          $ran = $true
+          foreach ($over in $false, $true) {
+            $where = "line $($line.Number), turn $turn$(if ($over) { ' over another design' })"
             foreach ($then in 'back', 'again') {
+                if (-not $ran) { continue }
                 $before = Fresh $(if ($then -eq 'back') { $usual } else { $folded })
                 if ($over) { [void] (Run $silk); Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value "$place\dog.jpg"; Set-ItemProperty -LiteralPath $desktop -Name WallpaperStyle -Value '2'; $before = State }
-                Same "$where kills it" (Run $cut).Code 9
+                $code = (Run $cut).Code
+                if ($code -eq 0 -and $turn -gt 1) { $ran = $false; continue }     # it has no more turns
+                Same "$where kills it" $code 9
                 if ($then -eq 'again') { Same "$where, then again" "$((Run $lumen).Code) $(Shown)" "0 $light2" }
                 [void] $(if ((Get-ItemProperty -LiteralPath $apps -ErrorAction SilentlyContinue).DisplayName) { Settings } else { Run $lumen '-Remove' })
                 Same "$where, then $then and back" "$(State) $(Gone)" "$before $nothing"
             }
+          }
+          if (-not $ran) { break }
         }
     }
     foreach ($line in $lines | Where-Object Back) {
         foreach ($turn in 1, 2, 3) {
             $cut = Pack 'cut'
-            Set-Content -LiteralPath $cut -Value $text.Insert($line.At, "if (++`$script:turn -eq $turn) { [Environment]::Exit(9) }`n") -NoNewline
+            Set-Content -LiteralPath $cut -Value $text.Insert($line.At, "if (++`$script:killing -eq $turn) { [Environment]::Exit(9) }`n") -NoNewline
             $where = "back, line $($line.Number), turn $turn"
             $ran = $true
             foreach ($then in 'Settings', 'the archive', 'another design') {
@@ -227,6 +237,10 @@ try {
             Same 'and back' "$((Settings).Code) $(State) $(Gone)" "0 $before $nothing"
         }
     }
+    $full = Pack 'full'     # the first picture is there and held when the disk is full
+    Set-Content -LiteralPath $full -NoNewline -Value $text.Replace("foreach (`$mode in 'light', 'dark') { Copy-Item", "foreach (`$mode in 'light', 'dark') { if (`$mode -eq 'dark') { `$hold = [IO.File]::Open((Join-Path `$piece 'light.jpg'), 'Open', 'Read', 'None'); throw 'There is not enough space on the disk.' }; Copy-Item")
+    Same 'a picture that is held when the disk is full' "$((Run $full).Code) $(Kept)" '1 full by light'
+    Same 'goes with the next way back' "$((Run $silk '-Remove').Code) $(State) $(Gone)" "0 $before $nothing"
     [void] (Run $silk)
     $old = Now
     $held = [IO.File]::Open($old, 'Open', 'Read', 'None')
@@ -248,12 +262,16 @@ try {
     [void] (Run $silk '-Remove')
     Same 'and the archive brings the wallpaper back' "$(State) $(Gone)" "$before $nothing"
     [void] (Run $silk); $old = Installed
-    $held = [IO.File]::Open($old, 'Open', 'Read', 'Read')     # read by another program, which lets nobody delete it
+    foreach ($share in 'Read', 'None') {     # another program reads it and lets nobody delete it, or not even read it
+    if ($share -eq 'None') { [void] (Run $silk); $old = Installed }
+    $held = [IO.File]::Open($old, 'Open', 'Read', $share)
     try {
         Same 'an old program that is held keeps nobody from the next design' "$((Run $lumen).Code) $(Shown) $(Test-Path -LiteralPath $old)" "0 $light2 True"
         Same 'it is named on the way back' "$((Settings).Code) $(Test-Path -LiteralPath $old)" '1 True'
     } finally { $held.Dispose() }
+    Same 'the wallpaper is back all the same' (State) $before
     Same 'and Settings ends it' "$((Settings).Code) $(State) $(Gone)" "0 $before $nothing"
+    }
     [void] (Run $silk); $piece = Split-Path (Now); Set-Content -LiteralPath (Join-Path $piece 'holiday.jpg') -Value 'mine' -NoNewline
     $cut = Pack 'cut'
     Set-Content -LiteralPath $cut -Value $text.Insert($text.IndexOf('    Remove-Folders (@(Get-Pieces)'), "[Environment]::Exit(9)`n") -NoNewline

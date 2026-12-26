@@ -108,20 +108,21 @@ later picture-uri /later.jpg "$d" zoom silk
 mine
 
 echo 'A run that is killed, at each line that changes something'
-cp -r silk cut; steps=$(awk '/^    now\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|mkdir|cp|keep|set_|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep)\(\)/ { print NR }' silk/gnome.sh)
+cp -r silk cut; killed=0; steps=$(awk '/^    now\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|mkdir|cp|keep|set_|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep)\(\)/ { print NR }' silk/gnome.sh)
 [ "$(echo "$steps" | wc -l)" -ge 16 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
 for step in $steps; do for turn in 1 2 3; do
-    awk -v n="$step" -v t="$turn" 'NR == n { print "turn=$((${turn:-0} + 1)); [ $turn != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
+    awk -v n="$step" -v t="$turn" 'NR == n { print "echo >>/tmp/turns; [ $(wc -l </tmp/turns) != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
     mine
-    code=0; (cd cut && sh gnome.sh >/dev/null 2>&1) || code=$?
+    : >/tmp/turns; code=0; (cd cut && sh gnome.sh >/dev/null 2>&1) || code=$?
     if [ $code = 0 ]; then (cd cut && sh gnome.sh --remove >/dev/null 2>&1) || code=$?; fi
+    if [ "$(wc -l </tmp/turns)" -ge "$turn" ]; then killed=$((killed + 1)); elif [ "$turn" = 1 ]; then echo "  WRONG: line $step is never reached"; faults=$((faults + 1)); fi
     if [ $code != 0 ]; then
         [ $((turn % 2)) = 1 ] || (cd silk && sh gnome.sh >/dev/null)
         (cd silk && sh gnome.sh --remove >/dev/null)
     fi
     [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: killed at line $step, turn $turn: $(state) $(left)"; faults=$((faults + 1)); }
 done; done
-echo "  $(echo "$steps" | wc -l) lines, three turns each"
+echo "  $(echo "$steps" | wc -l) lines, killed $killed times"
 
 echo 'GNOME that does not answer, at each question and each order'
 mkdir -p fake; cat >fake/gsettings <<'F'
@@ -152,6 +153,7 @@ cp cut/silk-dark.jpg cut/silk-light.jpg; wrong 'the dark picture twice'
 rm cut/pictures.sha256; wrong 'no list'
 sed -i 2d cut/pictures.sha256; wrong 'half a list'
 sed -i '2{p;s/dark/more/}' cut/pictures.sha256; wrong 'a longer list'
+printf abc >>cut/pictures.sha256; wrong 'a list with half a line more'
 
 echo 'Files of somebody else'
 there=/home/person/.local/share/backgrounds/impossible-wallpapers lists=/home/person/.local/share/gnome-background-properties

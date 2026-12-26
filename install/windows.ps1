@@ -165,14 +165,14 @@ try {
 catch {
     Remove-Files ($all | ForEach-Object { Join-Path $piece $_ })
     Remove-Folders $piece
-    Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] $old) -Type MultiString
+    if (-not (Test-Path -LiteralPath $piece)) { Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] $old) -Type MultiString }     # one that is held stays ours
     throw "The pictures could not be written, so your wallpaper is as it was. $($_.Exception.Message) Then run this again."
 }
-# What Settings, Apps runs: the program in any folder of ours. When a run that took it away was killed right after the last one, this line ends it.
+# What Settings, Apps runs: the newest program in a folder of ours. When a run that took it away was killed right after the last one, this line ends it.
 # When the program is gone for another reason, nothing is thrown away.
 $quoted = { "'" + ($args[0] -replace "'", "''") + "'" }
 $test = if ($real) { '' } else { " -Root $(& $quoted $Root) -Folder $(& $quoted $Folder)" }
-$away = "`$own = Get-ItemProperty -LiteralPath $(& $quoted $own); `$folders = @(`$own.Pieces | Where-Object { `$_ } | ForEach-Object { Join-Path $(& $quoted $Folder) `$_ }); " +
+$away = "`$own = Get-ItemProperty -LiteralPath $(& $quoted $own); `$folders = @(`$own.Pieces | Where-Object { `$_ } | ForEach-Object { Join-Path $(& $quoted $Folder) `$_ }); [array]::Reverse(`$folders); " +
     "foreach (`$one in `$folders) { `$file = Join-Path `$one 'windows.ps1'; if (Test-Path -LiteralPath `$file) { & `$file -Remove$test; exit `$LASTEXITCODE } }; " +
     "if (`$own.Last -ne 1) { 'A file is missing. Open Remove.cmd in the folder of a ZIP.'; exit 1 }; " +
     "foreach (`$one in `$folders + $(& $quoted $Folder)) { try { [IO.Directory]::Delete(`$one) } catch { } }; Remove-Item -LiteralPath $(& $quoted $apps), $(& $quoted $own) -Recurse"

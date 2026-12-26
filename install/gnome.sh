@@ -78,7 +78,7 @@ main() {
     again='Unpack the whole archive again, and run this in the folder it makes.'
     [ -f "$here/pictures.sha256" ] || fail "the list pictures.sha256 is not beside this file. $again"
     design=$(sed -n '1s/^[0-9a-f]\{64\}  \([a-z0-9-]*\)-light\.jpg$/\1/p' "$here/pictures.sha256")
-    [ -n "$design" ] && [ "$(wc -l <"$here/pictures.sha256")" = 2 ] && [ "$(sed -n '2s/^[0-9a-f]\{64\}  //p' "$here/pictures.sha256")" = "$design-dark.jpg" ] || fail "the list pictures.sha256 is not whole. $again"
+    [ -n "$design" ] && [ "$(grep -c '' "$here/pictures.sha256")" = 2 ] && [ "$(sed -n '2s/^[0-9a-f]\{64\}  //p' "$here/pictures.sha256")" = "$design-dark.jpg" ] || fail "the list pictures.sha256 is not whole. $again"
     (cd "$here" && sha256sum -c pictures.sha256 >/dev/null 2>&1) || fail "$design-light.jpg or $design-dark.jpg is not there, or not whole. $again"
     title=$(echo "$design" | awk '{ gsub("-", " "); print toupper(substr($0, 1, 1)) substr($0, 2) }')
 

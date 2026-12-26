@@ -59,7 +59,7 @@ A window says which design is your wallpaper. From now on the picture changes wh
 
 **To another design:** do the same with its ZIP. **Back:** open `Remove.cmd`, or go to Settings, Apps, Installed apps, "Impossible Wallpapers", Uninstall, which works without the ZIP too. The wallpaper you had before comes back, and nothing stays.
 
-What it does: it keeps the two pictures and itself in `%LOCALAPPDATA%\Impossible Wallpapers`, and starts with Windows. It waits until Windows tells it about a change, and holds about 100 MB of memory while it waits. When you choose another wallpaper yourself, that one stays and the program ends.
+What it does: it keeps the two pictures and itself in a folder of its own in `%LOCALAPPDATA%\Impossible Wallpapers`, and starts with Windows. A file that you put beside them stays, and one that you save over them goes with them. It waits until Windows tells it about a change, and holds about 100 MB of memory while it waits. When you choose another wallpaper yourself, that one stays and the program ends.
 
 - **"Your background is a slide show, Spotlight or a picture for each screen":** those are more than one file, so they could not come back. Choose one picture in Settings, Personalization, Background first.
 - **"Unpack the whole archive":** it was opened inside the ZIP, or a file is missing or damaged. Extract it again.

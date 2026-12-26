@@ -474,10 +474,10 @@ class Newest(Folder):
             with self.subTest(version=version, some=some), hub([[entry]], lines):
                 self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
         right = [packs.name(design, kind, "1.2.0") for design in ("silk", "vesper") for kind in packs.KINDS]
-        for some in ([n.replace(".heic", ".zip") for n in right], [n.replace("windows", "win") for n in right], right[:3]):
+        for some, gone in (([n.replace(".heic", ".zip") for n in right], ""), ([n for n in right if "silk-mac" not in n], "silk-mac-1.2.0.heic"), ([n.replace("windows", "win") for n in right], ""), (right[:3], "vesper-gnome-1.2.0.zip")):
             entry, lines = self.with_packs(*some, version="1.2.0")
             with self.subTest(some=some), hub([[entry]], lines):
-                self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
+                self.assertRaisesRegex(drift.Unreachable, f"{gone} is missing" if gone else "", release.newest, "rizonesoft/ImpossibleWallpapers")
         entry, lines = self.with_packs(*names[:-1])     # a system is missing for one design: nobody named this release whole
         with hub([[entry]], lines):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")

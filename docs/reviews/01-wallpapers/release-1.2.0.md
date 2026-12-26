@@ -134,3 +134,51 @@ OVERALL: needs-attention
 ## Writer note:
 
 Finding 6 is not real where it is reported. `tools/release.py --publish` knows the designs of its commit and refuses, by name, a release that lacks a file of one of them, before anything is public (`same()`, tried in tests.test_release.Publish). The reader of the newest release has only the answer of GitHub: the list in `SHA256SUMS` is what was published, and the manifest beside it may already have a design that the release never had. To compare the two would refuse each release from the day a design is added.
+
+## Round 3: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-26T10:36:28Z
+- Candidate: 186f15497288897a453d966c74a00680c862f5ff
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization
+- Lines: 36
+- Digest: 996822bec62eed93
+
+## adversarial: needs-attention
+
+1. **P1.** Windows forgets files that survive a failed installation. Path: A picture is successfully copied, another program opens it without delete sharing, and the next copy fails because the disk fills. Evidence: traced `install/windows.ps1:38-39,165-169`. Cleanup silently ignores the failed deletion and unconditionally restores the old `Pieces` list. Release the lock and run `-Remove`. The surviving picture and directory are permanently untracked.
+
+2. **P2.** Both installers delete personal replacements for previously installed pictures. Path: Install Silk, replace its installed `light.jpg` with a personal photograph, then install Lumen or remove Silk. Evidence: traced `install/gnome.sh:47-50,67,123` and `install/windows.ps1:36-38,110-113,195`. Both infer file ownership from the recorded directory and filename alone. Neither distinguishes the replacement from the original picture.
+
+## integration: needs-attention
+
+3. **P2.** Windows Settings selects an unreadable older installer before a usable current one. Path: Hold Silk's installed `windows.ps1` with `FileShare.None`, install Lumen, then uninstall through Settings while the lock remains. Evidence: traced `install/windows.ps1:175-176,195-198`. The retained older folder precedes Lumen in `Pieces`. Settings invokes the first existing script without checking whether it can be read or trying the next script. Removal fails before restoring the wallpaper, despite a usable current installer.
+
+## source-defect: needs-attention
+
+4. **P2.** The release reader does not identify the missing pack by name. Path: GitHub returns a release missing Silk's GNOME archive, with matching checksums for the remaining assets. Evidence: traced `tools/release.py:296-303,309-313`. The membership mismatch raises a bare `ValueError`, which becomes a generic broken-answer diagnostic. `renew()` then returns success. This misses the named-file refusal required by `todo/01-wallpapers/TODO-01-wallpapers.md:323`.
+
+## consistency: needs-attention
+
+5. **P3.** GNOME still accepts an extra unterminated checksum record. Append `abc` without a newline after the two valid checksum lines. `install/gnome.sh:81-82` counts two newline characters and suppresses the checksum warning, whereas `install/windows.ps1:123-124` rejects three records. Ran `{ sha256sum /dev/null; sha256sum /dev/null; printf abc; } | sha256sum -c -` and observed two successful checks, a malformed-line warning and exit status 0.
+
+## quality: needs-attention
+
+6. **P2.** The GNOME interruption test counts termination attempts that never occur. Path: Run the existing interruption suite against the recovery-record helpers. Evidence: traced `tests/gnome.sh:111-124` and `install/gnome.sh:26-38,124`. The injected counter increments inside command substitutions, so it cannot accumulate across separate calls to `record`. The suite also accepts an uninterrupted successful install and removal without asserting that the intended termination happened. Ran a `sh` reproduction with three successive `text=$(record)` calls and the injected second-turn termination. All three returned `status=0 turn=0`.
+
+7. **P2.** Windows interruption tests skip individual writes inside installation loops. Path: Run the existing interruption suite against the two-picture copy and uninstall-registration loops. Evidence: traced `tests/windows.ps1:136-156` and `install/windows.ps1:162,181-182`. The injector inserts termination before the entire loop line. It never terminates between picture copies or between individual registration values. The separate disk-full test at `tests/windows.ps1:214-227` throws a caught exception, which executes cleanup that an actual termination skips.
+
+## optimization: approve
+
+No measured performance target violation identified.
+
+LENS adversarial: findings
+LENS integration: findings
+LENS source-defect: findings
+LENS consistency: findings
+LENS quality: findings
+LENS optimization: clean
+HIGHEST: P1
+OVERALL: needs-attention

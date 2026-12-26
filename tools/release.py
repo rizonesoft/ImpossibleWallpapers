@@ -35,6 +35,10 @@ HOSTS = ("https://api.github.com/", "https://uploads.github.com/")     # nobody 
 US = "github-actions[bot]"     # who makes the drafts of release.yml
 
 
+class Missing(ValueError):
+    """A file that a release has to have, by its name."""
+
+
 def order(version):
     return tuple(int(n) for n in version.split("."))
 
@@ -294,13 +298,17 @@ def newest(repository, tries=4):
             else:
                 raise ValueError
         # From 1.2.0 on every design has a pack for each system, so a name that is neither is missing here and too many there.
-        if (held or order(version) >= order(FIRST_PACKS)) and (set(held) != designs - {""} or any(set(kinds) != set(packs.KINDS) for kinds in held.values())):
-            raise ValueError
+        if held or order(version) >= order(FIRST_PACKS):
+            wanted = {f"impossible-wallpapers-{d}-{version}.zip" for d in held} | {packs.name(d, k, version) for d in (held.keys() | designs) - {""} for k in packs.KINDS}
+            if missing := sorted(wanted - {a["name"] for a in archives}):
+                raise Missing(f"{missing[0]} is missing")
+            if not held:
+                raise ValueError
         address = sums["url"]
         if ask(address, take="application/octet-stream") != lines:
             raise ValueError
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, Refused) as error:
-        raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
+        raise drift.Unreachable(f"{address}: a broken answer ({error if isinstance(error, Missing) else type(error).__name__})") from None
     home = f"https://github.com/{repository}/releases"
     return {"version": version, "date": date, "address": f"{home}/tag/{tag}", "archive": f"{home}/download/{tag}/impossible-wallpapers-{version}.zip", "size": size, "sums": f"{home}/download/{tag}/{SUMS}"} | ({"packs": held} if held else {})
 
