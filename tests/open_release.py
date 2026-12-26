@@ -29,8 +29,9 @@ def look(folder, way):
     given = {}     # what a pack holds beside the pictures: a digest, or None for a file that systems.yml looks at
     for pair in listed["pairs"]:
         two, start = held(pair[mode]["master"] for mode in ("light", "dark")), f"impossible-wallpapers-{pair['id']}"
+        two["pictures.sha256"] = sha256("".join(f"{pair[mode]['master']['sha256']}  {pair['id']}-{mode}.jpg\n" for mode in ("light", "dark")).encode()).hexdigest()
         given[f"{start}-gnome-{version}.zip"] = two | {"how.txt": None, "gnome.sh": digest(ROOT / "install/gnome.sh")}
-        given[f"{start}-windows-{version}.zip"] = two | {"how.txt": None, "windows.ps1": digest(ROOT / "install/windows.ps1")} | {f"{pair['id']}-{mode}.themepack": None for mode in ("light", "dark")}
+        given[f"{start}-windows-{version}.zip"] = two | {"how.txt": None, "Use.cmd": None, "Remove.cmd": None, "windows.ps1": digest(ROOT / "install/windows.ps1")} | {f"{pair['id']}-{mode}.themepack": None for mode in ("light", "dark")}
     want |= given
     macs = {f"impossible-wallpapers-{pair['id']}-mac-{version}.heic" for pair in listed["pairs"]}
     # PowerShell 7 hands its modules down, and the PowerShell of Windows cannot open an archive with those. Nobody else sets this.

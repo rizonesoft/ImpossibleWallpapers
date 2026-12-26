@@ -52,22 +52,19 @@ Take the file for your system: it stands beside each design on [the website](htt
 
 ### Windows 11
 
-1. Open the ZIP, press "Extract all", and open the folder `impossible-wallpapers-...` that it made.
-2. Right-click an empty place in the folder, choose "Open in Terminal", and run:
+1. Right-click the ZIP, choose "Extract All", and open the folder that it makes.
+2. Open `Use.cmd` with a double click. Windows may ask once whether to run a file from the internet.
 
-```
-powershell -ExecutionPolicy Bypass -File windows.ps1
-```
+A window says which design is your wallpaper. From now on the picture changes when you choose Light or Dark in Settings, Personalization, Colors, or when a program does that for you. Windows itself has no clock for it.
 
-It says which design is your wallpaper. From now on the picture changes when you choose Light or Dark in Settings, Personalization, Colors, or when a program does that for you. Windows itself has no clock for it.
+**To another design:** do the same with its ZIP. **Back:** open `Remove.cmd`, or go to Settings, Apps, Installed apps, "Impossible Wallpapers", Uninstall, which works without the ZIP too. The wallpaper you had before comes back, and nothing stays.
 
-**To another design:** do the same with its ZIP. **Back:** run the line again with `-Remove` at its end. The wallpaper you had before comes back, and nothing stays.
+What it does: it keeps the two pictures and itself in `%LOCALAPPDATA%\Impossible Wallpapers`, and starts with Windows. It waits until Windows tells it about a change, and holds about 100 MB of memory while it waits. When you choose another wallpaper yourself, that one stays and the program ends.
 
-What it does: it keeps the two pictures and itself in `%LOCALAPPDATA%\Impossible Wallpapers`, and starts with Windows. It waits until Windows tells it about a change, and holds about 100 MB of memory while it waits. When you choose another wallpaper yourself, that one stays.
-
-- **"Your background is a slide show, Spotlight or a picture for each screen":** those are not one file, so they could not come back. Choose one picture first, or add `-Force`.
-- **"Unpack the whole archive first":** the terminal is in the ZIP and not in the folder that "Extract all" made.
-- **It stopped half way:** run it again, or run it with `-Remove`. Both end well.
+- **"Your background is a slide show, Spotlight or a picture for each screen":** those are more than one file, so they could not come back. Choose one picture in Settings, Personalization, Background first.
+- **"Unpack the whole archive":** it was opened inside the ZIP, or a file is missing or damaged. Extract it again.
+- **It stopped half way:** open `Use.cmd` again, or `Remove.cmd`. Both end well.
+- **You would rather type:** `powershell -ExecutionPolicy Bypass -File windows.ps1`, and `-Remove` at its end to go back.
 
 **Only one light:** open `...-light.themepack` or `...-dark.themepack` in the same folder. It is an ordinary theme of Windows and also sets the colour. Save your own theme first, in Settings, Personalization, Themes, "Save", and choose it there again to go back.
 
@@ -75,11 +72,11 @@ What it does: it keeps the two pictures and itself in `%LOCALAPPDATA%\Impossible
 
 1. Put the `.heic` into your Pictures folder, and leave it there.
 2. Open System Settings, Wallpaper, press "Add Photo", and choose it.
-3. If a menu beside the picture offers "Automatic", choose that.
+3. On macOS 15, look at the menu beside the picture: it has to say "Automatic". When the picture stays light all the same, choose "Light (Still)" there and then "Automatic" again.
 
 The picture changes with Light and Dark in System Settings, Appearance, where "Auto" follows the sun. **Back:** choose your earlier wallpaper in the same window, then delete the file.
 
-We tried it on macOS 26, which changes the picture without step 3. On macOS 15 we saw that it reads both pictures, and that a program cannot choose "Automatic" for you, also not for a picture of Apple; the menu itself we have not tried.
+Each release is tried on macOS 15 and on the newest macOS, with every design, before it is published.
 
 ### GNOME
 
@@ -89,14 +86,14 @@ GNOME 46 and newer, such as Ubuntu 24.04. Unpack the ZIP, open a terminal in its
 sh gnome.sh
 ```
 
-The background changes with the style in Settings, Appearance, and the design stands there in the list. **To another design:** do the same with its ZIP, or choose it in the list. **Back:** `sh gnome.sh --remove`. Both backgrounds from before come back, and nothing stays.
+The background changes with the style in Settings, Appearance, and the design stands there in the list. **To another design:** do the same with its ZIP. **Back:** `sh gnome.sh --remove`. Both backgrounds from before come back, and nothing stays.
 
 ## How do I know that a file comes from here?
 
 GitHub signs where each file of a release was built, from version 1.2.0 on. With [its program](https://cli.github.com/), in the folder of the file:
 
 ```
-gh attestation verify impossible-wallpapers-lumen-windows-1.2.0.zip --repo rizonesoft/ImpossibleWallpapers
+gh attestation verify impossible-wallpapers-lumen-windows-1.2.0.zip --repo rizonesoft/ImpossibleWallpapers --signer-workflow rizonesoft/ImpossibleWallpapers/.github/workflows/release.yml
 ```
 
 It ends with "Verification succeeded" for a file that our release made, and with an error for every other one.

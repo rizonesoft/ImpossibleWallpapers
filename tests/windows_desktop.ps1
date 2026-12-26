@@ -25,6 +25,7 @@ function Small($image, $wide, $high) {     # 32 x 18, as a screen of this shape 
     , $small
 }
 function Shown($name, $design) {     # which picture of the design is behind the desktop, at the right, where no icon is
+    [Windows.Forms.SendKeys]::SendWait('{ESC}')     # the Start menu, which a new Windows 11 opens by itself
     (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
     $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $seen = New-Object Drawing.Bitmap $area.Width, $area.Height
@@ -41,40 +42,93 @@ function Until([string] $name, [string] $design, [string] $want) { for ($turn = 
 function Now { (Get-ItemProperty $desktop).WallPaper, (Get-ItemProperty $desktop).WallpaperStyle, (Get-ItemProperty $desktop).TileWallpaper -join ' | ' }
 function Runs { @(Get-CimInstance Win32_Process -Filter "name='powershell.exe'" | Where-Object CommandLine -Match '-Watch').Count }
 
-$packs = foreach ($design in 'lumen', 'silk') { $to = Join-Path $env:TEMP $design; Expand-Archive -LiteralPath (Join-Path $Release "impossible-wallpapers-$design-windows-$version.zip") -DestinationPath $to -Force; $to }
-$before = Now; "before: $before"
-"$([Environment]::OSVersion.VersionString), PowerShell $($PSVersionTable.PSVersion)"
+function Colour($light) { Set-ItemProperty $colours AppsUseLightTheme $light }
+function Watcher { Get-CimInstance Win32_Process -Filter "name='powershell.exe'" | Where-Object CommandLine -Match '-Watch' }
+function Open($file) { cmd /c "`"$file`" < nul" | ForEach-Object { "    $_" } }     # as a double click does, and a key for the pause
+function Wait-For([scriptblock] $true_, $seconds) { for ($turn = 0; $turn -lt $seconds -and -not (& $true_); $turn++) { Start-Sleep 1 }; [bool] (& $true_) }
 
-'Both, changed with the colour'
-Set-ItemProperty $colours AppsUseLightTheme 1
-powershell -ExecutionPolicy Bypass -File (Join-Path $packs[0] 'windows.ps1'); Same 'it ends well' $LASTEXITCODE 0
-Same 'light' (Until 'light' 'lumen' 'light') 'light'
-Set-ItemProperty $colours AppsUseLightTheme 0; Same 'dark, by itself' (Until 'dark' 'lumen' 'dark') 'dark'
-Set-ItemProperty $colours AppsUseLightTheme 1; Same 'light again' (Until 'again' 'lumen' 'light') 'light'
-Same 'one program runs' (Runs) 1
-
-'The next sign-in'
-Get-CimInstance Win32_Process -Filter "name='powershell.exe'" | Where-Object CommandLine -Match '-Watch' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Set-ItemProperty $colours AppsUseLightTheme 0; Start-Sleep 3
-$line = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').'Impossible Wallpapers'
-$program, $words = $line -split ' ', 2; Start-Process $program $words     # as Windows does it
-Same 'a colour that changed meanwhile is caught up' (Until 'sign-in' 'lumen' 'dark') 'dark'
-
-'Another design, and back'
-powershell -ExecutionPolicy Bypass -File (Join-Path $packs[1] 'windows.ps1'); Same 'dark' (Until 'silk' 'silk' 'dark') 'dark'
-Same 'one program runs' (Runs) 1
-powershell -ExecutionPolicy Bypass -File (Join-Path $packs[1] 'windows.ps1') -Remove
-Same 'the wallpaper from before' (Now) $before
-Same 'no program' (Runs) 0
-Same 'no folder' (Test-Path (Join-Path $env:LOCALAPPDATA 'Impossible Wallpapers')) $false
-
-'A theme pack for one light'
-foreach ($mode in 'dark', 'light') {
-    Start-Process (Join-Path $packs[0] "lumen-$mode.themepack")
-    for ($turn = 0; $turn -lt 30 -and (Now) -notmatch "lumen-$mode"; $turn++) { Start-Sleep 1 }
-    Start-Sleep 3; Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
-    Same "$mode picture" (Until "theme-$mode" 'lumen' $mode) $mode
-    $said = Get-ItemProperty $colours; Same "$mode colour" "$($said.AppsUseLightTheme) $($said.SystemUsesLightTheme)" $(if ($mode -eq 'light') { '1 1' } else { '0 0' })
+$designs = (Get-Content (Join-Path $root 'manifest.json') -Raw | ConvertFrom-Json).pairs.id
+$pack = @{}
+foreach ($design in $designs) { $pack[$design] = Join-Path $env:TEMP "packs\$design"; Expand-Archive -LiteralPath (Join-Path $Release "impossible-wallpapers-$design-windows-$version.zip") -DestinationPath $pack[$design] -Force }
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker -ErrorAction SilentlyContinue) {     # Windows 11 asks a new person about privacy, over the whole screen
+    [void] (New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force); Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
+    Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force
+    if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 15)) { Start-Process explorer.exe }
+    Start-Sleep 10
 }
+$before = Now; "before: $before"
+"$([Environment]::OSVersion.VersionString), $((Get-CimInstance Win32_OperatingSystem).Caption), PowerShell $($PSVersionTable.PSVersion)"
+
+Add-Type -Namespace Test -Name Desktop -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int action, int number, string path, int how);'
+if ($before -match 'DesktopSpotlight') {
+    'A new Windows 11, which shows Spotlight'
+    Open (Join-Path $pack.lumen 'Use.cmd')
+    Same 'it is refused, and stays' (Now) $before
+    [void] [Test.Desktop]::SystemParametersInfo(20, 0, "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg", 3); $before = Now     # one picture is chosen, as the refusal says
+}
+
+'Each design, changed with the colour'
+foreach ($design in $designs) {
+    Colour 1
+    Open (Join-Path $pack[$design] 'Use.cmd')
+    Same "$design, light" (Until "$design-light" $design 'light') 'light'
+    Colour 0; Same "$design, dark by itself" (Until "$design-dark" $design 'dark') 'dark'
+}
+Colour 1; Same 'and light again' (Until 'again' $design 'light') 'light'
+Same 'one program runs' @(Watcher).Count 1
+
+'The next sign-in: Windows starts what it has in its list'
+Watcher | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+Colour 0; Start-Sleep 3
+Same 'nothing runs' @(Watcher).Count 0
+foreach ($mark in 'RunStuffHasBeenRun', 'StartupHasBeenRun') { Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo\$((Get-Process -Id $PID).SessionId)\$mark" -ErrorAction SilentlyContinue }     # as in a new session
+Get-Process explorer | Stop-Process -Force     # and Explorer, which starts again, goes through the list
+if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 15)) { Start-Process explorer.exe }
+Same 'Windows started it' (Wait-For { @(Watcher).Count -eq 1 } 120) $true
+Same 'a colour that changed meanwhile is caught up' (Until 'sign-in' $design 'dark') 'dark'
+
+'Another wallpaper, chosen by the person'
+$mine = Join-Path $root 'wallpapers\silk-light.jpg'
+[void] [Test.Desktop]::SystemParametersInfo(20, 0, $mine, 3)
+Same 'ends the program, though the colour stays' (Wait-For { @(Watcher).Count -eq 0 } 10) $true
+Same 'and nothing starts at the next sign-in' ('Impossible Wallpapers' -in (Get-Item $run).GetValueNames()) $false
+Colour 1; Start-Sleep 3
+Same 'and it stays' (Get-ItemProperty $desktop).WallPaper $mine
+Open (Join-Path $pack.lumen 'Remove.cmd')
+Same 'also after Remove.cmd' (Get-ItemProperty $desktop).WallPaper $mine
+
+'The way back'
+$first, $style, $tile = $before -split ' \| '
+[void] [Test.Desktop]::SystemParametersInfo(20, 0, $first, 3); $before = Now
+Open (Join-Path $pack.lumen 'Use.cmd'); Open (Join-Path $pack.silk 'Use.cmd')
+Same 'the second design' (Until 'second' 'silk' 'light') 'light'
+$app = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Impossible Wallpapers'
+cmd /c $app.UninstallString     # what Settings, Apps runs
+Same 'the wallpaper from before' (Now) $before
+Same 'no program' @(Watcher).Count 0
+Same 'no folder, no app, no start' "$(Test-Path $app.InstallLocation) $(Test-Path $app.PSPath) $('Impossible Wallpapers' -in (Get-Item $run).GetValueNames())" 'False False False'
+
+'A theme pack for one light, and the theme from before'
+$themes = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Themes'
+$saved = Join-Path $themes 'Mine.theme'     # what "Save" in Settings writes: the picture, how it fills the screen, and the colours of now
+[void] (New-Item -ItemType Directory -Path $themes -Force)
+Set-Content -LiteralPath $saved -Encoding Unicode -Value @('[Theme]', 'DisplayName=Mine', '[Control Panel\Desktop]', "Wallpaper=$mine", 'TileWallpaper=0', 'WallpaperStyle=10', '[VisualStyles]', 'Path=%SystemRoot%\resources\themes\Aero\Aero.msstyles', 'ColorStyle=NormalColor', 'Size=NormalSize', 'SystemMode=Light', 'AppMode=Dark', '[MasterThemeSelector]', 'MTSM=DABJDKT')
+function Theme($file, $picture) {
+    Start-Process $file
+    [void] (Wait-For { (Now) -match $picture } 30)
+    Start-Sleep 3; Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+function Colours { $said = Get-ItemProperty $colours; "$($said.AppsUseLightTheme) $($said.SystemUsesLightTheme)" }
+foreach ($design in $designs) {
+    foreach ($mode in 'dark', 'light') {
+        Theme (Join-Path $pack[$design] "$design-$mode.themepack") "$design-$mode"
+        Same "$design, $mode picture" (Until "theme-$design-$mode" $design $mode) $mode
+        Same "$design, $mode colour" (Colours) $(if ($mode -eq 'light') { '1 1' } else { '0 0' })
+    }
+}
+Theme $saved 'silk-light'
+Same 'the saved theme gives its picture back' (Until 'theme-back' 'silk' 'light') 'light'
+Same 'and its colours' (Colours) '0 1'
 "$($script:faults) faults"
 exit [Math]::Min($script:faults, 1)

@@ -41,8 +41,12 @@ jobs:
   windows:
     needs: build
     if: ${{ !failure() && !cancelled() }}
-    runs-on: windows-2025     # the build of Windows 11 24H2
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]     # Windows 11 itself, and the server of the same build on the usual processor
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,20 +56,20 @@ jobs:
         with:
           name: release
           path: build/release
-      - name: On a branch of the registry
+      - name: As a person without administrator rights, on a branch of the registry
         shell: cmd     # the PowerShell of Windows, without the modules of another one
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows.ps1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_person.ps1
       - name: On the desktop
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_desktop.ps1 -Release build/release -Out build/seen
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         with:
-          name: seen-windows
+          name: seen-${{ matrix.os }}
           path: build/seen
           overwrite: true
 
-  # macOS 15 takes the file and its mark, but a program cannot choose "Automatic" there, so only the newest is asked to change.
+  # On macOS 15 a program cannot choose "Automatic", so tests/mac.sh does it with the mouse in the Settings.
   mac:
     needs: build
     if: ${{ !failure() && !cancelled() }}
@@ -86,7 +90,7 @@ jobs:
           path: build/release
       - run: bash tests/mac.sh build/release build/seen
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         with:
           name: seen-${{ matrix.os }}
           path: build/seen
@@ -111,9 +115,9 @@ jobs:
           name: release
           path: build/release
       - run: docker build --quiet --build-arg SYSTEM=ubuntu:${{ matrix.system }} --tag gnome --file tests/gnome.Dockerfile tests
-      - run: mkdir -p build/seen && docker run --rm --volume "$PWD:/it:ro" --volume "$PWD/build/release:/release:ro" --volume "$PWD/build/seen:/out" gnome bash /it/tests/gnome.sh
+      - run: mkdir -p build/seen && docker run --rm --tmpfs /full:size=8m,mode=1777 --volume "$PWD:/it:ro" --volume "$PWD/build/release:/release:ro" --volume "$PWD/build/seen:/out" gnome bash /it/tests/gnome.sh
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         with:
           name: seen-gnome-${{ matrix.system }}
           path: build/seen

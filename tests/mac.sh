@@ -10,6 +10,16 @@ work=$(mktemp -d)
 cat >"$work/wall.swift" <<'S'
 import AppKit
 let words = CommandLine.arguments
+func press(_ event: CGEvent?) { event!.post(tap: .cghidEventTap); usleep(150_000) }
+func choose(_ keys: [CGKeyCode]) {     // opens the menu beside the picture in the Settings, and goes up or down in it, as a hand does
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+    let window = all.first { $0["kCGWindowOwnerName"] as? String == "System Settings" && $0["kCGWindowLayer"] as? Int == 0 }!
+    let frame = CGRect(dictionaryRepresentation: window["kCGWindowBounds"] as! CFDictionary)!, at = CGPoint(x: frame.maxX - 74, y: frame.minY + 71)
+    for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { press(CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: at, mouseButton: .left)) }
+    sleep(2)
+    for key in keys { for down in [true, false] { press(CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)) } }
+    sleep(2)
+}
 func small(_ image: CGImage) -> [Int] {     // the picture as a screen of this shape shows it, 32 x 18, and of that the middle rows, where no bar and no Dock is
     let screen = NSScreen.main!.frame.size
     let wide = Double(image.width), high = Double(image.height), part = min(wide / screen.width, high / screen.height)
@@ -23,6 +33,7 @@ func small(_ image: CGImage) -> [Int] {     // the picture as a screen of this s
 func open(_ path: String) -> CGImage { CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil)!, 0, nil)! }
 switch words[1] {
 case "set": for screen in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(URL(fileURLWithPath: words[2]), for: screen, options: [:]) }
+case "automatic": choose([125, 36]); choose([126, 126, 126, 36])     // down and Return: "Light (Still)"; up and Return: "Automatic"
 case "get": print(NSWorkspace.shared.desktopImageURL(for: NSScreen.main!)!.path)
 case "mark":
     let file = CGImageSourceCreateWithURL(URL(fileURLWithPath: words[2]) as CFURL, nil)!
@@ -37,19 +48,21 @@ default:     // which <picture of the screen> <light> <dark>
 S
 swiftc "$work/wall.swift" -o "$work/wall"; wall=$work/wall
 dark() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; }
-shows() { for _ in $(seq 15); do sleep 2; screencapture -x "$out/$1.png"; got=$("$wall" which "$out/$1.png" "$here/wallpapers/$2-light.jpg" "$here/wallpapers/$2-dark.jpg"); [ "$got" = "$3" ] && break; done; same "$4" "$got" "$3"; }
+shows() { for _ in $(seq 30); do sleep 1; screencapture -x "$out/$1.png"; got=$("$wall" which "$out/$1.png" "$here/wallpapers/$2-light.jpg" "$here/wallpapers/$2-dark.jpg"); [ "$got" = "$3" ] && break; done; same "$4" "$got" "$3"; }
 
 sw_vers -productVersion
 for file in "$release"/*-mac-"$version".heic; do same "the mark of $(basename "$file")" "$("$wall" mark "$file")" '2 0 light 0 dark 1'; done
 dark false; before=$("$wall" get); sleep 4; screencapture -x "$out/start.png"
-for design in lumen silk; do
+for design in $(python3 -c 'import json, sys; print(*(p["id"] for p in json.load(open(sys.argv[1]))["pairs"]))' "$here/manifest.json"); do
     cp "$release/impossible-wallpapers-$design-mac-$version.heic" "$HOME/Pictures/$design.heic"
     "$wall" set "$HOME/Pictures/$design.heic"
     shows "$design-light" $design light "$design, set once, in the light appearance"
-    if [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 26 ]; then
-        dark true; shows "$design-dark" $design dark 'the dark appearance'
-        dark false; shows "$design-again" $design light 'and light again'
+    if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ]; then     # as docs/use.md says for macOS 15
+        open 'x-apple.systempreferences:com.apple.Wallpaper-Settings.extension'; sleep 8
+        "$wall" automatic; screencapture -x "$out/$design-settings.png"; killall 'System Settings'; sleep 1
     fi
+    dark true; shows "$design-dark" $design dark "$design, in the dark appearance"
+    dark false; shows "$design-again" $design light "$design, and light again"
 done
 "$wall" set "$before"; sleep 4; screencapture -x "$out/before.png"
 same 'the wallpaper from before is chosen again' "$("$wall" get)" "$before"

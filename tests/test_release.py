@@ -205,6 +205,9 @@ class Hub:
     def read(self, made):
         return self.all[made["id"]], self.all[made["id"]]["files"]
 
+    def look(self, made):
+        return self.all[made["id"]] | getattr(self, "really", {})
+
     def remove(self, made):
         del self.all[made["id"]]
 
@@ -279,6 +282,15 @@ class Publish(Folder):
             hub.draft(self.tag, "Old", "Old")["draft"] = said
             self.assertRaisesRegex(Refused, "does not say whether", self.go, hub)
             self.assertEqual(len(hub.all), 1)
+
+    def test_a_draft_is_deleted_only_when_its_own_page_says_the_same(self):
+        for really in ({"id": 99}, {"tag_name": "v0.9.0"}, {"draft": False}, {"draft": None}, {"author": {"login": "somebody"}}):
+            with self.subTest(really):
+                hub = Hub()
+                hub.draft(self.tag, "old", "old")
+                hub.really = really
+                self.assertRaisesRegex(Refused, f"says two things about the draft 1 of {self.tag}, so nothing is deleted", self.go, hub)
+                self.assertEqual((list(hub.all), hub.opened), ([1], 0))
 
     def test_a_tag_that_moves_while_a_public_release_is_read_is_no_success(self):
         hub = Hub()

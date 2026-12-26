@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from hashlib import sha256
 from pathlib import Path
 
 import numpy
@@ -65,7 +66,7 @@ class Folder(unittest.TestCase):
         self.root = Path(there.name)
         for folder in ("wallpapers", "install"):
             (self.root / folder).mkdir()
-        for name in ("LICENSE", "install/windows.ps1", "install/gnome.sh"):
+        for name in ("LICENSE", "install/windows.ps1", "install/gnome.sh", "install/Use.cmd", "install/Remove.cmd"):
             (self.root / name).write_bytes((ROOT / name).read_bytes())
         self.listed = {"pairs": []}
         for design, pair in (("silk", PAIR), ("two-words", OTHER)):
@@ -84,11 +85,13 @@ class Folder(unittest.TestCase):
                 with zipfile.ZipFile(io.BytesIO(made[f"impossible-wallpapers-{design}-{kind}-1.2.0.zip"])) as archive:
                     held[kind] = {n: archive.read(n) for n in archive.namelist()}
                     self.assertEqual(len(held[kind]), len(archive.namelist()))
-                both = {f"{design}-{m}.jpg": pair[m] for m in packs.MODES} | {"LICENSE.txt": (ROOT / "LICENSE").read_bytes()}
+                both = {f"{design}-{m}.jpg": pair[m] for m in packs.MODES} | {"LICENSE.txt": (ROOT / "LICENSE").read_bytes(), "pictures.sha256": "".join(f"{sha256(pair[m]).hexdigest()}  {design}-{m}.jpg\n" for m in ("light", "dark")).encode()}
                 self.assertEqual({n: held[kind].pop(n, None) for n in both}, both)
                 self.assertIn(title, held[kind].pop("how.txt").decode("ascii").splitlines()[0])
             self.assertEqual(held["gnome"], {"gnome.sh": (ROOT / "install/gnome.sh").read_bytes()})
             self.assertEqual(held["windows"].pop("windows.ps1"), (ROOT / "install/windows.ps1").read_bytes())
+            for name in ("Use.cmd", "Remove.cmd"):
+                self.assertEqual(held["windows"].pop(name), (ROOT / "install" / name).read_bytes().replace(b"\n", b"\r\n"))
             self.assertEqual(set(held["windows"]), {f"{design}-{m}.themepack" for m in packs.MODES})
             for mode in packs.MODES:
                 files = opened(held["windows"][f"{design}-{mode}.themepack"])

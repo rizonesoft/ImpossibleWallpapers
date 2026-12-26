@@ -277,6 +277,28 @@ export default async function ({browser, engine, address, say, note}) {
     }
     await small.close();
   }
+  // Used by keyboard and by touch: the file that is asked for is the one of the link, and the help is there.
+  if (Object.keys(given).length || await still.locator('.packs').count()) {
+    for (const how of ['key', 'touch']) {
+      const hand = await browser.newContext({javaScriptEnabled: false, hasTouch: true, viewport: {width: 390, height: 900}}), page = await hand.newPage();
+      const asked = [];
+      await page.route('https://github.com/**', route => { asked.push(route.request().url()); return route.fulfill({status: 200, headers: {'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="a.zip"'}, body: 'a'}); });
+      await page.goto(address, {waitUntil: 'load'});
+      const id = await page.evaluate(() => document.querySelector('.packs').closest('.design').id), links = page.locator(`#${id} .packs > a`);
+      const press = async link => { if (how === 'touch') await link.tap(); else { await link.focus(); await page.keyboard.press('Enter'); } };
+      for (let n = 0; n < 3; n++) {
+        const href = await links.nth(n).getAttribute('href'), got = page.waitForEvent('download', {timeout: 5000}).catch(() => null);
+        await press(links.nth(n));
+        if (!await got || asked.at(-1) !== href) say(`${engine}: by ${how}, ${href} is not what is loaded (${asked.at(-1)})`);
+      }
+      const help = page.locator(`#${id} .packs span a`);
+      if (await help.textContent() !== 'how it works') say(`${engine}: the help is called ${await help.textContent()}`);
+      await Promise.all([page.waitForURL('**/docs/use/#*', {timeout: 5000}).catch(() => {}), press(help)]);
+      const at = await page.evaluate(() => document.querySelector(':target')?.textContent.trim() ?? '');
+      if (!at.startsWith('How do I change it with the time of day?')) say(`${engine}: by ${how}, the help leads to ${page.url()} "${at.slice(0, 60)}"`);
+      await hand.close();
+    }
+  }
   const idle = await still.locator('main button:visible, main input:visible').count();
   if (idle) say(`${engine}: ${idle} controls do nothing without scripts`);
   for (const path of ['/', '/docs/', '/docs/use/', '/docs/designs/', '/docs/sizes/', '/docs/quality/', '/404.html']) {

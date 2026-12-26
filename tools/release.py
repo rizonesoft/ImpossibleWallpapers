@@ -171,6 +171,9 @@ class GitHub:
                 return now, files
             page += 1
 
+    def look(self, release):
+        return self.ask(f"/releases/{release['id']}")
+
     def remove(self, release):
         self.ask(f"/releases/{release['id']}", "DELETE")
 
@@ -217,7 +220,10 @@ def publish(root, tag, folder, hub, commit):
     strange = [r["author"]["login"] for r in drafts if r["author"]["login"] != US]
     if strange:
         raise Refused(f"{', '.join(strange)} has a draft of {tag}; look at it and take it away first")
-    for old in drafts:
+    for old in drafts:     # the list is one answer; what is deleted is asked for once more by its own number
+        now = hub.look(old)
+        if (now["id"], now["tag_name"], now["draft"], now["author"]["login"]) != (old["id"], tag, True, US):
+            raise Refused(f"GitHub says two things about the draft {old['id']} of {tag}, so nothing is deleted")
         hub.remove(old)
     new = hub.draft(tag, title, notes)
     for name in sorted(built):

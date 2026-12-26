@@ -6,7 +6,7 @@ A picture that is replaced, added or taken away gets a line here. Each version i
 
 Each design now comes as one file for your system, and the picture changes with the light or dark appearance. No picture changed.
 
-- **Windows 11:** a ZIP with a small program that waits for the change and brings your old wallpaper back when you take it away, and a theme for each light.
+- **Windows 11:** a ZIP to open with a double click. A small program waits for the change, and Settings, Apps takes it away again and brings your old wallpaper back, and a theme for each light.
 - **Mac:** one `.heic` with both pictures.
 - **GNOME:** a ZIP that puts the design into the list of Settings, for the light and the dark style.
 - GitHub signs where each file of a release was built, and `gh attestation verify` checks it.

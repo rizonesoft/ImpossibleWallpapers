@@ -12,6 +12,7 @@ $colours = "$($branch)Software\Microsoft\Windows\CurrentVersion\Themes\Personali
 $kind = "$($branch)Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers"
 $start = "$($branch)Software\Microsoft\Windows\CurrentVersion\Run"
 $own = "$($branch)Software\Impossible Wallpapers"
+$apps = "$($branch)Software\Microsoft\Windows\CurrentVersion\Uninstall\Impossible Wallpapers"
 $source = Join-Path (Split-Path $PSScriptRoot) 'install\windows.ps1'
 $script:faults = 0
 
@@ -23,9 +24,13 @@ function Pack($design) {
     $to = Join-Path $place $design
     [void] (New-Item -ItemType Directory -Path $to -Force)
     foreach ($mode in 'light', 'dark') { Set-Content -LiteralPath (Join-Path $to "$design-$mode.jpg") -Value "$design by $mode" -NoNewline }
+    $sums = foreach ($mode in 'light', 'dark') { "$(Sum (Join-Path $to "$design-$mode.jpg"))  $design-$mode.jpg" }
+    [IO.File]::WriteAllText((Join-Path $to 'pictures.sha256'), ($sums -join "`n") + "`n")
     Copy-Item -LiteralPath $source -Destination $to
     Join-Path $to 'windows.ps1'
 }
+function Sum($path) { $all = [Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($path)); -join ($all | ForEach-Object { $_.ToString('x2') }) }
+function There($design, $mode) { Join-Path $folder "$design-$((Sum (Join-Path $place "$design\$design-light.jpg")).Substring(0, 4))$((Sum (Join-Path $place "$design\$design-dark.jpg")).Substring(0, 4))-$mode.jpg" }     # where a picture is kept
 function Line($file, $more) { "-NoProfile -ExecutionPolicy Bypass -File `"$file`" -Root `"$branch\`" -Folder `"$folder`" $more" }     # the last \ of a word in quotes is written twice
 function Run($file, $more = '') {
     $said = Join-Path $place 'said'
@@ -47,13 +52,13 @@ function Fresh([hashtable] $values = @{}) {
     Colour 1
     State
 }
-function Gone { "own $(Test-Path -LiteralPath $own), new $(Test-Path -LiteralPath "$own.new"), start $(@((Get-Item -LiteralPath $start).GetValueNames()).Count), folder $(Test-Path -LiteralPath $folder)" }
-$nothing = 'own False, new False, start 0, folder False'
-$light, $dark = (Join-Path $folder 'light.jpg'), (Join-Path $folder 'dark.jpg')
+function Gone { "own $(Test-Path -LiteralPath $own), new $(Test-Path -LiteralPath "$own.new"), start $(@((Get-Item -LiteralPath $start).GetValueNames()).Count), apps $(Test-Path -LiteralPath $apps), folder $(Test-Path -LiteralPath $folder)" }
+$nothing = 'own False, new False, start 0, apps False, folder False'
 $usual = @{ WallPaper = 'String', 'C:\My pictures\cat.jpg'; WallpaperStyle = 'String', '6'; TileWallpaper = 'String', '1'; Other = 'String', 'x' }
 
 try {
     $silk, $lumen = (Pack 'silk'), (Pack 'lumen')
+    $light, $dark, $light2, $dark2 = (There 'silk' 'light'), (There 'silk' 'dark'), (There 'lumen' 'light'), (There 'lumen' 'dark')
 
     'What was there comes back, with its kind or its absence'
     foreach ($case in $usual, @{ WallPaper = 'ExpandString', '%SystemRoot%\web\a.jpg'; WallpaperStyle = 'String', '10' }, @{ WallPaper = 'String', '' }, @{}) {
@@ -62,6 +67,7 @@ try {
         Same 'it says which design is there' ($did.Said -match '^Silk is your wallpaper' -and $did.Code -eq 0) $true
         Same 'the light picture' (Now) $light
         Same 'the start at sign-in' ((Get-ItemProperty -LiteralPath $start).'Impossible Wallpapers' -match '-Watch$') $true
+        Same 'Settings can take it away' (Get-ItemProperty -LiteralPath $apps).UninstallString "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $folder 'windows.ps1')`" -Remove"
         Same 'removed' (Run $silk '-Remove').Code 0
         Same 'as before' (State) $before
         Same 'nothing is left' (Gone) $nothing
@@ -70,7 +76,8 @@ try {
     'Two designs, one after the other'
     $before = Fresh $usual
     [void] (Run $silk); Colour 0; [void] (Run $lumen)
-    Same 'the dark one of the second' "$(Now) $(Get-Content -LiteralPath $dark -Raw)" "$dark lumen by dark"
+    Same 'the dark one of the second' "$(Now) $(Get-Content -LiteralPath $dark2 -Raw)" "$dark2 lumen by dark"
+    Same 'and the first is gone' (@(Get-ChildItem -LiteralPath $folder).Name -join ' ') "$(Split-Path $dark2 -Leaf) $(Split-Path $light2 -Leaf) windows.ps1"
     [void] (Run (Join-Path $folder 'windows.ps1') '-Remove')     # the copy that stays when the archive is gone
     Same 'as before' (State) $before
     Same 'nothing is left' (Gone) $nothing
@@ -88,18 +95,30 @@ try {
     [void] (Run $lumen)
     Same 'another design ends it, so that no old one runs' $one.WaitForExit(5000) $true
     $one = Watch
-    Colour 1; Until 'the new one works' { (Now) -eq $light }
+    Colour 1; Until 'the new one works' { (Now) -eq $light2 }
     [void] (Run $silk '-Remove')
     Same '-Remove ends it' $one.WaitForExit(5000) $true
     Same 'as before' (State) $before
     Same 'nothing is left' (Gone) $nothing
 
+    'A program that is only starting when it is ended'
+    foreach ($wait in 0, 300, 600, 900, 1200) {
+        [void] (Run $silk)
+        $one = Watch; Start-Sleep -Milliseconds $wait
+        $did = Run $lumen
+        Same "after $wait ms, the next design is there" "$($did.Code) $((Now) -in $light2, $dark2)" '0 True'
+        [void] (Run $silk '-Remove')
+        Same 'and no program is left' $one.WaitForExit(15000) $true
+        Same 'as before' (State) $before
+        Same 'nothing is left' (Gone) $nothing
+    }
+
     'A wallpaper that is chosen in between'
     [void] (Fresh $usual); [void] (Run $silk)
     $one = Watch
     Start-Sleep 3
-    Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value 'C:\dog.jpg'; Colour 0
-    Same 'ends the program' $one.WaitForExit(20000) $true
+    Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value 'C:\dog.jpg'     # and the colour stays as it is
+    Same 'ends the program at once' $one.WaitForExit(20000) $true
     Same 'stays' (Now) 'C:\dog.jpg'
     Same 'and nothing starts at sign-in' @((Get-Item -LiteralPath $start).GetValueNames()).Count 0
     [void] (Run $silk '-Remove')
@@ -110,8 +129,9 @@ try {
 
     'A run that is killed'
     $text = Get-Content -LiteralPath $source -Raw
-    $steps = @([regex]::Matches($text, '(?m)^    (?:Rename-Item|if \(Test-Path -LiteralPath \$own\))|^(?:Stop-Watch|\[void\]|foreach \(\$file|Show-Picture|Set-ItemProperty|\$line)') | Where-Object { $_.Index -gt $text.IndexOf('$pictures =') })
-    Same 'the steps are found' ($steps.Count -ge 9) $true
+    $steps = @([regex]::Matches($text, '(?m)^    (?:Rename-Item|if \(Test-Path -LiteralPath \$own\)|if \(-not \(Test-Path -LiteralPath \$to)|^(?:Stop-Watch|\[void\]|foreach|if \(\$PSCommandPath|Show-Picture|Set-ItemProperty|\$line|Get-Files)') | Where-Object { $_.Index -gt $text.IndexOf('if (-not (Test-Own)) {    ') })
+    $steps += [regex]::Matches($text, 'Move-Item') | ForEach-Object { $_ }     # between a copy and its name
+    Same 'the steps are found' ($steps.Count -ge 15) $true
     foreach ($step in $steps) {
         $before = Fresh $usual
         $cut = Pack 'cut'
@@ -126,8 +146,8 @@ try {
         Same "$where, then back" (State) $before
         Same "$where, nothing is left" (Gone) $nothing
     }
-    $steps = @([regex]::Matches($text, '(?m)^            (?:if \(\$value -in \$before)|^    (?:Stop-Watch|foreach \(\$file|if \(\(Test-Path|Remove-Item)') | Where-Object { $_.Index -gt $text.IndexOf('if ($Remove)') -and $_.Index -lt $text.IndexOf('$pictures =') })
-    Same 'the steps back are found' ($steps.Count -ge 5) $true
+    $steps = @([regex]::Matches($text, '(?m)^            (?:if \(\$value -in \$before)|^    (?:Stop-Watch|foreach \(\$file in Get|if \(\$held|if \(\(Test-Path|if \(Test-Path|Remove-Item)') | Where-Object { $_.Index -gt $text.IndexOf('if ($Remove)') -and $_.Index -lt $text.IndexOf('$again =') })
+    Same 'the steps back are found' ($steps.Count -ge 8) $true
     foreach ($step in $steps) {
         foreach ($turn in 1, 2, 3) {
             if ($turn -gt 1 -and $text.Substring($step.Index) -notmatch '^ {12}') { continue }     # only the values have more than one turn
@@ -145,27 +165,62 @@ try {
 
     'What it refuses'
     $screen = { param($path) $bytes = New-Object byte[] 800; [void] [Text.Encoding]::Unicode.GetBytes($path, 0, $path.Length, $bytes, 24); , $bytes }
-    foreach ($case in 'a slide show', 'Spotlight', 'a picture for each screen') {
+    foreach ($case in 'a slide show', 'Spotlight', 'a picture for each screen', 'Spotlight of a new Windows') {
         $before = Fresh ($usual + $(if ($case -like 'a picture*') { @{ TranscodedImageCache_000 = 'Binary', (& $screen 'C:\a.jpg'); TranscodedImageCache_001 = 'Binary', (& $screen 'C:\b.jpg') } } else { @{} }))
-        if ($case -notlike 'a picture*') { Set-ItemProperty -LiteralPath $kind -Name BackgroundType -Value $(if ($case -eq 'Spotlight') { 3 } else { 2 }) -Type DWord }
+        if ($case -like '*new Windows') { Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value 'C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\DesktopSpotlight\Assets\Images\image_0.jpg'; $before = State }
+        elseif ($case -notlike 'a picture*') { Set-ItemProperty -LiteralPath $kind -Name BackgroundType -Value $(if ($case -eq 'Spotlight') { 3 } else { 2 }) -Type DWord }
         $did = Run $silk
-        Same "$case, with a reason" ($did.Code -ne 0 -and ($did.Said -replace '\s+', ' ') -match 'cannot be brought back') $true
+        Same "$case, with a reason" ($did.Code -ne 0 -and ($did.Said -replace '\s+', ' ') -match 'could not be brought back') $true
         Same "$case, untouched" (State) $before
         Same "$case, nothing is left" (Gone) $nothing
-        Same "$case, with -Force" (Run $silk '-Force').Code 0
-        [void] (Run $silk '-Remove')
     }
     $before = Fresh ($usual + @{ TranscodedImageCache_000 = 'Binary', (& $screen 'C:\a.jpg'); TranscodedImageCache_001 = 'Binary', (& $screen 'C:\a.jpg') })
     Same 'one picture on two screens is taken' (Run $silk).Code 0
     [void] (Run $silk '-Remove')
     $before = Fresh $usual
-    $half = Pack 'half'; Remove-Item -LiteralPath (Join-Path $place 'half\half-dark.jpg')
-    $did = Run $half
-    Same 'half an archive, with a reason' ($did.Code -ne 0 -and ($did.Said -replace '\s+', ' ') -match 'Unpack the whole archive first') $true
+    $wrong = { param($what, [scriptblock] $spoil) $half = Pack 'half'; & $spoil (Join-Path $place 'half'); $did = Run $half; Same "$what, with a reason" ($did.Code -ne 0 -and ($did.Said -replace '\s+', ' ') -match 'Unpack the whole archive again') $true; Same "$what, untouched" "$(State) $(Gone)" "$before $nothing" }
+    & $wrong 'a picture that is missing' { Remove-Item -LiteralPath "$($args[0])\half-dark.jpg" }
+    & $wrong 'an empty picture' { [IO.File]::WriteAllText("$($args[0])\half-dark.jpg", '') }
+    & $wrong 'half a picture' { [IO.File]::WriteAllText("$($args[0])\half-light.jpg", 'half by') }
+    & $wrong 'the dark picture twice' { Copy-Item -LiteralPath "$($args[0])\half-dark.jpg" -Destination "$($args[0])\half-light.jpg" -Force }
+    & $wrong 'no list' { Remove-Item -LiteralPath "$($args[0])\pictures.sha256" }
+    & $wrong 'half a list' { [IO.File]::WriteAllLines("$($args[0])\pictures.sha256", @(Get-Content -LiteralPath "$($args[0])\pictures.sha256" -TotalCount 1)) }
+
+    'Files of somebody else'
+    [void] (New-Item -ItemType Directory -Path $folder -Force); Set-Content -LiteralPath (Join-Path $folder 'windows.ps1') -Value 'mine'
+    $did = Run $silk
+    Same 'one with a name of ours is not written over' "$($did.Code -ne 0) $(($did.Said -replace '\s+', ' ') -match 'not from here') $(Get-Content -LiteralPath (Join-Path $folder 'windows.ps1'))" 'True True mine'
+    Remove-Item -LiteralPath (Join-Path $folder 'windows.ps1'); Set-Content -LiteralPath (Join-Path $folder 'light.jpg') -Value 'mine'
+    [void] (Run $silk); [void] (Run $lumen); [void] (Run $lumen '-Remove')
+    Same 'another one outlives two designs and -Remove' "$(@(Get-ChildItem -LiteralPath $folder).Name) $(Get-Content -LiteralPath (Join-Path $folder 'light.jpg'))" 'light.jpg mine'
+    Same 'as before' (State) $before
+    Remove-Item -LiteralPath $folder -Recurse
+
+    'A file that cannot be written: the disk is full, or another program holds it'
+    [void] (Run $silk)
+    foreach ($file in $light2, $dark2, (Join-Path $folder 'windows.ps1')) {
+        $held = [IO.File]::Open("$file.new", 'Create', 'Write', 'None')
+        try { $did = Run $lumen; Same "$(Split-Path $file -Leaf) is no success" ($did.Code -ne 0 -and $did.Said.Length -gt 20) $true } finally { $held.Dispose() }
+        Same 'the first design is still there, whole' "$(Now) $(Get-Content -LiteralPath $light -Raw) $(Get-Content -LiteralPath $dark -Raw)" "$light silk by light silk by dark"
+    }
+    Same 'the next run ends well' "$((Run $lumen).Code) $(Now)" "0 $light2"
+    [void] (Run $silk '-Remove')
+    Same 'as before' (State) $before
+    Same 'nothing is left' (Gone) $nothing
+    [void] (Run $silk)
+    $held = [IO.File]::Open("$light2.new", 'Create', 'Write', 'None')
+    try { [void] (Run $lumen) } finally { $held.Dispose() }
+    [void] (Run $silk '-Remove')
+    Same 'or -Remove at once' "$(State) $(Gone)" "$before $nothing"
     [void] (Run $silk)
     $held = [IO.File]::Open($light, 'Open', 'Read', 'None')
-    try { Same 'a picture that another program holds is no success' ((Run $lumen).Code -ne 0) $true } finally { $held.Dispose() }
-    Same 'and the next run ends well' "$((Run $lumen).Code) $(Get-Content -LiteralPath $light -Raw)" '0 lumen by light'
+    try { Same 'an old picture that is held keeps nobody from the next design' "$((Run $lumen).Code) $(Now)" "0 $light2" } finally { $held.Dispose() }
+    [void] (Run $lumen)
+    Same 'and goes with the next run' (Test-Path -LiteralPath $light) $false
+    [void] (Run $silk)
+    $held = [IO.File]::Open($dark, 'Open', 'Read', 'None')
+    try { $did = Run $silk '-Remove'; Same 'one that cannot go is named' ($did.Code -ne 0 -and ($did.Said -replace '\s+', '') -match 'Anotherprogramholds.*dark\.jpgin') $true } finally { $held.Dispose() }
+    Same 'the wallpaper is back already' (State) $before
     [void] (Run $silk '-Remove')
     Same 'as before' (State) $before
     Same 'nothing is left' (Gone) $nothing

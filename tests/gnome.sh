@@ -1,7 +1,7 @@
 #!/bin/bash
 # The ZIP for GNOME, used as docs/use.md says, by a person without rights, on a desktop without a screen. Inside the container of tests/gnome.Dockerfile:
 #
-#     docker run --rm --cpus 1 -v <repository>:/it:ro -v <folder of a release>:/release:ro -v <empty folder>:/out <image> bash /it/tests/gnome.sh
+#     docker run --rm --cpus 1 --tmpfs /full:size=8m,mode=1777 -v <repository>:/it:ro -v <folder of a release>:/release:ro -v <empty folder>:/out <image> bash /it/tests/gnome.sh
 #
 # /out gets a picture of each desktop.
 set -eu
@@ -32,7 +32,8 @@ P
 }
 version=$(python3 -c 'import json; print(json.load(open("/it/family.json"))["version"])')
 gnome-shell --version
-for design in lumen two silk; do mkdir -p "$design"; [ $design = two ] || unzip -q "/release/impossible-wallpapers-$design-gnome-$version.zip" -d "$design"; done
+designs=$(python3 -c 'import json; print(*(p["id"] for p in json.load(open("/it/manifest.json"))["pairs"]))')
+for design in $designs; do mkdir -p "$design"; unzip -q "/release/impossible-wallpapers-$design-gnome-$version.zip" -d "$design"; done
 
 (gnome-shell --headless --no-x11 --unsafe-mode --virtual-monitor 1280x720 >/tmp/shell.log 2>&1 &)
 hidden() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide(); Main.overview.visible' 2>/dev/null; }
@@ -69,9 +70,16 @@ done
 shot settings 2; same 'they list Lumen by its name' "$listed" yes
 pkill -f gnome-control-center || true
 
-echo 'Another design, and back'
-(cd silk && sh gnome.sh)
-shot silk 6; same 'the second is shown' "$(is silk silk)" light
+echo 'Every other design'
+for design in $designs; do
+    [ "$design" != lumen ] || continue
+    (cd "$design" && sh gnome.sh >/dev/null)
+    shot "$design-light" 3; same "$design, light" "$(is "$design-light" "$design")" light
+    style prefer-dark; shot "$design-dark" 3; same "$design, dark" "$(is "$design-dark" "$design")" dark
+    style default
+done
+
+echo 'And back'
 (cd silk && sh gnome.sh --remove)
 same 'both backgrounds from before' "$(state)" "$before"
 same 'no file is left' "$(left)" 0
@@ -80,15 +88,30 @@ gsettings reset-recursively org.gnome.desktop.background; plain=$(state)
 (cd lumen && sh gnome.sh >/dev/null && sh gnome.sh --remove >/dev/null); same 'the background of the system' "$(state)" "$plain"
 
 echo 'A background that is chosen later'
-(cd lumen && sh gnome.sh >/dev/null); gsettings set org.gnome.desktop.background picture-uri "'file:///later.jpg'"; gsettings set org.gnome.desktop.background picture-uri-dark "'file:///later.jpg'"; later=$(state)
-(cd lumen && sh gnome.sh --remove); same 'it stays' "$(state)" "$later"; same 'no file is left' "$(left)" 0
+mine() { gsettings set org.gnome.desktop.background picture-uri "'file:///home/person/my light.jpg'"; gsettings set org.gnome.desktop.background picture-uri-dark "'file:///home/person/my dark.jpg'"; gsettings set org.gnome.desktop.background picture-options "'centered'"; }
+later() {     # <settings that are changed later, or "none"> <light> <dark> <options> that are there after --remove
+    mine; (cd lumen && sh gnome.sh >/dev/null)
+    for k in $1; do case $k in none) ;; picture-options) gsettings set org.gnome.desktop.background $k "'stretched'" ;; *) gsettings set org.gnome.desktop.background "$k" "'file:///later.jpg'" ;; esac; done
+    [ -z "${5:-}" ] || (cd "$5" && sh gnome.sh >/dev/null)
+    (cd lumen && sh gnome.sh --remove >/dev/null)
+    same "$1${5:+, then $5}" "$(key picture-uri) $(key picture-uri-dark) $(key picture-options) $(left)" "'file://$2' 'file://$3' '$4' 0"
+}
+l='/home/person/my light.jpg' d='/home/person/my dark.jpg'
+later none "$l" "$d" centered
+later picture-uri /later.jpg "$d" zoom
+later picture-uri-dark "$l" /later.jpg centered
+later picture-options "$l" "$d" stretched
+later 'picture-uri picture-uri-dark' /later.jpg /later.jpg zoom
+later picture-uri-dark "$l" /later.jpg centered silk
+later picture-uri /later.jpg "$d" zoom silk
+mine
 
 echo 'A run that is killed, at each line that changes something'
-cp -r silk cut; steps=$(grep -nE '^ {8,}(cp|mv|for key|rm|if \[ -n|set_)|^ {4}(mkdir|mv|set_|cat >)' silk/gnome.sh | cut -d: -f1)
-[ "$(echo "$steps" | wc -l)" -ge 10 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
+cp -r silk cut; steps=$(grep -nE '^ {8,}(for key|was file|rm|rmdir|if ours|value=)|^ {4}(mkdir|cp|mv|set_|cat >|for file)' silk/gnome.sh | cut -d: -f1)
+[ "$(echo "$steps" | wc -l)" -ge 16 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
 for step in $steps; do for turn in 1 2 3; do
     awk -v n="$step" -v t="$turn" 'NR == n { print "turn=$((${turn:-0} + 1)); [ $turn != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
-    gsettings set org.gnome.desktop.background picture-uri "'file:///home/person/my light.jpg'"; gsettings set org.gnome.desktop.background picture-uri-dark "'file:///home/person/my dark.jpg'"; gsettings set org.gnome.desktop.background picture-options "'centered'"
+    mine
     code=0; (cd cut && sh gnome.sh >/dev/null) || code=$?
     if [ $code = 0 ]; then (cd cut && sh gnome.sh --remove >/dev/null) || code=$?; [ $code = 0 ] || (cd cut && [ $code = 9 ]); fi
     if [ $code = 9 ]; then
@@ -100,7 +123,43 @@ done; done
 echo "  $(echo "$steps" | wc -l) lines, three turns each"
 
 echo 'What it refuses'
-rm -r cut/*.jpg; cp silk/silk-light.jpg cut/; cp silk/gnome.sh cut/
-said=$(cd cut && sh gnome.sh 2>&1) && code=0 || code=$?
-same 'half an archive' "$code $(echo "$said" | grep -c 'Unpack the whole archive first')" '1 1'; same 'nothing changed' "$(state) $(left)" "$before 0"
+wrong() { said=$(cd cut && sh gnome.sh 2>&1) && code=0 || code=$?; same "$1" "$code $(echo "$said" | grep -c 'Unpack the whole archive again') $(state) $(left)" "1 1 $before 0"; rm -r cut; cp -r silk cut; }
+rm -r cut; cp -r silk cut
+rm cut/silk-dark.jpg; wrong 'a picture that is missing'
+: >cut/silk-dark.jpg; wrong 'an empty picture'
+truncate -s -20000 cut/silk-light.jpg; wrong 'half a picture'
+cp cut/silk-dark.jpg cut/silk-light.jpg; wrong 'the dark picture twice'
+rm cut/pictures.sha256; wrong 'no list'
+sed -i 2d cut/pictures.sha256; wrong 'half a list'
+
+echo 'Files of somebody else'
+there=.local/share/backgrounds/impossible-wallpapers list=.local/share/gnome-background-properties/impossible-wallpapers-silk.xml
+for file in $there/silk-dark.jpg $list; do
+    mkdir -p $there; echo mine >"$file"
+    said=$(cd silk && sh gnome.sh 2>&1) && code=0 || code=$?
+    same "$file is not written over" "$code $(echo "$said" | grep -c 'not from here') $(cat "$file") $(state)" "1 1 mine $before"; rm "$file"
+done
+mkdir -p $there; echo mine >$there/holiday.jpg; echo mine >.local/share/gnome-background-properties/other.xml
+(cd silk && sh gnome.sh >/dev/null); (cd lumen && sh gnome.sh >/dev/null && sh gnome.sh --remove >/dev/null)
+same 'others outlive two designs and --remove' "$(cat $there/holiday.jpg .local/share/gnome-background-properties/other.xml | tr '\n' ' ')$(left) $(state)" "mine mine 2 $before"
+rm $there/holiday.jpg .local/share/gnome-background-properties/other.xml
+
+echo 'A full disk'
+export XDG_DATA_HOME=/full/data; tried=0
+for first in none silk; do for room in 0 1 600 1200 1900 2600 3300; do
+    mine; rm -rf /full/*
+    [ $first = none ] || (cd silk && sh gnome.sh >/dev/null)
+    was=$(state) free=$(df -k --output=avail /full | tail -1)
+    [ "$free" -le $room ] || head -c $(((free - room) * 1024)) /dev/zero >/full/other
+    said=$(cd lumen && sh gnome.sh 2>&1) && code=0 || code=$?
+    if [ $code != 0 ]; then
+        tried=$((tried + 1))
+        [ "$(state) $(echo "$said" | grep -c 'Make room on the disk')" = "$was 1" ] || { echo "  WRONG: $first, $room KB: $said $(state)"; faults=$((faults + 1)); }
+        [ $first = none ] || (cd silk && sha256sum --quiet -c pictures.sha256 && cmp silk-light.jpg /full/data/backgrounds/impossible-wallpapers/silk-light.jpg && cmp silk-dark.jpg /full/data/backgrounds/impossible-wallpapers/silk-dark.jpg) || { echo "  WRONG: silk is not whole"; faults=$((faults + 1)); }
+        [ $((tried % 2)) = 1 ] || { rm -rf /full/other; (cd lumen && sh gnome.sh >/dev/null) || { echo "  WRONG: $first, $room KB, again"; faults=$((faults + 1)); }; }
+    fi
+    (cd lumen && sh gnome.sh --remove >/dev/null)
+    [ "$(state) $(find /full/data -type f 2>/dev/null | wc -l)" = "$before 0" ] || { echo "  WRONG: $first, $room KB, back: $(state)"; faults=$((faults + 1)); }
+done; done
+same 'it was full often enough' "$([ $tried -ge 8 ] && echo yes || echo "$tried times")" yes
 echo "$faults faults"; [ "$faults" = 0 ]

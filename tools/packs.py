@@ -14,7 +14,7 @@ import numpy
 import pillow_heif
 from PIL import Image
 
-from common.shell import Refused, archive, inside
+from common.shell import Refused, archive, digest, inside
 
 MODES = ("light", "dark")
 KINDS = {"windows": "zip", "mac": "heic", "gnome": "zip"}     # and how the name of each file ends
@@ -78,13 +78,10 @@ def theme(title, mode, picture):
 
 HOW = {"windows": """{title}, for Windows 11
 
-Both, changed with the colour of your apps: open this folder in PowerShell and run
+Unpack the whole archive first. Then:
 
-    powershell -ExecutionPolicy Bypass -File windows.ps1
-
-To go back to the wallpaper from before:
-
-    powershell -ExecutionPolicy Bypass -File windows.ps1 -Remove
+Use.cmd       both pictures, changed with the colour of your apps
+Remove.cmd    back to the wallpaper from before; Settings, Apps, Installed apps can do it too
 
 Only one of the two: open {design}-light.themepack or {design}-dark.themepack. It also sets the colour of Windows.
 """, "gnome": """{title}, for GNOME
@@ -105,7 +102,9 @@ def packed(root, row, pair):
     design, title = row["id"], row["title"]
     both = {"LICENSE.txt": (root / "LICENSE").read_bytes()} | {f"{design}-{mode}.jpg": pair[mode] for mode in MODES}
     themes = {f"{design}-{mode}.themepack": cabinet({f"{design}-{mode}.theme": theme(title, mode, f"{design}-{mode}.jpg"), f"DesktopBackground\\{design}-{mode}.jpg": pair[mode]}) for mode in MODES}
-    how = {kind: {"how.txt": (text.format(title=title, design=design) + MORE).replace("\n", "\r\n" if kind == "windows" else "\n").encode()} for kind, text in HOW.items()}
+    both["pictures.sha256"] = "".join(f"{digest(pair[mode])}  {design}-{mode}.jpg\n" for mode in MODES).encode()     # so that half a picture is never used
+    how = {kind: {"how.txt": (text.format(title=title, design=design) + MORE).encode()} for kind, text in HOW.items()}
+    how["windows"] = {name: text.replace(b"\n", b"\r\n") for name, text in (how["windows"] | {name: (root / "install" / name).read_bytes() for name in ("Use.cmd", "Remove.cmd")}).items()}
     return {"windows": archive(both | themes | how["windows"] | {"windows.ps1": (root / "install/windows.ps1").read_bytes()}),
             "gnome": archive(both | how["gnome"] | {"gnome.sh": (root / "install/gnome.sh").read_bytes()})}
 
