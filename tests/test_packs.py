@@ -135,6 +135,11 @@ class Real(unittest.TestCase):
                 self.assertEqual((said["design"], said["kind"]), (pair["id"], kind))
                 self.assertFalse(pair["id"].endswith(f"-{kind}") or pair["id"] == kind)
 
+    def test_a_kind_has_its_own_ending(self):
+        for name in ("impossible-wallpapers-silk-mac-1.2.0.zip", "impossible-wallpapers-silk-gnome-1.2.0.heic", "impossible-wallpapers-silk-windows-1.2.0.heic", "impossible-wallpapers-silk-1.2.0.zip",
+                     "impossible-wallpapers-silk-linux-1.2.0.zip", "impossible-wallpapers-silk-mac-1.2.0.heic.zip", "impossible-wallpapers-silk-mac-1.2.0.heic\n"):
+            self.assertIsNone(packs.NAME.fullmatch(name), name)
+
     def test_what_a_system_runs_is_plain_text(self):
         """Windows PowerShell 5.1 reads a file without a mark in the code page of the country."""
         for path in (ROOT / "install").iterdir():

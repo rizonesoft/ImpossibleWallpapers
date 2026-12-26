@@ -134,14 +134,17 @@ sed -i 2d cut/pictures.sha256; wrong 'half a list'
 
 echo 'Files of somebody else'
 there=.local/share/backgrounds/impossible-wallpapers list=.local/share/gnome-background-properties/impossible-wallpapers-silk.xml
-for file in $there/silk-dark.jpg $list; do
+for file in $there/silk-dark.jpg $there/silk-light.jpg.new $list $list.new $there/before $there/before.new; do
     mkdir -p $there; echo mine >"$file"
     said=$(cd silk && sh gnome.sh 2>&1) && code=0 || code=$?
+    (cd silk && sh gnome.sh --remove >/dev/null)
     same "$file is not written over" "$code $(echo "$said" | grep -c 'not from here') $(cat "$file") $(state)" "1 1 mine $before"; rm "$file"
 done
 mkdir -p $there; echo mine >$there/holiday.jpg; echo mine >.local/share/gnome-background-properties/other.xml
 (cd silk && sh gnome.sh >/dev/null); (cd lumen && sh gnome.sh >/dev/null && sh gnome.sh --remove >/dev/null)
 same 'others outlive two designs and --remove' "$(cat $there/holiday.jpg .local/share/gnome-background-properties/other.xml | tr '\n' ' ')$(left) $(state)" "mine mine 2 $before"
+mine; (cd silk && sh gnome.sh >/dev/null); gsettings set org.gnome.desktop.background picture-uri "'file://$PWD/$there/holiday.jpg'"; (cd silk && sh gnome.sh --remove >/dev/null)
+same 'a picture of the person in our folder stays the background' "$(key picture-uri) $(key picture-uri-dark)" "'file://$PWD/$there/holiday.jpg' 'file://$d'"; mine
 rm $there/holiday.jpg .local/share/gnome-background-properties/other.xml
 
 echo 'A full disk'

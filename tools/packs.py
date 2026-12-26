@@ -18,7 +18,7 @@ from common.shell import Refused, archive, digest, inside
 
 MODES = ("light", "dark")
 KINDS = {"windows": "zip", "mac": "heic", "gnome": "zip"}     # and how the name of each file ends
-NAME = re.compile(rf"impossible-wallpapers-(?P<design>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<kind>{'|'.join(KINDS)})-[0-9.]+\.(?:zip|heic)", re.ASCII)
+NAME = re.compile(rf"impossible-wallpapers-(?P<design>[a-z0-9]+(?:-[a-z0-9]+)*)-(?={'|'.join(rf'{kind}-[0-9.]+[.]{end}$' for kind, end in KINDS.items())})(?P<kind>[a-z]+)-[0-9.]+[a-z]+", re.ASCII)
 APPLE = "http://ns.apple.com/namespace/1.0/"
 MARK = plistlib.dumps({"l": 0, "d": 1}, fmt=plistlib.FMT_BINARY)     # which picture of the file is for the light and which for the dark
 NEAR = 1.5     # levels of 255 that a picture in the .heic may differ from its original on average

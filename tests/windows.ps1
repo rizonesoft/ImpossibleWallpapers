@@ -54,14 +54,17 @@ function Fresh([hashtable] $values = @{}) {
 }
 function Gone { "own $(Test-Path -LiteralPath $own), new $(Test-Path -LiteralPath "$own.new"), start $(@((Get-Item -LiteralPath $start).GetValueNames()).Count), apps $(Test-Path -LiteralPath $apps), folder $(Test-Path -LiteralPath $folder)" }
 $nothing = 'own False, new False, start 0, apps False, folder False'
-$usual = @{ WallPaper = 'String', 'C:\My pictures\cat.jpg'; WallpaperStyle = 'String', '6'; TileWallpaper = 'String', '1'; Other = 'String', 'x' }
+$usual = @{ WallPaper = 'String', "$place\cat.jpg"; WallpaperStyle = 'String', '6'; TileWallpaper = 'String', '1'; Other = 'String', 'x' }
 
 try {
+    [void] (New-Item -ItemType Directory -Path $place -Force)
+    foreach ($one in 'cat', 'dog', 'bird', 'cow') { Set-Content -LiteralPath (Join-Path $place "$one.jpg") -Value $one }     # pictures of the person
+    $env:IMPOSSIBLE_TEST = $place
     $silk, $lumen = (Pack 'silk'), (Pack 'lumen')
     $light, $dark, $light2, $dark2 = (There 'silk' 'light'), (There 'silk' 'dark'), (There 'lumen' 'light'), (There 'lumen' 'dark')
 
     'What was there comes back, with its kind or its absence'
-    foreach ($case in $usual, @{ WallPaper = 'ExpandString', '%SystemRoot%\web\a.jpg'; WallpaperStyle = 'String', '10' }, @{ WallPaper = 'String', '' }, @{}) {
+    foreach ($case in $usual, @{ WallPaper = 'ExpandString', '%IMPOSSIBLE_TEST%\cow.jpg'; WallpaperStyle = 'String', '10' }, @{ WallPaper = 'String', '' }, @{}) {
         $before = Fresh $case
         $did = Run $silk
         Same 'it says which design is there' ($did.Said -match '^Silk is your wallpaper' -and $did.Code -eq 0) $true
@@ -117,40 +120,41 @@ try {
     [void] (Fresh $usual); [void] (Run $silk)
     $one = Watch
     Start-Sleep 3
-    Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value 'C:\dog.jpg'     # and the colour stays as it is
+    Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value "$place\dog.jpg"     # and the colour stays as it is
     Same 'ends the program at once' $one.WaitForExit(20000) $true
-    Same 'stays' (Now) 'C:\dog.jpg'
+    Same 'stays' (Now) "$place\dog.jpg"
     Same 'and nothing starts at sign-in' @((Get-Item -LiteralPath $start).GetValueNames()).Count 0
     [void] (Run $silk '-Remove')
-    Same 'stays after -Remove' (Now) 'C:\dog.jpg'
+    Same 'stays after -Remove' (Now) "$place\dog.jpg"
     Same 'nothing is left' (Gone) $nothing
-    [void] (Run $silk); $mine = 'C:\bird.jpg'; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $mine; [void] (Run $lumen); [void] (Run $lumen '-Remove')
+    [void] (Run $silk); $mine = "$place\bird.jpg"; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $mine; [void] (Run $lumen); [void] (Run $lumen '-Remove')
     Same 'and is the one that comes back after the next design' (Now) $mine
 
     'A run that is killed'
     $text = Get-Content -LiteralPath $source -Raw
-    $steps = @([regex]::Matches($text, '(?m)^    (?:Rename-Item|if \(Test-Path -LiteralPath \$own\)|if \(-not \(Test-Path -LiteralPath \$to)|^(?:Stop-Watch|\[void\]|foreach|if \(\$PSCommandPath|Show-Picture|Set-ItemProperty|\$line|Get-Files)') | Where-Object { $_.Index -gt $text.IndexOf('if (-not (Test-Own)) {    ') })
+    $steps = @([regex]::Matches($text, '(?m)^    (?:\$new =|foreach \(\$value|if \(-not \(Test-Path -LiteralPath \$own|Set-ItemProperty -LiteralPath \$own|Get-ChildItem -LiteralPath \$own|if \(-not \(Test-Path -LiteralPath \$to)|^(?:Stop-Watch|\[void\]|foreach|if \(\$PSCommandPath|Show-Picture|Set-ItemProperty|\$line|Get-Files)') | Where-Object { $_.Index -gt $text.IndexOf('$old = @(Get-Files)') })
     $steps += [regex]::Matches($text, 'Move-Item') | ForEach-Object { $_ }     # between a copy and its name
     Same 'the steps are found' ($steps.Count -ge 15) $true
     foreach ($step in $steps) {
-        $before = Fresh $usual
         $cut = Pack 'cut'
         Set-Content -LiteralPath $cut -Value $text.Insert($step.Index, "[Environment]::Exit(9)`n") -NoNewline
-        $where = "line $(($text.Substring(0, $step.Index) -split "`n").Count)"
-        Same "$where kills it" (Run $cut).Code 9
-        [void] (Run $silk '-Remove')
-        Same "$where, then -Remove" (State) $before
-        [void] (Run $cut); [void] (Run $silk)
-        Same "$where, then again" (Now) $light
-        [void] (Run $silk '-Remove')
-        Same "$where, then back" (State) $before
-        Same "$where, nothing is left" (Gone) $nothing
+        foreach ($over in $false, $true) {
+            $where = "line $(($text.Substring(0, $step.Index) -split "`n").Count)$(if ($over) { ' over another design' })"
+            foreach ($then in 'back', 'again') {
+                $before = Fresh $usual
+                if ($over) { [void] (Run $silk); Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value "$place\dog.jpg"; Set-ItemProperty -LiteralPath $desktop -Name WallpaperStyle -Value '2'; $before = State }
+                Same "$where kills it" (Run $cut).Code 9
+                if ($then -eq 'again') { Same "$where, then again" "$((Run $lumen).Code) $(Now)" "0 $light2" }
+                [void] (Run $(if ($over) { Join-Path $folder 'windows.ps1' } else { $lumen }) '-Remove')
+                Same "$where, then $then and back" "$(State) $(Gone)" "$before $nothing"
+            }
+        }
     }
-    $steps = @([regex]::Matches($text, '(?m)^            (?:if \(\$value -in \$before)|^    (?:Stop-Watch|foreach \(\$file in Get|if \(\$held|if \(\(Test-Path|if \(Test-Path|Remove-Item)') | Where-Object { $_.Index -gt $text.IndexOf('if ($Remove)') -and $_.Index -lt $text.IndexOf('$again =') })
+    $steps = @([regex]::Matches($text, '(?m)^            (?:if \(\$value -in \$before)|^        (?:foreach \(\$file in Get|if \(\$held)|^    (?:Stop-Watch|foreach \(\$last|if \(\(Test-Path|if \(Test-Path|Remove-Item)') | Where-Object { $_.Index -gt $text.IndexOf('if ($Remove)') -and $_.Index -lt $text.IndexOf('$again =') })
     Same 'the steps back are found' ($steps.Count -ge 8) $true
     foreach ($step in $steps) {
         foreach ($turn in 1, 2, 3) {
-            if ($turn -gt 1 -and $text.Substring($step.Index) -notmatch '^ {12}') { continue }     # only the values have more than one turn
+            if ($turn -gt $(if ($text.Substring($step.Index) -match '^ {12}') { 3 } elseif ($text.Substring($step.Index) -match '^ {8}') { 2 } else { 1 })) { continue }     # three values, and two rounds of files
             $before = Fresh $usual
             [void] (Run $silk)
             $cut = Pack 'cut'
@@ -219,11 +223,24 @@ try {
     Same 'and goes with the next run' (Test-Path -LiteralPath $light) $false
     [void] (Run $silk)
     $held = [IO.File]::Open($dark, 'Open', 'Read', 'None')
-    try { $did = Run $silk '-Remove'; Same 'one that cannot go is named' ($did.Code -ne 0 -and ($did.Said -replace '\s+', '') -match 'Anotherprogramholds.*dark\.jpgin') $true } finally { $held.Dispose() }
+    $kept = Join-Path $folder 'windows.ps1'     # what Settings, Apps runs, when the archive is gone
+    try { $did = Run $kept '-Remove'; Same 'one that cannot go is named' ($did.Code -ne 0 -and ($did.Said -replace '\s+', '') -match 'Anotherprogramholds.*dark\.jpgin') $true } finally { $held.Dispose() }
     Same 'the wallpaper is back already' (State) $before
-    [void] (Run $silk '-Remove')
+    Same 'Settings can still take the rest away' "$(Test-Path -LiteralPath $apps) $((Run $kept '-Remove').Code)" 'True 0'
     Same 'as before' (State) $before
     Same 'nothing is left' (Gone) $nothing
+
+    'A picture of the person that is gone'
+    $gone = Fresh @{ WallPaper = 'String', "$place\lost.jpg" }
+    $did = Run $silk
+    Same 'it could not come back, so it is refused' "$($did.Code -ne 0) $(($did.Said -replace '\s+', ' ') -match 'not in its place any more') $(Gone)" "True True $nothing"
+    Same 'and stays' (State) $gone
+    Set-Content -LiteralPath "$place\lost.jpg" -Value 'here'
+    [void] (Run $silk); Remove-Item -LiteralPath "$place\lost.jpg"
+    $did = Run $silk '-Remove'
+    Same 'one that goes later is named' "$($did.Code) $(($did.Said -replace '\s+', ' ') -match 'lost.jpg, and that file is gone')" '0 True'
+    Same 'and nothing is left' "$(State) $(Gone)" "$gone $nothing"
+    $before = Fresh $usual
     Same 'nothing to remove is no fault' (Run $silk '-Remove').Code 0
     Same 'and changes nothing' (State) $before
 }

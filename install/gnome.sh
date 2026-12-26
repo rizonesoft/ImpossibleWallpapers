@@ -19,22 +19,25 @@ main() {
     fail() { echo "gnome.sh: $*" >&2; exit 1; }
     get() { gsettings get org.gnome.desktop.background "$1"; }
     set_() { gsettings set org.gnome.desktop.background "$1" "$2"; }
+    first='# Impossible Wallpapers: what was here before, and which files are ours'
+    kept() { [ -f "$1" ] && { [ ! -s "$1" ] || [ "$(head -n 1 "$1")" = "$first" ]; }; }     # a file of this script, or an empty one
     # is this setting still what we made it? The way to fill the screen belongs to the light picture.
     ours() {
         case $1 in
             picture-options) [ "$(get picture-options)" = "'zoom'" ] && ours picture-uri ;;
-            *) case $(get "$1") in "'file://$folder/"*) true ;; *) false ;; esac ;;
+            *) at=$(get "$1"); at=${at#"'file://"}; mine "${at%"'"}" ;;
         esac
     }
-    was() { [ ! -f "$before" ] || sed -n "s|^$1 ||p" "$before"; }
+    was() { ! kept "$before" || sed -n "s|^$1 ||p" "$before"; }
     mine() { was file | grep -qxF -- "$1"; }
 
-    get picture-uri-dark >/dev/null 2>&1 || fail 'this is not GNOME 42 or newer.'
+    get picture-uri-dark >/dev/null 2>&1 || fail 'this GNOME has no background for the dark style. It has to be GNOME 46 or newer.'
     case $folder in *[!A-Za-z0-9/._-]*) fail "the path $folder has a character that a list of GNOME cannot hold as it is." ;; esac
 
     if [ "${1:-}" = --remove ]; then
-        if [ ! -f "$before" ]; then
-            rm -f "$before.new"; rmdir "$folder" 2>/dev/null || true      # of a run that broke off before it had changed anything
+        if ! kept "$before"; then
+            ! kept "$before.new" || rm -f "$before.new"
+            rmdir "$folder" 2>/dev/null || true      # of a run that broke off before it had changed anything
             echo 'Nothing of Impossible Wallpapers is here.'
             return
         fi
@@ -60,13 +63,16 @@ main() {
     (cd "$here" && sha256sum -c pictures.sha256 >/dev/null 2>&1) || fail "$design-light.jpg or $design-dark.jpg is not there, or not whole. $again"
     title=$(echo "$design" | awk '{ gsub("-", " "); print toupper(substr($0, 1, 1)) substr($0, 2) }')
 
+    other='is there already, and not from here. Move it to another place, then run this again.'
     light=$folder/$design-light.jpg dark=$folder/$design-dark.jpg list=$lists/impossible-wallpapers-$design.xml
     for file in "$light" "$dark" "$list"; do
-        [ ! -e "$file" ] || mine "$file" || fail "$file is there already, and not from here. Move it to another place, then run this again."
+        mine "$file" || for one in "$file" "$file.new"; do [ ! -e "$one" ] || fail "$one $other"; done
     done
+    for one in "$before" "$before.new"; do [ ! -e "$one" ] || kept "$one" || fail "$one $other"; done
     room='It could not be written, so your background is as it was. Make room on the disk, then run this again, or run it with --remove.'
     mkdir -p "$folder" "$lists" || fail "$room"
     {
+        echo "$first"
         for key in $keys; do
             if ours "$key"; then value=$(was "$key"); else value=$(get "$key"); fi
             [ -z "$value" ] || echo "$key $value"

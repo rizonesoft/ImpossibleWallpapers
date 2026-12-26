@@ -87,17 +87,21 @@ if ($Remove) {
     Remove-ItemProperty -LiteralPath $start -Name $title -ErrorAction SilentlyContinue
     Stop-Watch
     if (Test-Own) {
-        $before = Get-Item -LiteralPath $own
+        $before = Get-Item -LiteralPath (Join-Path $own (Get-Value $own 'Before'))
+        $picture = [string] $before.GetValue('WallPaper')     # with the names of folders filled in
+        $there = -not $picture -or (Test-Path -LiteralPath $picture)
         foreach ($value in $values) {
-            if ($real -and $value -eq 'WallPaper') { Show-Picture ([string] $before.GetValue($value)) }
+            if ($real -and $value -eq 'WallPaper') { Show-Picture $(if ($there) { $picture } else { '' }) }
             if ($value -in $before.GetValueNames()) { Set-ItemProperty -LiteralPath $desktop -Name $value -Value $before.GetValue($value, $null, 'DoNotExpandEnvironmentNames') -Type $before.GetValueKind($value) }
             else { Remove-ItemProperty -LiteralPath $desktop -Name $value -ErrorAction SilentlyContinue }
         }
-        'The wallpaper from before is back.'
+        if ($there) { 'The wallpaper from before is back.' } else { "The wallpaper from before was $picture, and that file is gone. Choose another one in Settings, Personalization, Background." }
     }
     else { 'Impossible Wallpapers is gone from here, and the wallpaper you chose stays.' }
-    foreach ($file in Get-Files) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
-    if ($held = @(Get-Files)) { throw "Another program holds $($held.Name -join ' and ') in $Folder. Close it, then run this again with -Remove." }
+    foreach ($last in $false, $true) {     # this file goes last: until then Settings, Apps can try once more
+        foreach ($file in Get-Files | Where-Object { $last -or $_.FullName -ne $here }) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
+        if ($held = @(Get-Files | Where-Object { $last -or $_.FullName -ne $here })) { throw "Another program holds $($held.Name -join ' and ') in $Folder. Close it, then take Impossible Wallpapers away once more." }
+    }
     if ((Test-Path -LiteralPath $Folder) -and -not (Get-ChildItem -LiteralPath $Folder -Force)) { Remove-Item -LiteralPath $Folder }
     if (Test-Path -LiteralPath $apps) { Remove-Item -LiteralPath $apps -Recurse }
     Remove-Item -LiteralPath $own -Recurse     # last: a run that was killed before this can be repeated
@@ -129,12 +133,16 @@ if (-not (Test-Own)) {
     if ((Get-Value $kind 'BackgroundType') -in 2, 3 -or $screens.Count -gt 1 -or (Get-Value $desktop 'WallPaper') -like '*\DesktopSpotlight\*') {
         throw 'Your background is a slide show, Spotlight or a picture for each screen, and that could not be brought back afterwards. Choose one picture in Settings, Personalization, Background, then run this again.'
     }
-    $new = New-Item -Path "$own.new" -Force
+    $picture = [string] $now.GetValue('WallPaper')
+    if ($picture -and -not (Test-Path -LiteralPath $picture)) { throw "The picture of your background, $picture, is not in its place any more, so it could not be brought back afterwards. Choose one in Settings, Personalization, Background, then run this again." }
+    $turn = 1 + [int] (Get-Value $own 'Before')
+    if (-not (Test-Path -LiteralPath $own)) { [void] (New-Item -Path $own) }
+    $new = New-Item -Path (Join-Path $own $turn) -Force
     foreach ($value in $values) {
         if ($value -in $now.GetValueNames()) { [void] (New-ItemProperty -LiteralPath $new.PSPath -Name $value -Value $now.GetValue($value, $null, 'DoNotExpandEnvironmentNames') -PropertyType $now.GetValueKind($value)) }
     }
-    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse }
-    Rename-Item -LiteralPath "$own.new" -NewName (Split-Path $own -Leaf)     # there as a whole, or not at all
+    Set-ItemProperty -LiteralPath $own -Name Before -Value $turn -Type DWord     # in one step from the older one to this one, which is whole
+    Get-ChildItem -LiteralPath $own | Where-Object PSChildName -NE "$turn" | Remove-Item -Recurse
 }
 [void] (New-Item -ItemType Directory -Path $Folder -Force)
 foreach ($file in $files.Keys) {

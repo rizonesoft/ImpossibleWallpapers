@@ -74,8 +74,8 @@ foreach ($design in $designs) {
     Open (Join-Path $pack[$design] 'Use.cmd')
     Same "$design, light" (Until "$design-light" $design 'light') 'light'
     Colour 0; Same "$design, dark by itself" (Until "$design-dark" $design 'dark') 'dark'
+    Colour 1; Same "$design, and light again" (Until "$design-again" $design 'light') 'light'
 }
-Colour 1; Same 'and light again' (Until 'again' $design 'light') 'light'
 Same 'one program runs' @(Watcher).Count 1
 
 'The next sign-in: Windows starts what it has in its list'
