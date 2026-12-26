@@ -50,11 +50,10 @@ settings() { open 'x-apple.systempreferences:com.apple.Wallpaper-Settings.extens
 heading() { echo "(first static text of $list whose value is \"$1\")"; }
 press() { at=$(ui "get position of $1" | tr -d ' '); "$wall" press $((${at%,*} + $2)) $((${at#*,} + $3)); sleep 2; }     # so far to the right of it, and so far below
 chosen() {     # the wallpaper of now by its name: the first words beside its picture. The picture itself says less, because one of Apple changes with the sun.
-    ui "set said to \"\"
-    repeat with one in (entire contents of $pane)
-        try
-            if class of one is static text and value of one is not \"\" then return value of one
-        end try
+    ui "set all_ to entire contents of $pane
+    repeat with n from 1 to count of all_
+        set one to item n of all_
+        if ((class of one) as text) is \"static text\" then return (value of one) as text
     end repeat"
 }
 close() { screencapture -x "$out/$1-settings.png"; killall 'System Settings'; sleep 2; }

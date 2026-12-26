@@ -1,11 +1,124 @@
 name: Systems
-on: {workflow_dispatch: {}}
-permissions: {contents: read}
+
+# The packs that change with the day, used on Windows, macOS and GNOME as docs/use.md says. release.yml calls this with the files it
+# is about to publish, and publishes nothing before it is green. A push that changes a pack makes files of its own.
+on:
+  push:
+    branches: [main]
+    paths: ["install/**", "tools/packs.py", "tests/gnome*", "tests/mac.sh", "tests/windows*", ".github/workflows/systems.yml"]
+  workflow_dispatch:
+  workflow_call:     # by a release, which has made the files already, as "release"
+    inputs:
+      commit:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
 jobs:
-  mac:
-    strategy: {fail-fast: false, matrix: {system: [macos-15, macos-latest]}}
-    runs-on: ${{ matrix.system }}
-    timeout-minutes: 8
+  build:
+    if: ${{ !inputs.commit }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: bash tests/tree.sh
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python3 -m pip install --quiet -r requirements.txt
+      - run: python3 tools/release.py --out build/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: build/release
+          if-no-files-found: error
+          overwrite: true     # the run is started again
+
+  windows:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]     # Windows 11 itself, and the server of the same build on the usual processor
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build/release
+      - name: As a person without administrator rights, on a branch of the registry
+        shell: cmd     # the PowerShell of Windows, without the modules of another one
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_person.ps1
+      - name: On the desktop
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_desktop.ps1 -Release build/release -Out build/seen
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: seen-${{ matrix.os }}
+          path: build/seen
+          overwrite: true
+
+  # tests/mac.sh adds each design in the Settings with mouse and keyboard, as docs/use.md says.
+  mac:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build/release
+      - run: bash tests/mac.sh build/release build/seen
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: seen-${{ matrix.os }}
+          path: build/seen
+          overwrite: true
+
+  gnome:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["24.04", "26.04"]     # GNOME 46 and the newest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: build/release
+      - run: docker build --quiet --build-arg SYSTEM=ubuntu:${{ matrix.system }} --tag gnome --file tests/gnome.Dockerfile tests
+      - run: mkdir -p build/seen && docker run --rm --tmpfs /full:size=8m,mode=1777 --tmpfs /settings:size=1m,mode=1777 --volume "$PWD:/it:ro" --volume "$PWD/build/release:/release:ro" --volume "$PWD/build/seen:/out" gnome bash /it/tests/gnome.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: seen-gnome-${{ matrix.system }}
+          path: build/seen
+          overwrite: true
