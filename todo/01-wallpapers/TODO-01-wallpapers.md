@@ -302,26 +302,31 @@ The impossible shape of the family's logo, bent from one ribbon of light in an e
 
 ## 9. Pictures that follow the day
 
+> **Started:** 2026-12-26T02:00Z
+
 A pair is made to change with the time of day, and only GNOME does it by itself. Each system gets the pair in the form it takes.
 
 **Phase:** 3
 **Needs:** none
 **Surface:** no
-**Threat model:** Windows 11 with PowerShell, macOS 14 or newer, GNOME 45 or newer; no administrator rights. The wallpaper the user has now is remembered and can come back.
+**Threat model:** Windows 11 with its own PowerShell 5.1, macOS 14 or newer, GNOME 45 or newer; no administrator rights, one user, one run at a time. The wallpaper the user has now is remembered and can come back; a wallpaper the user chooses later is never replaced. A run that is killed can be started again and ends well. The maker runs on Linux with Python 3.13 or newer. People who may push here are trusted, but slip.
 
 **Build order:**
 
-1. Make the files with `tools/packs.py`. Done when: each opens on its system.
-2. Write the steps into `docs/use.md`. Done when: each was followed once as written.
+1. Make the files with `tools/packs.py`, one of each kind for each design. Done when: each opens on its system.
+2. Prove them on the systems themselves in `.github/workflows/systems.yml`, which `release.yml` calls too. Done when: Windows, macOS and GNOME each show the light and the dark picture.
+3. Put them into the release, `release.json` and the website, and attest the release. Done when: the tests of the release pass with them.
+4. Write the steps into `docs/use.md`. Done when: each was followed once as written.
+5. Publish 1.2.0 and read it back. Done when: the links of the website give the published files.
 
-- [ ] Write a GNOME background file with light and dark in `tools/packs.py`. Done when: GNOME lists the design by its name in a container and changes it with the appearance. Cheaper substitute: two commands to type.
-- [ ] Make a `.heic` for macOS with the `apr` appearance tag in `tools/packs.py`. Done when: the metadata read back names the light and the dark picture. Cheaper substitute: two files to change by hand.
-- [ ] Make a Windows `.themepack` for each light, and `install/windows.ps1` that changes them when the app colour changes. Done when: the operator's own wallpaper comes back exactly with `-Remove` in a test on a registry branch of its own. Cheaper substitute: a task that runs every minute.
-- [ ] Put the packs into the release and on each design's row of the website. Done when: each download is read back after publishing, and on Windows, macOS and GNOME one selection sets both lights, which then follow the appearance of the system without a second file to choose. Cheaper substitute: files that only the repository has.
+- [ ] Make a ZIP for GNOME in `tools/packs.py` with both pictures and `install/gnome.sh`, which writes the background file for the folder it copies them to, and takes both away again with `--remove`. Done when: in a container the Settings of GNOME list the design by its name, the choice of it sets both pictures, the desktop shows the dark one in the dark style and the light one in the light, and after `--remove` no file is left and a background that was chosen from it is the one of the system again. Cheaper substitute: two commands to type.
+- [ ] Make a `.heic` for macOS with the `apr` appearance tag in `tools/packs.py`. Done when: the metadata read back names the light and the dark picture, each decoded picture differs from its original by 1.5 levels at most on average, and on the newest macOS of GitHub the desktop, set once, shows the dark picture in the dark appearance and the light one again after it. Cheaper substitute: two files to change by hand.
+- [ ] Make a ZIP for Windows with both pictures, a `.themepack` for each light, and `install/windows.ps1`, which changes them when Windows says that the app colour changed. Done when: each `.themepack` opens on Windows and sets its picture and its colour; and `tests/windows.ps1`, on a registry branch of its own, finds that `-Remove` brings every value back with its kind, or its absence, also after two installations, a killed installation and a second design, that a wallpaper chosen in between stays and ends the program, that a slide show and Spotlight are refused with a reason, and that no program, file or key is left. Cheaper substitute: a task that runs every minute.
+- [ ] Put the packs into the release, into `release.json` and on each design's row of the website, each with its system and its size. Done when: the website names only files that a public release has, each download is read back after publishing, and on Windows, macOS and GNOME one selection sets both lights, which then follow the appearance of the system without a second file to choose. Cheaper substitute: files that only the repository has.
 - [ ] Sign where the archives come from: `.github/workflows/release.yml` has GitHub attest each file of the release, without a key of our own, and `docs/use.md` says how to verify it. Done when: `gh attestation verify` accepts an archive from the public address and refuses one with a changed byte. Cheaper substitute: checksums that lie beside the files.
 - [ ] Commit: `packs: pictures that follow the day on every system`
 
-**Test checkpoint:** `python3 -m unittest tests.test_packs` exits 0 and fails when a pack names a picture that is not in it.
+**Test checkpoint:** `python3 -m unittest tests.test_packs` exits 0 and fails when a pack names a picture that is not in it; `systems.yml` is green on Windows, macOS and GNOME, and red when a pack holds the light picture twice.
 
 ## 10. Page of its own for every design
 
