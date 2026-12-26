@@ -69,7 +69,7 @@ jobs:
           path: build/seen
           overwrite: true
 
-  # On macOS 15 a program cannot choose "Automatic", so tests/mac.sh does it with the mouse in the Settings.
+  # tests/mac.sh adds each design in the Settings with mouse and keyboard, as docs/use.md says.
   mac:
     needs: build
     if: ${{ !failure() && !cancelled() }}

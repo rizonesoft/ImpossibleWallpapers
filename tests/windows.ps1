@@ -136,7 +136,7 @@ try {
     'A run that is killed, before each line that writes something'
     $text = Get-Content -LiteralPath $source -Raw
     $from, $to = $text.IndexOf('if ($Remove) {'), $text.IndexOf('# Nothing is changed before')
-    $lines = @([regex]::Matches($text, '(?m)^ *(?![ }#]|catch).*(?:Set-ItemProperty|New-Item|Copy-Item|Remove-|Show-Picture|Stop-Watch).*') | Where-Object { $_.Index -gt $from } | ForEach-Object { [pscustomobject] @{ At = $_.Index; Number = ($text.Substring(0, $_.Index) -split "`n").Count; Back = $_.Index -lt $to; Text = $_.Value.Trim() } })
+    $lines = @([regex]::Matches($text, '(?m)^ *(?![ }#]|catch).*(?:Set-ItemProperty|New-Item|Copy-Item|Move-Item|Remove-|Show-Picture|Stop-Watch).*') | Where-Object { $_.Index -gt $from } | ForEach-Object { [pscustomobject] @{ At = $_.Index; Number = ($text.Substring(0, $_.Index) -split "`n").Count; Back = $_.Index -lt $to; Text = $_.Value.Trim() } })
     $lines = @($lines | Where-Object { $_.Text -notmatch '^(?:Remove-Files \(\$all \||Remove-Folders \$piece$|.*\(\[string\[\]\] \$old\)|")' })     # those of a disk that is full are tried below
     Same 'the lines are found' "$(@($lines | Where-Object { -not $_.Back }).Count -ge 20) $(@($lines | Where-Object Back).Count -ge 10)" 'True True'
     foreach ($line in $lines | Where-Object { -not $_.Back }) {
@@ -181,6 +181,21 @@ try {
                 Same "$where, then $then, and all is as before" "$(State) $(Gone)" "$before $nothing"
             }
             if (-not $ran) { break }
+        }
+    }
+
+    'A run that is killed inside the copy of the program'
+    $copy = [regex]::Match($text, '(?m)^ *Copy-Item -LiteralPath \$PSCommandPath -Destination (.+)$')
+    Same 'the copy is found' $copy.Success $true
+    foreach ($part in 0, 40, 9000, 15000) {     # nothing of it, its first line, half, nearly all
+        $cut = Pack 'cut'
+        Set-Content -LiteralPath $cut -NoNewline -Value $text.Remove($copy.Index, $copy.Length).Insert($copy.Index, "[IO.File]::WriteAllText($($copy.Groups[1].Value.Trim()), [IO.File]::ReadAllText(`$PSCommandPath).Substring(0, $part)); [Environment]::Exit(9)")
+        foreach ($then in 'Settings', 'another design') {
+            $before = Fresh $usual
+            [void] (Run $silk)
+            Same "after $part characters" (Run $cut).Code 9
+            if ($then -eq 'another design') { Same 'another design is there' "$((Run $lumen).Code) $(Shown)" "0 $light2" }
+            Same "then $then, and all is as before" "$((Settings).Code) $(State) $(Gone)" "0 $before $nothing"
         }
     }
 

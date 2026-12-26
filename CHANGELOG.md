@@ -2,6 +2,15 @@
 
 A picture that is replaced, added or taken away gets a line here. Each version is [a release](https://github.com/rizonesoft/ImpossibleWallpapers/releases) with its archives and checksums.
 
+## 1.2.1 (2026-12-26)
+
+A repair for Windows. No picture changed, and the files for Mac and GNOME work as before.
+
+- **Windows 11:** 1.2.0 copied its own program straight to its final name. When Windows was switched off in the middle of a change to another design, half a program was left, and "Uninstall" in Settings said that all was well and did nothing. The program is now there whole or not at all. If this happened to you, open `Remove.cmd` in the folder of any ZIP.
+- **Mac:** the guide says where to press on macOS 15 and on macOS 26, and each release is tried in exactly that way.
+
+[How do I use them?](https://wallpapers.impossibleos.co/docs/use/#how-do-i-change-it-with-the-time-of-day)
+
 ## 1.2.0 (2026-12-26)
 
 Each design now comes as one file for your system, and the picture changes with the light or dark appearance. No picture changed.

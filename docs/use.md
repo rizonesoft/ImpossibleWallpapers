@@ -71,10 +71,11 @@ What it does: it keeps the two pictures and itself in a folder of its own in `%L
 ### Mac
 
 1. Put the `.heic` into your Pictures folder, and leave it there.
-2. Open System Settings, Wallpaper, press "Add Photo", and choose it.
-3. On macOS 15, look at the menu beside the picture: it has to say "Automatic". When the picture stays light all the same, choose "Light (Still)" there and then "Automatic" again.
+2. Open System Settings, Wallpaper, and press "Add Photo". On macOS 26 it is the first tile under "Your Photos".
+3. Press "Choose..." (on macOS 26 "Choose File..."), and choose the file.
+4. The desktop changes at once. When it does not, press the new picture in the list. The menu beside it says "Automatic": leave it so.
 
-The picture changes with Light and Dark in System Settings, Appearance, where "Auto" follows the sun. **Back:** choose your earlier wallpaper in the same window, then delete the file.
+The picture changes with Light and Dark in System Settings, Appearance, where "Auto" follows the sun. **To another design:** add its file in the same way. **Back:** choose your earlier wallpaper in the same window, then delete the file.
 
 Each release is tried on macOS 15 and on the newest macOS, with every design, before it is published.
 

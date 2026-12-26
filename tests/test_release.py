@@ -500,7 +500,7 @@ class Newest(Folder):
             rows = re.findall(r'<article class="design" id="([^"]+)">(?:(?!</article>).)*?<div class="packs">(.*?)</div>', page, re.S)
             self.assertEqual([design for design, _ in rows], [SOME] if "packs" in now else [])
             for _, row in rows:
-                self.assertEqual(re.findall(r'<a href="([^"]+)" aria-label="([^"]+)">', row), [(files[k]["address"], f"{TITLE} for {system}, day and night in one file, {size} MB") for k, system, size in (("windows", "Windows", 7), ("mac", "Mac", 5), ("gnome", "GNOME", 4))])
+                self.assertEqual(re.findall(r'<a href="([^"]+)" aria-label="([^"]+)">', row), [("/docs/use/#how-do-i-change-it-with-the-time-of-day", f"How it works, {TITLE}")] + [(files[k]["address"], f"{TITLE} for {system}, day and night in one file, {size} MB") for k, system, size in (("windows", "Windows", 7), ("mac", "Mac", 5), ("gnome", "GNOME", 4))])
 
     def test_a_busy_server_is_asked_again_and_the_token_goes_nowhere_else(self):
         calls, answers = [], [500, b"<html>", json.dumps([said("v1.0.0")]).encode(), 500, sums("v1.0.0")]
