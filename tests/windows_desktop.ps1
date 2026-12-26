@@ -70,26 +70,15 @@ if ($before -match 'DesktopSpotlight') {
 
 $design='silk'; Colour 1; Open (Join-Path $pack[$design] 'Use.cmd'); Colour 0; Start-Sleep 5
 'A picture that is gone'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-function Read-Message {     # what the messages of Windows say now
-    $every, $children = [Windows.Automation.Condition]::TrueCondition, [Windows.Automation.TreeScope]::Children
-    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll($children, $every)) {
-        if ($window.Current.ClassName -eq 'Windows.UI.Core.CoreWindow') { foreach ($one in $window.FindAll([Windows.Automation.TreeScope]::Descendants, $every)) { $one.Current.Name } }
+function Read-Messages {     # what stands in the list of messages of Windows. On the computers of GitHub it is all that is to be seen: they do not want to be disturbed.
+    foreach ($file in Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Notifications\wpndatabase.db*')) {
+        $open = New-Object IO.StreamReader ([IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite, Delete')); try { $open.ReadToEnd() } catch [IO.IOException] { } finally { $open.Dispose() }
     }
 }
+Same 'nothing is said yet' ([bool] ((Read-Messages) -match 'cannot be shown')) $false
 $light = (Get-ItemProperty $desktop).WallPaper -replace 'dark\.jpg$', 'light.jpg'; $away = $light -replace 'light\.jpg$', 'away.jpg'
 Rename-Item -LiteralPath $light -NewName 'away.jpg'; Colour 1
-foreach ($n in 1..12) {
-    Start-Sleep 1; $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $seen = New-Object Drawing.Bitmap $area.Width, $area.Height
-    $on = [Drawing.Graphics]::FromImage($seen); $on.CopyFromScreen(0, 0, 0, 0, $seen.Size); $on.Dispose(); $seen.Save((Join-Path (Resolve-Path $Out) "msg$n.png"))
-    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { "$n $($window.Current.ClassName) | $($window.Current.Name)" }
-}
-Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' -ErrorAction SilentlyContinue | Format-List | Out-String
-Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings' -ErrorAction SilentlyContinue | Out-String
-Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer','HKCU:\SOFTWARE\Policies\Microsoft\Windows\Explorer' -ErrorAction SilentlyContinue | Format-List | Out-String
-"icons: " + (Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object { $_.GetValue('ExecutablePath') + ' ' + $_.GetValue('InitialTooltip') }) -join '; '
-Get-Service WpnService, 'WpnUserService*' | Out-String
-Same 'Windows says so' (Wait-For { (Read-Message) -match 'light.jpg cannot be shown' } 30) $true
+Same 'Windows says so' (Wait-For { (Read-Messages) -match 'The picture light.jpg cannot be shown' } 30) $true
 Same 'and what is shown stays' (Until 'gone' $design 'dark') 'dark'
 Rename-Item -LiteralPath $away -NewName 'light.jpg'; Colour 0; Start-Sleep 2; Colour 1
 Same 'and it changes when the picture is there again' (Until 'gone-back' $design 'light') 'light'
