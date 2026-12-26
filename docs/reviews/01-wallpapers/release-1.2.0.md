@@ -182,3 +182,16 @@ LENS quality: findings
 LENS optimization: clean
 HIGHEST: P1
 OVERALL: needs-attention
+
+- Implemented: finding 1, a folder whose file is held when the disk is full stays on the list, and goes with the next way back, in bd2b5a6 at install/windows.ps1:168; tests/windows.ps1 -> OK
+- Implemented: finding 3, the line of Settings begins with the newest program, so an older one that nobody can read does not stop it, in bd2b5a6 at install/windows.ps1:175; tests/windows.ps1 -> OK
+- Implemented: finding 4, the reader names the first file that is missing, in bd2b5a6 at tools/release.py:304; tests.test_release.Newest -> OK
+- Implemented: finding 5, half a line more in the list is refused on GNOME too, in bd2b5a6 at install/gnome.sh:81; tests/gnome.sh -> OK
+- Implemented: finding 6, the turns are counted in a file, across the helpers, and a line that is never reached is a fault, in bd2b5a6 at tests/gnome.sh:118; tests/gnome.sh, 36 lines killed 50 times -> OK
+- Implemented: finding 7, a run is killed between the turns of a loop too, between the two pictures and between the values of the entry, in bd2b5a6 at tests/windows.ps1:143; tests/windows.ps1 -> OK
+
+## Writer note:
+
+Finding 2 is not taken. A person who saves a picture over ours, by its very name, in the folder with a random name that the program made for itself, replaces our file and knows it. To tell the two apart by their bytes would leave behind each file that a killed run had written in half. `docs/use.md` says now what happens: a file beside them stays, and one that is saved over them goes with them.
+
+This was the last look before 1.2.0. What the completion review of the section still finds goes into the next version.
