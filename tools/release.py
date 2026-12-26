@@ -39,6 +39,10 @@ class Missing(ValueError):
     """A file that a release has to have, by its name."""
 
 
+class Incomplete(drift.Unreachable):
+    """GitHub did answer, and the public release is not whole."""
+
+
 def order(version):
     return tuple(int(n) for n in version.split("."))
 
@@ -219,9 +223,11 @@ def publish(root, tag, folder, hub, commit):
         raise Refused(f"GitHub does not say whether {tag} is public")     # a draft is deleted below, a public release never
     public, drafts = [r for r in there if not r["draft"]], [r for r in there if r["draft"]]
     if public:
-        same(hub, public[0], tag, title, notes, built)
+        # A whole run that is repeated makes the .heic files with other bytes, so the public ones are looked at, and the rest has to be what this commit makes with them.
+        wanted = contents(root, {name: content for name, content in hub.read(public[0])[1] if name.endswith(".heic")})[1]
+        same(hub, public[0], tag, title, notes, {name: content for name, content in wanted.items() if name != NOTES})
         still()
-        return f"{title} is public already, and is what was built: {public[0]['html_url']}"
+        return f"{title} is public already, and is what this commit makes: {public[0]['html_url']}"
     strange = [r["author"]["login"] for r in drafts if r["author"]["login"] != US]
     if strange:
         raise Refused(f"{', '.join(strange)} has a draft of {tag}; look at it and take it away first")
@@ -307,8 +313,10 @@ def newest(repository, tries=4):
         address = sums["url"]
         if ask(address, take="application/octet-stream") != lines:
             raise ValueError
+    except Missing as error:
+        raise Incomplete(f"{address}: {error}") from None
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, Refused) as error:
-        raise drift.Unreachable(f"{address}: a broken answer ({error if isinstance(error, Missing) else type(error).__name__})") from None
+        raise drift.Unreachable(f"{address}: a broken answer ({type(error).__name__})") from None
     home = f"https://github.com/{repository}/releases"
     return {"version": version, "date": date, "address": f"{home}/tag/{tag}", "archive": f"{home}/download/{tag}/impossible-wallpapers-{version}.zip", "size": size, "sums": f"{home}/download/{tag}/{SUMS}"} | ({"packs": held} if held else {})
 
@@ -316,6 +324,9 @@ def newest(repository, tries=4):
 def renew(root, write):
     try:
         want = newest(facts(root)["repository"])
+    except Incomplete as error:
+        print(f"the newest public release is not whole: {error}")
+        return 1
     except drift.Unreachable as error:
         print(f"nobody can say now which release is the newest: {error}")     # in step until GitHub says otherwise
         return 0

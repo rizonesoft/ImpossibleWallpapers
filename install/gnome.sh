@@ -19,7 +19,8 @@ main() {
     first='# Impossible Wallpapers: what was here before, and which folders are ours'
 
     fail() { echo "gnome.sh: $*" >&2; exit 1; }
-    set_() { gsettings set org.gnome.desktop.background "$1" "$2"; }
+    # GNOME says that all is well also when the disk is full and nothing was kept, so it is asked what it has now.
+    set_() { gsettings set org.gnome.desktop.background "$1" "$2" && [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ] || fail 'GNOME did not keep the change. Make room on the disk, then run this again, or run it with --remove.'; }
     kept() { [ -L "$1" ] && [ "$(readlink "$1" | head -n 1)" = "$first" ]; }     # a record of this script
     was() { ! kept "$before" || readlink "$before" | sed -n "s|^$1 ||p"; }
     now() { case $1 in picture-options) echo "$options" ;; picture-uri-dark) echo "$uri_dark" ;; *) echo "$uri" ;; esac; }

@@ -115,7 +115,7 @@ jobs:
           name: release
           path: build/release
       - run: docker build --quiet --build-arg SYSTEM=ubuntu:${{ matrix.system }} --tag gnome --file tests/gnome.Dockerfile tests
-      - run: mkdir -p build/seen && docker run --rm --tmpfs /full:size=8m,mode=1777 --volume "$PWD:/it:ro" --volume "$PWD/build/release:/release:ro" --volume "$PWD/build/seen:/out" gnome bash /it/tests/gnome.sh
+      - run: mkdir -p build/seen && docker run --rm --tmpfs /full:size=8m,mode=1777 --tmpfs /settings:size=1m,mode=1777 --volume "$PWD:/it:ro" --volume "$PWD/build/release:/release:ro" --volume "$PWD/build/seen:/out" gnome bash /it/tests/gnome.sh
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:

@@ -146,6 +146,29 @@ try {
     [void] (Run $silk); $mine = "$place\bird.jpg"; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $mine; [void] (Run $lumen); [void] (Run $lumen '-Remove')
     Same 'and is the one that comes back after the next design' (Now) $mine
 
+    'A wallpaper that is chosen while the program changes its own'
+    [void] (Fresh $usual); $slow = Pack 'slow'; $all_ = Get-Content -LiteralPath $source -Raw
+    $line = '        $next = Get-Picture (Split-Path $now)'
+    Same 'the line is found' $all_.Contains($line) $true
+    Set-Content -LiteralPath $slow -Value $all_.Replace($line, "$line; if (`$next -like '*dark.jpg') { Start-Sleep 4 }") -NoNewline
+    [void] (Run $slow); $one = Watch; Start-Sleep 3
+    Colour 0; Start-Sleep 2; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value "$place\dog.jpg"
+    Same 'ends the program' $one.WaitForExit(20000) $true
+    Same 'and stays' (Now) "$place\dog.jpg"
+    [void] (Run $slow '-Remove')
+
+    'A program that starts while another run is at work'
+    $before = Fresh $usual; [void] (Run $silk); $old = Installed
+    $line = '        $before = Get-Before'
+    Same 'the line is found' $all_.Contains($line) $true
+    Set-Content -LiteralPath $slow -Value $all_.Replace($line, "$line; Start-Sleep 15") -NoNewline
+    $going = Start-Process powershell.exe (Line $slow '-Remove') -PassThru -NoNewWindow
+    Start-Sleep 3; Colour 0; $one = Start-Process powershell.exe (Line $old '-Watch') -PassThru -NoNewWindow
+    Same 'ends before that run does, and changes nothing' "$($one.WaitForExit(9000)) $($going.HasExited) $(Shown)" "True False $light"
+    Same 'that run ends well' $going.WaitForExit(40000) $true
+    Same 'as before' (State) $before
+    Same 'nothing is left' (Gone) $nothing
+
     'A run that is killed, before each line that writes something'
     $text = Get-Content -LiteralPath $source -Raw
     $from, $to = $text.IndexOf('if ($Remove) {'), $text.IndexOf('# Nothing is changed before')

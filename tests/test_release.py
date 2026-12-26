@@ -359,6 +359,23 @@ class Publish(Folder):
         self.assertRaisesRegex(Refused, "came back changed", self.go, hub)
         self.assertEqual(json.dumps(hub.all, default=repr), before)
 
+    def test_a_whole_run_that_is_repeated_makes_other_heic_files(self):
+        def made(root, macs):     # what this commit makes with these .heic files
+            files = {n: c for n, c in self.made[1].items() if n not in ("SHA256SUMS",)} | macs
+            files["SHA256SUMS"] = "".join(f"{digest(files[n])}  {n}\n" for n in sorted(files.keys() - {"notes.md"})).encode()
+            return self.version, files
+        hub, folder = Hub(), self.root / "again"
+        with mock.patch.object(release, "contents", side_effect=made):
+            release.publish(ROOT, self.tag, self.built, hub, HERE)
+            again = made(ROOT, {n: c + b"x" for n, c in self.made[1].items() if n.endswith(".heic")})[1]
+            self.assertNotEqual(again["SHA256SUMS"], self.made[1]["SHA256SUMS"])
+            folder.mkdir()
+            for name, content in again.items():
+                (folder / name).write_bytes(content)
+            self.assertIn("is public already", release.publish(ROOT, self.tag, folder, hub, HERE))
+            hub.all[1]["files"] = [(n, c + b"x" if n.endswith(".zip") else c) for n, c in hub.all[1]["files"]]
+            self.assertRaisesRegex(Refused, "came back changed", release.publish, ROOT, self.tag, folder, hub, HERE)
+
     def test_a_folder_that_is_not_the_build_is_refused(self):
         for name, change in (("SHA256SUMS", bytes.upper), ("notes.md", lambda b: b + b"x"), (f"impossible-wallpapers-{SOME}-{self.version}.zip", lambda b: b[:-1]), ("SHA256SUMS", None), ("extra.zip", lambda b: b"")):
             folder = self.root / "folder"
@@ -478,6 +495,10 @@ class Newest(Folder):
             entry, lines = self.with_packs(*some, version="1.2.0")
             with self.subTest(some=some), hub([[entry]], lines):
                 self.assertRaisesRegex(drift.Unreachable, f"{gone} is missing" if gone else "", release.newest, "rizonesoft/ImpossibleWallpapers")
+        entry, lines = self.with_packs(*[n for n in right if "silk-mac" not in n], version="1.2.0")
+        with hub([[entry]], lines), mock.patch("sys.stdout", io.StringIO()) as said:     # GitHub did answer: that is red, and no file is written
+            self.assertEqual(release.renew(ROOT, False), 1)
+        self.assertRegex(said.getvalue(), "not whole: .*silk-mac-1.2.0.heic is missing")
         entry, lines = self.with_packs(*names[:-1])     # a system is missing for one design: nobody named this release whole
         with hub([[entry]], lines):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
