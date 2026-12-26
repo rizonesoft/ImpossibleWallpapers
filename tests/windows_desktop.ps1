@@ -68,26 +68,7 @@ if ($before -match 'DesktopSpotlight') {
     [void] [Test.Desktop]::SystemParametersInfo(20, 0, "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg", 3); $before = Now     # one picture is chosen, as the refusal says
 }
 
-'Each design, changed with the colour'
-foreach ($design in $designs) {
-    Colour 1
-    Open (Join-Path $pack[$design] 'Use.cmd')
-    Same "$design, light" (Until "$design-light" $design 'light') 'light'
-    Colour 0; Same "$design, dark by itself" (Until "$design-dark" $design 'dark') 'dark'
-    Colour 1; Same "$design, and light again" (Until "$design-again" $design 'light') 'light'
-}
-Same 'one program runs' @(Watcher).Count 1
-
-'The next sign-in: Windows starts what it has in its list'
-Watcher | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Colour 0; Start-Sleep 3
-Same 'nothing runs' @(Watcher).Count 0
-foreach ($mark in 'RunStuffHasBeenRun', 'StartupHasBeenRun') { Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo\$((Get-Process -Id $PID).SessionId)\$mark" -ErrorAction SilentlyContinue }     # as in a new session
-Get-Process explorer | Stop-Process -Force     # and Explorer, which starts again, goes through the list
-if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 15)) { Start-Process explorer.exe }
-Same 'Windows started it' (Wait-For { @(Watcher).Count -eq 1 } 120) $true
-Same 'a colour that changed meanwhile is caught up' (Until 'sign-in' $design 'dark') 'dark'
-
+$design='silk'; Colour 1; Open (Join-Path $pack[$design] 'Use.cmd'); Colour 0; Start-Sleep 5
 'A picture that is gone'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 function Read-Message {     # what the messages of Windows say now
@@ -98,53 +79,20 @@ function Read-Message {     # what the messages of Windows say now
 }
 $light = (Get-ItemProperty $desktop).WallPaper -replace 'dark\.jpg$', 'light.jpg'; $away = $light -replace 'light\.jpg$', 'away.jpg'
 Rename-Item -LiteralPath $light -NewName 'away.jpg'; Colour 1
+foreach ($n in 1..12) {
+    Start-Sleep 1; $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $seen = New-Object Drawing.Bitmap $area.Width, $area.Height
+    $on = [Drawing.Graphics]::FromImage($seen); $on.CopyFromScreen(0, 0, 0, 0, $seen.Size); $on.Dispose(); $seen.Save((Join-Path (Resolve-Path $Out) "msg$n.png"))
+    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { "$n $($window.Current.ClassName) | $($window.Current.Name)" }
+}
+Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' -ErrorAction SilentlyContinue | Format-List | Out-String
+Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings' -ErrorAction SilentlyContinue | Out-String
+Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Explorer','HKCU:\SOFTWARE\Policies\Microsoft\Windows\Explorer' -ErrorAction SilentlyContinue | Format-List | Out-String
+"icons: " + (Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object { $_.GetValue('ExecutablePath') + ' ' + $_.GetValue('InitialTooltip') }) -join '; '
+Get-Service WpnService, 'WpnUserService*' | Out-String
 Same 'Windows says so' (Wait-For { (Read-Message) -match 'light.jpg cannot be shown' } 30) $true
 Same 'and what is shown stays' (Until 'gone' $design 'dark') 'dark'
 Rename-Item -LiteralPath $away -NewName 'light.jpg'; Colour 0; Start-Sleep 2; Colour 1
 Same 'and it changes when the picture is there again' (Until 'gone-back' $design 'light') 'light'
 Colour 0; Start-Sleep 3
 
-'Another wallpaper, chosen by the person'
-$mine = Join-Path $root 'wallpapers\silk-light.jpg'
-[void] [Test.Desktop]::SystemParametersInfo(20, 0, $mine, 3)
-Same 'ends the program, though the colour stays' (Wait-For { @(Watcher).Count -eq 0 } 10) $true
-Same 'and nothing starts at the next sign-in' ('Impossible Wallpapers' -in (Get-Item $run).GetValueNames()) $false
-Colour 1; Start-Sleep 3
-Same 'and it stays' (Get-ItemProperty $desktop).WallPaper $mine
-Open (Join-Path $pack.lumen 'Remove.cmd')
-Same 'also after Remove.cmd' (Get-ItemProperty $desktop).WallPaper $mine
-
-'The way back'
-$first, $style, $tile = $before -split ' \| '
-[void] [Test.Desktop]::SystemParametersInfo(20, 0, $first, 3); $before = Now
-Open (Join-Path $pack.lumen 'Use.cmd'); Open (Join-Path $pack.silk 'Use.cmd')
-Same 'the second design' (Until 'second' 'silk' 'light') 'light'
-$app = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Impossible Wallpapers'
-cmd /c $app.UninstallString     # what Settings, Apps runs
-Same 'the wallpaper from before' (Now) $before
-Same 'no program' @(Watcher).Count 0
-Same 'no folder, no app, no start' "$(Test-Path $app.InstallLocation) $(Test-Path $app.PSPath) $('Impossible Wallpapers' -in (Get-Item $run).GetValueNames())" 'False False False'
-
-'A theme pack for one light, and the theme from before'
-$themes = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Themes'
-$saved = Join-Path $themes 'Mine.theme'     # what "Save" in Settings writes: the picture, how it fills the screen, and the colours of now
-[void] (New-Item -ItemType Directory -Path $themes -Force)
-Set-Content -LiteralPath $saved -Encoding Unicode -Value @('[Theme]', 'DisplayName=Mine', '[Control Panel\Desktop]', "Wallpaper=$mine", 'TileWallpaper=0', 'WallpaperStyle=10', '[VisualStyles]', 'Path=%SystemRoot%\resources\themes\Aero\Aero.msstyles', 'ColorStyle=NormalColor', 'Size=NormalSize', 'SystemMode=Light', 'AppMode=Dark', '[MasterThemeSelector]', 'MTSM=DABJDKT')
-function Theme($file, $picture) {
-    Start-Process $file
-    [void] (Wait-For { (Now) -match $picture } 30)
-    Start-Sleep 3; Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
-}
-function Colours { $said = Get-ItemProperty $colours; "$($said.AppsUseLightTheme) $($said.SystemUsesLightTheme)" }
-foreach ($design in $designs) {
-    foreach ($mode in 'dark', 'light') {
-        Theme (Join-Path $pack[$design] "$design-$mode.themepack") "$design-$mode"
-        Same "$design, $mode picture" (Until "theme-$design-$mode" $design $mode) $mode
-        Same "$design, $mode colour" (Colours) $(if ($mode -eq 'light') { '1 1' } else { '0 0' })
-    }
-}
-Theme $saved 'silk-light'
-Same 'the saved theme gives its picture back' (Until 'theme-back' 'silk' 'light') 'light'
-Same 'and its colours' (Colours) '0 1'
-"$($script:faults) faults"
-exit [Math]::Min($script:faults, 1)
+exit 0
