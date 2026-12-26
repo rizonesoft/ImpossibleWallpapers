@@ -64,7 +64,7 @@ def build(site):
                       for mode, day in (("light", "day"), ("dark", "night")))
         dots = "".join(f'<li style="background:{c}" title="{c}"><span class="sr">{c}</span></li>' for c in p["colours"])
         given = now.get("packs", {}).get(p["id"], {})     # what the newest public release has
-        packs = ('<div class="packs"><span><b>Day and night in one</b> <a href="/docs/use/#how-do-i-change-it-with-the-time-of-day">how it works</a></span>' + "".join(
+        packs = (f'<div class="packs"><span><b>Day and night in one</b> <a href="/docs/use/#how-do-i-change-it-with-the-time-of-day" aria-label="How it works, {escape(p["title"])}">how it works</a></span>' + "".join(
             f'<a href="{escape(given[kind]["address"])}" aria-label="{escape(p["title"])} for {system}, day and night in one file, {given[kind]["size"] / 1e6:.0f} MB">{system} <small>{given[kind]["size"] / 1e6:.0f} MB</small></a>' for kind, system in (("windows", "Windows"), ("mac", "Mac"), ("gnome", "GNOME"))) + "</div>") if given else ""
         cards.append(f'<article class="design" id="{p["id"]}"><div class="two">{two}</div><div><h3>{escape(p["title"])}</h3><p>{escape(p["line"])} {escape(p["about"])}</p><ul class="dots" aria-label="Colours">{dots}</ul><div class="sizes">{rows}</div>{packs}</div></article>')
     count = number(len(pairs))

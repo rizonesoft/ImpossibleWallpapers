@@ -159,8 +159,11 @@ Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] ($old + $new)
 try { [void] (New-Item -ItemType Directory -Path $piece) }     # new, so that nothing in it is of somebody else
 catch { Set-ItemProperty -LiteralPath $own -Name Pieces -Value ([string[]] $old) -Type MultiString; throw }
 try {
+    # The program first. Settings runs whatever is called windows.ps1, so half of it never has that name: it comes under one that every version of this takes away.
+    $whole = Join-Path $piece 'light.jpg'
+    Copy-Item -LiteralPath $PSCommandPath -Destination $whole
+    Move-Item -LiteralPath $whole -Destination $here
     foreach ($mode in 'light', 'dark') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot "$design-$mode.jpg") -Destination (Join-Path $piece "$mode.jpg") }
-    Copy-Item -LiteralPath $PSCommandPath -Destination $here
 }
 catch {
     Remove-Files ($all | ForEach-Object { Join-Path $piece $_ })
