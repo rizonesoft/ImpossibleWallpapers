@@ -263,7 +263,8 @@ export default async function ({browser, engine, address, say, note}) {
     const rows = await page.locator('.packs').count(), where = `${engine}: at ${width}, ${colorScheme}`;
     if (Object.keys(given).length && rows !== ids.filter(i => given[i]).length) say(`${where}, ${rows} designs offer a file that changes with the day`);
     for (const id of ids) {
-      const links = page.locator(`#${id} .packs > a`), count = await links.count();
+      const links = page.locator(`#${id} .packs > a`), count = await links.count(), help = count ? await page.locator(`#${id} .packs span a`).getAttribute('aria-label') : null;
+      if (count && help !== `How it works, ${walls[id].title}`) say(`${where}, the help of ${id} is called "${help}"`);
       if (count && count !== 3) say(`${where}, ${id} offers ${count} systems`);
       for (let n = 0; n < count; n++) {
         const link = links.nth(n), kind = Object.keys(systems)[n];
