@@ -63,9 +63,10 @@ tile() { settings; [ "$1" = 1 ] && far=50 || far=160; if [ "$new" ]; then press 
 sw_vers -productVersion
 for file in "$release"/*-mac-"$version".heic; do same "the mark of $(basename "$file")" "$("$wall" mark "$file")" '2 0 light 0 dark 1'; done
 dark false; apple start; sleep 3; screencapture -x "$out/start.png"; count=0
+ours=$HOME/Pictures/impossible-wallpapers; mkdir "$ours"     # a folder that is there already is not ours, and ends this
 for design in $(python3 -c 'import json, sys; print(*(p["id"] for p in json.load(open(sys.argv[1]))["pairs"]))' "$here/manifest.json"); do
-    cp "$release/impossible-wallpapers-$design-mac-$version.heic" "$HOME/Pictures/$design.heic"; count=$((count + 1))
-    add "$HOME/Pictures/$design.heic"; close "$design"
+    cp "$release/impossible-wallpapers-$design-mac-$version.heic" "$ours/$design.heic"; count=$((count + 1))
+    add "$ours/$design.heic"; close "$design"
     if [ "$(seen "$design-light" "$here/wallpapers/$design-light.jpg" "$here/wallpapers/$design-dark.jpg")" != light ]; then echo "  $design is in the list and not chosen: its tile is pressed"; tile $count; close "$design"; fi
     shows "$design-light" $design light "$design, added in the Settings, in the light appearance"
     dark true; shows "$design-dark" $design dark "$design, in the dark appearance"
@@ -73,6 +74,6 @@ for design in $(python3 -c 'import json, sys; print(*(p["id"] for p in json.load
 done
 apple back
 same 'the wallpaper from before, chosen again, is there as at the start' "$(seen before "$out/start.png" "$here/wallpapers/silk-light.jpg")" light     # the first of the two
-rm "$HOME"/Pictures/*.heic; sleep 2
+rm -r "$HOME/Pictures/impossible-wallpapers"; sleep 2
 same 'and stays when the files are gone' "$(seen gone "$out/start.png" "$here/wallpapers/silk-light.jpg")" light
 echo "$faults faults"; [ "$faults" = 0 ]
