@@ -55,3 +55,14 @@ LENS quality: findings
 LENS optimization: clean
 HIGHEST: P1
 OVERALL: needs-attention
+
+- Implemented: finding 1, each run makes one new folder with a random name, which is written down before it is made, and only the three files it put there are ever deleted, so no name beside them can be taken for ours, in b3ff657 at install/gnome.sh:88; tests/gnome.sh on GNOME 46 and the newest -> OK
+- Implemented: finding 2, the record is a link that holds its own text, so it is there whole or not at all, and an empty file is always of somebody else, in b3ff657 at install/gnome.sh:36; tests/gnome.sh on GNOME 46 and the newest -> OK
+- Implemented: finding 3, ownership by a pattern of names is gone, and files that look like ours outlive three runs and the way back, also inside our own folder, in b3ff657 at install/windows.ps1:35; tests/windows.ps1, 497 checks -> OK
+- Implemented: finding 4, the line that Settings runs does what was left when the program is gone already, and throws nothing away while a picture of ours is there, in b3ff657 at install/windows.ps1:170; tests/windows.ps1, 497 checks -> OK
+- Implemented: finding 5, going back is written down before it begins, so a run that is killed after the picture is shown goes on and gives the kind of the value back, in b3ff657 at install/windows.ps1:100; tests/windows.ps1, 497 checks -> OK
+- Implemented: finding 6, a release from 1.2.0 on has a file of each system for each design, and a name that is neither a pack nor an archive of a design is refused, in b3ff657 at tools/release.py:33; tests.test_release.Newest -> OK
+- Implemented: finding 7, the script says what it looked for and on what it is tried, and claims no minimum that it did not look up, in b3ff657 at install/gnome.sh:51; tests/gnome.sh on GNOME 46 and the newest -> OK
+- Implemented: finding 8, the test writes the picture as Windows does, as plain text, and tries each line with a value of folder names too, in b3ff657 at tests/windows.ps1:68; tests/windows.ps1, 497 checks -> OK
+- Implemented: finding 9, each kill on the way back is followed by the very line that Settings runs, by the archive, or by another design, in b3ff657 at tests/windows.ps1:163; tests/windows.ps1, 497 checks -> OK
+- Implemented: finding 10, files of somebody else are put there before, between and after runs, filled and empty, in b3ff657 at tests/gnome.sh:137; tests/gnome.sh on GNOME 46 and the newest -> OK
