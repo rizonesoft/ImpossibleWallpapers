@@ -302,7 +302,9 @@ The impossible shape of the family's logo, bent from one ribbon of light in an e
 
 ## 9. Pictures that follow the day
 
-> **Started:** 2026-12-26T02:00Z
+> **Started:** 2026-12-26T03:32Z
+
+**Corrected 2026-12-26:** re-planned with `todo-graph.py replan`; the build first began at 2026-12-26T02:00Z; its review chain is kept as `docs/reviews/01-wallpapers/D01-T01-s9-chain1.md`.
 
 A pair is made to change with the time of day, and only GNOME does it by itself. Each system gets the pair in the form it takes.
 

@@ -409,7 +409,7 @@ class Broken(unittest.TestCase):
         there = {p.name: p.read_bytes() for p in (self.root / "build/release").iterdir()}
         self.assertEqual(there, files)
         sums = dict(line.split("  ")[::-1] for line in there["SHA256SUMS"].decode().splitlines())
-        self.assertEqual(sums, {n: cuts.sha256(b).hexdigest() for n, b in there.items() if n.endswith(".zip")})
+        self.assertEqual(sums, {n: cuts.sha256(b).hexdigest() for n, b in there.items() if n.endswith((".zip", ".heic"))})
         release.build(self.root, self.root / "build/again")
         self.assertEqual({p.name: p.read_bytes() for p in (self.root / "build/again").iterdir()}, there)
 
