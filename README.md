@@ -21,7 +21,7 @@
 <!-- /made:badges -->
 
 <!-- made:family -->
-[Impossible OS](https://impossibleos.co/) · [Impossible SDK](https://sdk.impossibleos.co/) · [Impossible Brand](https://brand.impossibleos.co/) · [Impossible Icons](https://icons.impossibleos.co/) · [Impossible Cursors](https://cursors.impossibleos.co/) · [Impossible Sounds](https://sounds.impossibleos.co/) · [Impossible Fonts](https://fonts.impossibleos.co/) · [Impossible Iodine](https://iodine.impossibleos.co/) · [Minesweeper](https://minesweeper.impossibleos.co/) · [Screensavers](https://screensavers.impossibleos.co/)
+[Impossible OS](https://impossibleos.co/) · [Impossible SDK](https://sdk.impossibleos.co/) · [Impossible Brand](https://brand.impossibleos.co/) · [Impossible Icons](https://icons.impossibleos.co/) · [Impossible Cursors](https://cursors.impossibleos.co/) · [Impossible Sounds](https://sounds.impossibleos.co/) · [Impossible Fonts](https://fonts.impossibleos.co/) · [Impossible Iodine](https://iodine.impossibleos.co/) · [Calculator](https://calculator.impossibleos.co/) · [Minesweeper](https://minesweeper.impossibleos.co/) · [Screensavers](https://screensavers.impossibleos.co/)
 <!-- /made:family -->
 
 </div>
@@ -43,7 +43,7 @@
 <!-- /made:counts -->
 
 <!-- made:release -->
-**Newest release:** [1.1.0](https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.1.0/impossible-wallpapers-1.1.0.zip) of 2026-12-26, all originals in one ZIP (26 MB), with [checksums](https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.1.0/SHA256SUMS) ([how to check](docs/use.md#how-do-i-check-a-download)) and [an archive for each design](https://github.com/rizonesoft/ImpossibleWallpapers/releases/tag/v1.1.0). [What changed](CHANGELOG.md)
+**Newest release:** [1.2.0](https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.0/impossible-wallpapers-1.2.0.zip) of 2026-12-26, all originals in one ZIP (26 MB), with [checksums](https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.0/SHA256SUMS) ([how to check](docs/use.md#how-do-i-check-a-download)) and [an archive for each design](https://github.com/rizonesoft/ImpossibleWallpapers/releases/tag/v1.2.0). [What changed](CHANGELOG.md)
 <!-- /made:release -->
 
 <!-- made:designs -->
