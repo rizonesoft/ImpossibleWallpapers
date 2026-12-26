@@ -506,12 +506,13 @@ class Written(Folder):
             return done.returncode, json.loads((self.root / "report").read_text())[0]["state"]
         self.assertEqual(look(), (1, "changed"))
         self.assertEqual(look("--repair")[0], 0)
-        named = subprocess.run([sys.executable, "-B", "tools/common/issue.py", "--repaired", "report"], cwd=self.root, capture_output=True, text=True, check=True).stdout.splitlines()
-        patch = {name: (self.root / name).read_bytes() for name in named}
-        for place, content in zip(both, old):
-            place.write_bytes(content)
-        for name, content in patch.items():
-            (self.root / name).write_bytes(content)
+        git = lambda *words, **how: subprocess.run(["git", *words], cwd=self.root, capture_output=True, check=True, **how).stdout
+        (self.root / "paths").write_bytes(subprocess.run([sys.executable, "-B", "tools/common/issue.py", "--repaired", "report"], cwd=self.root, capture_output=True, check=True).stdout)
+        git("add", "--pathspec-from-file=paths")
+        patch = git("diff", "--cached", "--binary")
+        git("reset", "-q", "--hard")
+        self.assertEqual([p.read_bytes() for p in both], old)
+        git("apply", input=patch)
         self.assertEqual(look(), (0, "in step"))
         self.assertTrue(all(p.read_bytes() != was for p, was in zip(both, right)))
 
