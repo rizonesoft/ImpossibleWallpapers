@@ -32,8 +32,8 @@ function Shown($name, $design) {     # which picture of the design is behind the
     $seen.Save((Join-Path (Resolve-Path $Out) "$name.png")); $one = Small $seen $area.Width $area.Height
     $far = foreach ($mode in 'light', 'dark') {
         $whole = [Drawing.Image]::FromFile((Join-Path $root "wallpapers\$design-$mode.jpg")); $two = Small $whole $area.Width $area.Height; $whole.Dispose()
-        $sum = 0; foreach ($y in 1..12) { foreach ($x in 10..30) { $a, $b = $one.GetPixel($x, $y), $two.GetPixel($x, $y); $sum += [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) } }
-        $sum / (12 * 21 * 3)
+        $apart = foreach ($y in 1..12) { foreach ($x in 10..30) { $a, $b = $one.GetPixel($x, $y), $two.GetPixel($x, $y); [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) } }
+        ($apart | Sort-Object)[126] / 3     # the middle one of 252: a message of the system over a part of the desktop does not count
     }
     if ([Math]::Min($far[0], $far[1]) -ge 12) { "neither $far" } elseif ($far[0] -lt $far[1]) { 'light' } else { 'dark' }
 }

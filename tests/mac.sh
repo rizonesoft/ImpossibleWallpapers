@@ -41,7 +41,7 @@ shows() { for _ in $(seq 15); do sleep 2; screencapture -x "$out/$1.png"; got=$(
 
 sw_vers -productVersion
 for file in "$release"/*-mac-"$version".heic; do same "the mark of $(basename "$file")" "$("$wall" mark "$file")" '2 0 light 0 dark 1'; done
-dark false; before=$("$wall" get)
+dark false; before=$("$wall" get); sleep 4; screencapture -x "$out/start.png"
 for design in lumen silk; do
     cp "$release/impossible-wallpapers-$design-mac-$version.heic" "$HOME/Pictures/$design.heic"
     "$wall" set "$HOME/Pictures/$design.heic"
@@ -53,5 +53,5 @@ for design in lumen silk; do
 done
 "$wall" set "$before"; sleep 4; screencapture -x "$out/before.png"
 same 'the wallpaper from before is chosen again' "$("$wall" get)" "$before"
-same 'and shown' "$("$wall" which "$out/before.png" "$here/wallpapers/silk-light.jpg" "$here/wallpapers/silk-dark.jpg" | cut -d' ' -f1)" neither
+same 'and shown as at the start' "$("$wall" which "$out/before.png" "$out/start.png" "$here/wallpapers/silk-light.jpg")" light     # the first of the two
 echo "$faults faults"; [ "$faults" = 0 ]

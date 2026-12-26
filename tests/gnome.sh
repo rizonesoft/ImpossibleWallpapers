@@ -17,8 +17,8 @@ state() { for k in picture-uri picture-uri-dark picture-options; do key $k; done
 left() { find .local/share/backgrounds .local/share/gnome-background-properties -type f 2>/dev/null | wc -l; }
 shot() { sleep "${2:-4}"; gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "/out/$1.png" >/dev/null; }
 style() { gsettings set org.gnome.desktop.interface color-scheme "$1"; }
-# which of the pictures of a design is behind the desktop: compared at 32 x 18 in the lower half, where no bar and no window is
-is() { python3 - "/out/$1.png" "$2" "$3" <<'P'
+# which of the originals of a design is behind the desktop: compared at 32 x 18 in the lower half, where no bar and no window is
+is() { python3 - "/out/$1.png" /it/wallpapers "$2" <<'P'
 import sys
 from PIL import Image, ImageOps
 shot, folder, design = sys.argv[1:]
@@ -43,9 +43,9 @@ before=$(state)
 
 echo 'One design, by day and by night'
 (cd lumen && sh gnome.sh)
-shot light 6; same 'light in the light style' "$(is light lumen lumen)" light
-style prefer-dark; shot dark; same 'dark in the dark style' "$(is dark lumen lumen)" dark
-style default; shot again; same 'and light again' "$(is again lumen lumen)" light
+shot light 6; same 'light in the light style' "$(is light lumen)" light
+style prefer-dark; shot dark; same 'dark in the dark style' "$(is dark lumen)" dark
+style default; shot again; same 'and light again' "$(is again lumen)" light
 
 echo 'The Settings'
 (WAYLAND_DISPLAY=wayland-0 gnome-control-center background >/tmp/settings.log 2>&1 &)
@@ -71,7 +71,7 @@ pkill -f gnome-control-center || true
 
 echo 'Another design, and back'
 (cd silk && sh gnome.sh)
-shot silk 6; same 'the second is shown' "$(is silk silk silk)" light
+shot silk 6; same 'the second is shown' "$(is silk silk)" light
 (cd silk && sh gnome.sh --remove)
 same 'both backgrounds from before' "$(state)" "$before"
 same 'no file is left' "$(left)" 0
