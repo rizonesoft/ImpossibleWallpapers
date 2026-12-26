@@ -43,11 +43,11 @@ function Get-Before {     # the settings from before, and the picture they lead 
     $there = -not $picture -or (Test-Path -LiteralPath $picture)
     @{ Key = $key; Picture = $picture; There = $there; Shown = $(if ($there) { $picture } else { '' }) }
 }
-function Test-Own {     # is the wallpaper of now ours, or on its way back?
+function Get-Ours {     # the wallpaper of now, when it is one of our pictures
     $now = [string] (Get-Value $desktop 'WallPaper')
-    foreach ($piece in Get-Pieces) { if ($now -in (Join-Path $piece 'light.jpg'), (Join-Path $piece 'dark.jpg')) { return $true } }
-    [bool] ((Get-Value $own 'Back') -and $now -eq (Get-Before).Shown)
+    foreach ($piece in Get-Pieces) { if ($now -in (Join-Path $piece 'light.jpg'), (Join-Path $piece 'dark.jpg')) { return $now } }
 }
+function Test-Own { [bool] (Get-Ours) -or [bool] ((Get-Value $own 'Back') -and [string] (Get-Value $desktop 'WallPaper') -eq (Get-Before).Shown) }     # ours, or on its way back
 function Get-Picture($piece) { Join-Path $piece $(if ((Get-Value $colours 'AppsUseLightTheme') -eq 0) { 'dark.jpg' } else { 'light.jpg' }) }
 function Get-Sum($path) {
     $file = [IO.File]::OpenRead($path)
@@ -67,6 +67,14 @@ function Show-Picture($path, $only) {     # $only: the picture that this one fol
     if (-not [ImpossibleWallpapers.Desktop]::SystemParametersInfo(20, 0, $path, 3)) { throw "Windows did not take $path" }
 }
 
+function Show-Word($text) {     # one message of Windows. The icon beside the clock stays until it is taken away.
+    if (-not $real) { Set-ItemProperty -LiteralPath $own -Name Said -Value (1 + (Get-Value $own 'Said')) -Type DWord; return }
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $icon = New-Object Windows.Forms.NotifyIcon -Property @{ Icon = [Drawing.SystemIcons]::Information; Text = $title; Visible = $true }
+    $icon.ShowBalloonTip(10000, $title, $text, 'Info')
+    $icon
+}
+
 function Stop-Watch {     # and keeps its place: one that is still starting finds it taken and ends. It is free again with Open-Watch, or when this program ends.
     $stop = New-Object Threading.EventWaitHandle($true, 'ManualReset', "Local\$name")     # made here when there is none, so that one that is only starting finds it
     [void] $stop.Set()
@@ -82,18 +90,26 @@ if ($Watch) {
     try { if (-not $mutex.WaitOne(0)) { exit } } catch [Threading.AbandonedMutexException] { }
     $stop = New-Object Threading.EventWaitHandle($false, 'ManualReset', "Local\$name")
     $keys = @($colours, $desktop | ForEach-Object { @{ Key = Get-Item -LiteralPath $_; Changed = New-Object Threading.AutoResetEvent($true) } })
+    $said, $icon = $false, $null
     while ($true) {
         foreach ($one in $keys) {     # asked again before the look, so that no change falls between the two
             if ($one.Changed.WaitOne(0) -and [ImpossibleWallpapers.Registry]::RegNotifyChangeKeyValue($one.Key.Handle, $false, 4, $one.Changed.SafeWaitHandle, $true)) { throw 'Windows does not tell when the colour or the wallpaper changes.' }
         }
-        if (-not (Test-Own)) { Remove-ItemProperty -LiteralPath $start -Name $title -ErrorAction SilentlyContinue; break }
-        $now = Get-Value $desktop 'WallPaper'
+        $now = Get-Ours     # read once: what follows from it is only done while it is still there
+        if (-not $now) { Remove-ItemProperty -LiteralPath $start -Name $title -ErrorAction SilentlyContinue; break }
         $next = Get-Picture (Split-Path $now)
-        if ($next -ne $now -and (Test-Path -LiteralPath $next)) { try { Show-Picture $next $now } catch { } }     # one that is gone or held changes nothing: what is shown stays, and the next change is tried again
+        $right = $next -eq $now
+        if (-not $right -and (Test-Path -LiteralPath $next)) { try { Show-Picture $next $now; $right = $true } catch { } }     # one that is gone or held changes nothing: what is shown stays, and the next change is tried again
+        if ($right) { if ($icon) { $icon.Dispose() }; $said, $icon = $false, $null }
+        elseif (-not $said) {     # said once, until it goes well again
+            $said = $true
+            try { $icon = Show-Word "The picture $(Split-Path $next -Leaf) cannot be shown, so the one you see stays. Unpack the design again and open Use.cmd, or open Remove.cmd." } catch { }
+        }
         $told = [Threading.WaitHandle]::WaitAny(@($stop, $keys[0].Changed, $keys[1].Changed))
         if ($told -eq 0) { break }
         [void] $keys[$told - 1].Changed.Set()     # taken by the wait, and needed above
     }
+    if ($icon) { $icon.Dispose() }
     $mutex.ReleaseMutex()
     exit
 }

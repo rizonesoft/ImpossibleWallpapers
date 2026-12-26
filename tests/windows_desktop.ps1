@@ -88,6 +88,22 @@ if (-not (Wait-For { Get-Process explorer -ErrorAction SilentlyContinue } 15)) {
 Same 'Windows started it' (Wait-For { @(Watcher).Count -eq 1 } 120) $true
 Same 'a colour that changed meanwhile is caught up' (Until 'sign-in' $design 'dark') 'dark'
 
+'A picture that is gone'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Read-Message {     # what the messages of Windows say now
+    $every, $children = [Windows.Automation.Condition]::TrueCondition, [Windows.Automation.TreeScope]::Children
+    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll($children, $every)) {
+        if ($window.Current.ClassName -eq 'Windows.UI.Core.CoreWindow') { foreach ($one in $window.FindAll([Windows.Automation.TreeScope]::Descendants, $every)) { $one.Current.Name } }
+    }
+}
+$light = (Get-ItemProperty $desktop).WallPaper -replace 'dark\.jpg$', 'light.jpg'; $away = $light -replace 'light\.jpg$', 'away.jpg'
+Rename-Item -LiteralPath $light -NewName 'away.jpg'; Colour 1
+Same 'Windows says so' (Wait-For { (Read-Message) -match 'light.jpg cannot be shown' } 30) $true
+Same 'and what is shown stays' (Until 'gone' $design 'dark') 'dark'
+Rename-Item -LiteralPath $away -NewName 'light.jpg'; Colour 0; Start-Sleep 2; Colour 1
+Same 'and it changes when the picture is there again' (Until 'gone-back' $design 'light') 'light'
+Colour 0; Start-Sleep 3
+
 'Another wallpaper, chosen by the person'
 $mine = Join-Path $root 'wallpapers\silk-light.jpg'
 [void] [Test.Desktop]::SystemParametersInfo(20, 0, $mine, 3)

@@ -8,6 +8,8 @@
 # its own with a name nobody has, and only what it put there is ever taken away. "before" holds the settings from before and the names of
 # those folders. It is written first and goes last, so a run that breaks off, or a full disk, is put right by the next one. It is a link
 # that leads nowhere, because a link is there with all it says, or not at all: read it with "readlink before".
+# GNOME keeps each of the three settings by itself. So the room for one more write is taken first, as a copy of its settings: when the disk
+# is full on the way, the copy goes and the settings from before are written there.
 set -eu
 main() {
     data=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -15,12 +17,28 @@ main() {
     lists=$data/gnome-background-properties
     before=$folder/before
     keys='picture-options picture-uri-dark picture-uri'
+    store=${XDG_CONFIG_HOME:-$HOME/.config}/dconf/user
+    spare=$store.impossible-wallpapers
     here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
     first='# Impossible Wallpapers: what was here before, and which folders are ours'
 
     fail() { echo "gnome.sh: $*" >&2; exit 1; }
     # GNOME says that all is well also when the disk is full and nothing was kept, so it is asked what it has now.
-    set_() { gsettings set org.gnome.desktop.background "$1" "$2" && [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ] || fail 'GNOME did not keep the change. Make room on the disk, then run this again, or run it with --remove.'; }
+    has() { [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ]; }
+    put() { has "$1" "$2" || { gsettings set org.gnome.desktop.background "$1" "$2" && has "$1" "$2"; }; }
+    change() {      # <what says the new value of a key> <the keys in order>: all of them, or none
+        [ ! -f "$store" ] || cp "$store" "$spare" || return 1
+        done_=
+        for key in $2; do
+            if put "$key" "$("$1" "$key")"; then done_="$key $done_"; continue; fi
+            rm -f "$spare"
+            for back in $key $done_; do put "$back" "$(now "$back")" || true; done
+            return 1
+        done
+        rm -f "$spare"
+    }
+    same() { has picture-uri "$uri" && has picture-uri-dark "$uri_dark" && has picture-options "$options"; }
+    lost='GNOME did not keep the change. Make room on the disk, then run this again, or run it with --remove.'
     kept() { [ -L "$1" ] && [ "$(readlink "$1" | head -n 1)" = "$first" ]; }     # a record of this script
     was() { ! kept "$before" || readlink "$before" | sed -n "s|^$1 ||p"; }
     now() { case $1 in picture-options) echo "$options" ;; picture-uri-dark) echo "$uri_dark" ;; *) echo "$uri" ;; esac; }
@@ -45,6 +63,7 @@ main() {
         for one in $(was piece); do case $at in "'file://$folder/$one/light.jpg'" | "'file://$folder/$one/dark.jpg'") return 0 ;; esac; done
         return 1
     }
+    back() { if ours "$1"; then was "$1"; else now "$1"; fi; }
     clear_() {
         for one in "$@"; do
             rm -f "$lists/impossible-wallpapers-$one.xml" "$folder/$one/light.jpg" "$folder/$one/dark.jpg"
@@ -57,13 +76,12 @@ main() {
     uri=$(gsettings get org.gnome.desktop.background picture-uri) && options=$(gsettings get org.gnome.desktop.background picture-options) && [ -n "$uri" ] && [ -n "$options" ] || fail 'GNOME does not say which background is there now, so nothing was changed. Run this again.'
     case $folder in *[!A-Za-z0-9/._-]*) fail "the path $folder has a character that a list of GNOME cannot hold as it is." ;; esac
 
+    rm -f "$spare"      # of a run that was killed
     if [ "${1:-}" = --remove ]; then
         ! kept "$before.new" || rm "$before.new"
         said='Nothing of Impossible Wallpapers is here.'
         if kept "$before"; then
-            for key in $keys; do      # the light picture last: it says whose the way to fill the screen is
-                if ours "$key"; then set_ "$key" "$(was "$key")"; fi
-            done
+            change back "$keys" || fail "$lost"      # the light picture last: it says whose the way to fill the screen is
             # shellcheck disable=SC2046
             clear_ $(was piece)
             rm "$before"
@@ -122,9 +140,11 @@ main() {
   </wallpaper>
 </wallpapers>
 XML
-    set_ picture-uri "'file://$light'"      # all are whole now
-    set_ picture-uri-dark "'file://$dark'"
-    set_ picture-options "'zoom'"
+    new() { case $1 in picture-options) echo "'zoom'" ;; picture-uri-dark) echo "'file://$dark'" ;; *) echo "'file://$light'" ;; esac; }
+    if ! change new 'picture-uri picture-uri-dark picture-options'; then      # all pictures are whole now
+        ! same || give_up
+        fail "$lost"
+    fi
     # shellcheck disable=SC2086
     clear_ $old
     keep "$piece" || true      # the longer one is as right
