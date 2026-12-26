@@ -84,6 +84,11 @@ echo 'And back'
 (cd silk && sh gnome.sh --remove)
 same 'both backgrounds from before' "$(state)" "$before"
 same 'no file is left' "$(left)" 0
+touch '/home/person/my light.jpg' '/home/person/my dark.jpg'
+(cd silk && sh gnome.sh >/dev/null); same 'nothing is said about pictures that are there' "$(cd silk && sh gnome.sh --remove)" 'Impossible Wallpapers is gone from here.'
+rm '/home/person/my light.jpg'
+(cd silk && sh gnome.sh >/dev/null); same 'and one that is gone is named' "$(cd silk && sh gnome.sh --remove | grep -c 'was /home/person/my light.jpg, and that file is gone')" 1
+rm '/home/person/my dark.jpg'
 (cd silk && sh gnome.sh --remove); same 'removed twice' "$(state)" "$before"
 gsettings reset-recursively org.gnome.desktop.background; plain=$(state)
 (cd lumen && sh gnome.sh >/dev/null && sh gnome.sh --remove >/dev/null); same 'the background of the system' "$(state)" "$plain"

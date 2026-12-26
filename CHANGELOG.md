@@ -4,9 +4,10 @@ A picture that is replaced, added or taken away gets a line here. Each version i
 
 ## 1.2.1 (2026-12-26)
 
-A repair for Windows. No picture changed, and the files for Mac and GNOME work as before.
+A repair for Windows. No picture changed, and the files for Mac work as before.
 
-- **Windows 11:** 1.2.0 copied its own program straight to its final name. When Windows was switched off in the middle of a change to another design, half a program was left, and "Uninstall" in Settings said that all was well and did nothing. The program is now there whole or not at all. If this happened to you, open `Remove.cmd` in the folder of any ZIP.
+- **Windows 11:** 1.2.0 copied its own program straight to its final name. When Windows was switched off in the middle of a change to another design, half a program was left, and "Uninstall" in Settings said that all was well and did nothing. The program is now there whole or not at all. If this happened to you, open `Remove.cmd` in the folder of any ZIP. And when one of its two pictures is gone or held by another program, what is shown stays.
+- **GNOME:** `--remove` says so when the file of your old background is gone.
 - **Mac:** the guide says where to press on macOS 15 and on macOS 26, and each release is tried in exactly that way.
 
 [How do I use them?](https://wallpapers.impossibleos.co/docs/use/#how-do-i-change-it-with-the-time-of-day)

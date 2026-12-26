@@ -689,11 +689,20 @@ class Opened(Folder):
         clean = lambda zip_, to: [sys.executable, "-c", "import os, sys, zipfile; assert 'PSModulePath' not in os.environ; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", zip_, to]
         with mock.patch.dict(os.environ, PSModulePath="C:/Program Files/PowerShell/7/Modules"):     # as a step of GitHub on Windows has it
             self.assertIn("all right", open_release.look(self.root / "out", clean))
+        sums = self.root / "out/SHA256SUMS"
+        whole, design = sums.read_bytes(), {p: p.read_bytes() for p in (self.root / "out").glob(f"*-{SOME}-*")}
+        self.assertEqual(len(design), 4)
+        for path in design:     # a whole design is forgotten, and the checksums are right for what is left
+            path.unlink()
+        sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("impossible-*"))))
+        self.assertRaisesRegex(AssertionError, "these are not the archives of this version", open_release.look, self.root / "out", way)
+        for path, content in design.items():
+            path.write_bytes(content)
+        sums.write_bytes(whole)
         one = next((self.root / "out").glob(f"*-{SOME}-[0-9]*.zip"))
         with zipfile.ZipFile(one, "a") as more:
             more.writestr("other.jpg", b"other")
         self.assertRaisesRegex(AssertionError, "has another digest", open_release.look, self.root / "out", way)
-        sums = self.root / "out/SHA256SUMS"
         sums.write_text("".join(f"{digest(p.read_bytes())}  {p.name}\n" for p in sorted((self.root / "out").glob("impossible-*"))))
         self.assertRaisesRegex(AssertionError, "does not hold what the manifest says: .*other.jpg", open_release.look, self.root / "out", way)
         plain = one.read_bytes()

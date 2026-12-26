@@ -67,6 +67,11 @@ main() {
             clear_ $(was piece)
             rm "$before"
             said='Impossible Wallpapers is gone from here.'
+            # What was there before is told by its name, so it is only there when its file still is.
+            for key in picture-uri picture-uri-dark; do
+                at=$(gsettings get org.gnome.desktop.background "$key" | sed -n "s|^'file://\(/[^%]*\)'$|\1|p")
+                [ -z "$at" ] || [ -f "$at" ] || said="$said The background from before was $at, and that file is gone. Choose another one in Settings, Appearance."
+            done
         fi
         rmdir "$folder" 2>/dev/null || true      # a file of somebody else keeps it
         echo "$said"

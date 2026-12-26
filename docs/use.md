@@ -55,7 +55,7 @@ Take the file for your system: it stands beside each design on [the website](htt
 1. Right-click the ZIP, choose "Extract All", and open the folder that it makes.
 2. Open `Use.cmd` with a double click. Windows may ask once whether to run a file from the internet.
 
-A window says which design is your wallpaper. From now on the picture changes when you choose Light or Dark in Settings, Personalization, Colors, or when a program does that for you. Windows itself has no clock for it.
+A window says which design is your wallpaper. From now on the picture changes when you choose Light or Dark in Settings, Personalization, Colors, or when a program does that for you. Windows itself has no clock for it. [Auto Dark Mode](https://github.com/AutoDarkMode/Windows-Auto-Night-Mode), a free program of somebody else, is one.
 
 **To another design:** do the same with its ZIP. **Back:** open `Remove.cmd`, or go to Settings, Apps, Installed apps, "Impossible Wallpapers", Uninstall, which works without the ZIP too. The wallpaper you had before comes back, and nothing stays.
 
@@ -64,6 +64,7 @@ What it does: it keeps the two pictures and itself in a folder of its own in `%L
 - **"Your background is a slide show, Spotlight or a picture for each screen":** those are more than one file, so they could not come back. Choose one picture in Settings, Personalization, Background first.
 - **"Unpack the whole archive":** it was opened inside the ZIP, or a file is missing or damaged. Extract it again.
 - **It stopped half way:** open `Use.cmd` again, or `Remove.cmd`. Both end well.
+- **It stays light, or stays dark:** one of its two pictures is gone or held by another program. What is shown stays. Open `Use.cmd` again.
 - **You would rather type:** `powershell -ExecutionPolicy Bypass -File windows.ps1`, and `-Remove` at its end to go back.
 
 **Only one light:** open `...-light.themepack` or `...-dark.themepack` in the same folder. It is an ordinary theme of Windows and also sets the colour. Save your own theme first, in Settings, Personalization, Themes, "Save", and choose it there again to go back.

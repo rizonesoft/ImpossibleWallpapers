@@ -107,6 +107,19 @@ try {
     Same 'as before' (State) $before
     Same 'nothing is left' (Gone) $nothing
 
+    'A picture that is gone when the colour changes'
+    Colour 1; [void] (Run $silk); $day = Now; $night = $day -replace 'light\.jpg$', 'dark.jpg'
+    Rename-Item -LiteralPath $night -NewName 'away.jpg'
+    $one = Watch
+    Start-Sleep 2; Colour 0; Start-Sleep 4
+    Same 'what is shown stays, and the program too' "$((Now) -eq $day) $($one.HasExited)" 'True False'
+    Rename-Item -LiteralPath (Join-Path (Split-Path $day) 'away.jpg') -NewName 'dark.jpg'
+    Colour 1; Start-Sleep 1; Colour 0; Until 'and it changes when the picture is there again' { (Shown) -eq $dark }
+    Remove-Item -LiteralPath $day; Colour 1; Start-Sleep 3
+    [void] (Run $silk); Same 'the archive makes it whole' (Test-Path -LiteralPath (Now)) $true
+    [void] (Run $silk '-Remove'); Same 'and all is as before' "$(State) $(Gone)" "$before $nothing"
+    Colour 1
+
     'A program that is only starting when it is ended'
     foreach ($wait in 0, 300, 600, 900, 1200) {
         [void] (Run $silk)

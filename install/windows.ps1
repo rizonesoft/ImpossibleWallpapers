@@ -83,7 +83,8 @@ if ($Watch) {
         }
         if (-not (Test-Own)) { Remove-ItemProperty -LiteralPath $start -Name $title -ErrorAction SilentlyContinue; break }
         $now = Get-Value $desktop 'WallPaper'
-        if ((Get-Picture (Split-Path $now)) -ne $now) { Show-Picture (Get-Picture (Split-Path $now)) }
+        $next = Get-Picture (Split-Path $now)
+        if ($next -ne $now -and (Test-Path -LiteralPath $next)) { try { Show-Picture $next } catch { } }     # one that is gone or held changes nothing: what is shown stays, and the next change is tried again
         $told = [Threading.WaitHandle]::WaitAny(@($stop, $keys[0].Changed, $keys[1].Changed))
         if ($told -eq 0) { break }
         [void] $keys[$told - 1].Changed.Set()     # taken by the wait, and needed above
