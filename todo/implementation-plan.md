@@ -41,12 +41,12 @@ Sections: 7 | Checklist items: 40
 
 ### Phase 3: Every system and every design its page
 
-Sections: 2 | Checklist items: 13
+Sections: 2 | Checklist items: 14
 
 | Status | Reference   | Deliverable                      | Needs | Items |
 | ------ | ----------- | -------------------------------- | ----- | ----- |
 | [ ]    | D01 T01 §9  | Pictures that follow the day     | none  | 6     |
-| [ ]    | D01 T01 §10 | Page of its own for every design | none  | 7     |
+| [ ]    | D01 T01 §10 | Page of its own for every design | none  | 8     |
 
 ### Phase 99: Manual, operator only
 
@@ -58,4 +58,4 @@ Sections: 1 | Checklist items: 2
 
 Progress: 8/15 verified sections, 1 ready to run now.
 
-Checklist: 64/94 items completed (includes Commit items).
+Checklist: 64/95 items completed (includes Commit items).

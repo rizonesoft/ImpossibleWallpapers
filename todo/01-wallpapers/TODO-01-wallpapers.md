@@ -358,6 +358,7 @@ A design needs an address that can be shared and found, with its own title, pict
 - [ ] Let the keys left and right go to the neighbouring design. Done when: the browser check goes round once and Back returns step by step. Cheaper substitute: the mouse alone.
 - [ ] Lead the old addresses `/#<design>` and `/#try-<design>` on. Done when: both still open the design in the browser check. Cheaper substitute: dead addresses.
 - [ ] Draw a clock on the phone of the page of a design with tall pictures, on a press of one button, in the place that `tools/views.py` measures in the colour that it measures there, `#FFFFFF` or `#1B1B1B`, and on each of its three phones. Done when: the browser check finds the clock inside that place and in the measured colour on all three, by day and by night. Cheaper substitute: a sentence that says where the clock stands.
+- [ ] Let a person on GNOME use a pack and take it away without typing: two files of the ZIP that `Files` runs with "Run as a Program". Done when: `tests/gnome.sh` starts both from `Files` on GNOME 46 and on the newest, the design is there and both backgrounds from before come back, and `docs/use.md` says where to press. Cheaper substitute: the two commands of today.
 - [ ] Commit: `site: every design has its page`
 
 **Test checkpoint:** `node tools/common/browser/check.mjs build/site --all` exits 0 and fails when a design loses its page.
