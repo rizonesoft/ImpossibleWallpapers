@@ -120,3 +120,17 @@ LENS quality: findings
 LENS optimization: clean
 HIGHEST: P1
 OVERALL: needs-attention
+
+- Implemented: finding 1, the three settings are read once at the start, nothing goes on without all of them, and a record is kept only when it was put together whole, in d1038a2 at install/gnome.sh:54; tests/gnome.sh on GNOME 46 -> OK
+- Implemented: finding 2, the line of Settings ends a removal only when it is written down that nothing but the program was left, and a folder that is gone for another reason keeps the record for the archive, in d1038a2 at install/windows.ps1:177; tests/windows.ps1 -> OK
+- Implemented: finding 3, a name that is there already is not taken, and one whose folder could not be made is struck out again, in d1038a2 at install/windows.ps1:154; tests/windows.ps1 -> OK
+- Implemented: finding 4, the line of Settings runs the program in whichever folder of ours still has one, so a held older one ends the removal later, in d1038a2 at install/windows.ps1:176; tests/windows.ps1 -> OK
+- Implemented: finding 5, a file of the person in our folder no longer keeps that line from its end, in d1038a2 at tests/windows.ps1:261; tests/windows.ps1 -> OK
+- Implemented: finding 7, a list with more than two lines is refused on GNOME too, in d1038a2 at install/gnome.sh:81; tests/gnome.sh on GNOME 46 -> OK
+- Implemented: finding 8, Chromium and Firefox have to make the download again, and WebKit, which makes none of an answer that a test gives, has to have the whole answer of that very address, in d1038a2 at tools/browser/product.mjs:193; product.mjs in Chromium -> OK
+- Implemented: finding 9, the kills begin at the first helper, inside the record and between its link and its name, and GNOME is silent at each question and each order once, in d1038a2 at tests/gnome.sh:126; tests/gnome.sh on GNOME 46 -> OK
+- Implemented: finding 10, an old program that is held is tried across the next design, the refusal of Settings and its end, in d1038a2 at tests/windows.ps1:253; tests/windows.ps1 -> OK
+
+## Writer note:
+
+Finding 6 is not real where it is reported. `tools/release.py --publish` knows the designs of its commit and refuses, by name, a release that lacks a file of one of them, before anything is public (`same()`, tried in tests.test_release.Publish). The reader of the newest release has only the answer of GitHub: the list in `SHA256SUMS` is what was published, and the manifest beside it may already have a design that the release never had. To compare the two would refuse each release from the day a design is added.
