@@ -53,3 +53,8 @@ LENS quality: findings
 LENS optimization: clean  
 HIGHEST: P2  
 OVERALL: needs-attention
+
+- Filed: Impossible Icons 1798248768297701-378148 (findings 1, 2 and 4) because `tools/common` is its kit, and the copy here stays equal to it
+- Implemented: finding 3, the test puts the repair into the index alone and asks repairs.py before it commits, in 7c8c406 at tests/test_views.py:516; it fails when repairs.py refuses one of the two files, tests.test_views.Written.test_the_patch_of_a_repair_carries_both_files -> OK
+
+The findings touch no file that is in the archives, so v1.1.0 is f5bebf7, the reviewed commit.
