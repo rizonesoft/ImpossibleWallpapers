@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="identity/banner-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="identity/banner-light.png">
-  <img alt="Impossible Wallpapers: five designs, each made twice: one for the day and one for the night. Below it a strip of the pictures." src="identity/banner-light.png" width="100%">
+  <img alt="Impossible Wallpapers: every design made twice: one for the day and one for the night. Below it a strip of the pictures." src="identity/banner-light.png" width="100%">
 </picture>
 
 # Impossible Wallpapers
@@ -33,7 +33,7 @@
 <a href="https://wallpapers.impossibleos.co/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/site-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/site-light.png">
-  <img alt="The website: a desktop with icons and a window, half of it by day and half by night, and the five designs below it." src="docs/images/site-light.png" width="100%">
+  <img alt="The website: a desktop with icons and a window, half of it by day and half by night, and all designs below it." src="docs/images/site-light.png" width="100%">
 </picture></a>
 
 ## Which designs are there?
