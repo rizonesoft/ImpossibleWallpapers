@@ -107,6 +107,19 @@ try {
     Same 'as before' (State) $before
     Same 'nothing is left' (Gone) $nothing
 
+    'A picture that is gone when the colour changes'
+    Colour 1; [void] (Run $silk); $day = Now; $night = $day -replace 'light\.jpg$', 'dark.jpg'
+    Rename-Item -LiteralPath $night -NewName 'away.jpg'
+    $one = Watch
+    Start-Sleep 2; Colour 0; Start-Sleep 4
+    Same 'what is shown stays, and the program too' "$((Now) -eq $day) $($one.HasExited)" 'True False'
+    Rename-Item -LiteralPath (Join-Path (Split-Path $day) 'away.jpg') -NewName 'dark.jpg'
+    Colour 1; Start-Sleep 1; Colour 0; Until 'and it changes when the picture is there again' { (Shown) -eq $dark }
+    Remove-Item -LiteralPath $day; Colour 1; Start-Sleep 3
+    [void] (Run $silk); Same 'the archive makes it whole' (Test-Path -LiteralPath (Now)) $true
+    [void] (Run $silk '-Remove'); Same 'and all is as before' "$(State) $(Gone)" "$before $nothing"
+    Colour 1
+
     'A program that is only starting when it is ended'
     foreach ($wait in 0, 300, 600, 900, 1200) {
         [void] (Run $silk)
@@ -132,6 +145,28 @@ try {
     Same 'nothing is left' (Gone) $nothing
     [void] (Run $silk); $mine = "$place\bird.jpg"; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $mine; [void] (Run $lumen); [void] (Run $lumen '-Remove')
     Same 'and is the one that comes back after the next design' (Now) $mine
+
+    'A wallpaper that is chosen while the program changes its own'
+    [void] (Fresh $usual); $slow = Pack 'slow'; $all_ = Get-Content -LiteralPath $source -Raw
+    $line = '        $next = Get-Picture (Split-Path $now)'
+    Same 'the line is found' $all_.Contains($line) $true
+    Set-Content -LiteralPath $slow -Value $all_.Replace($line, "$line; if (`$next -like '*dark.jpg') { Start-Sleep 4 }") -NoNewline
+    [void] (Run $slow); $one = Watch; Start-Sleep 3
+    Colour 0; Start-Sleep 2; Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value "$place\dog.jpg"
+    Same 'ends the program' $one.WaitForExit(20000) $true
+    Same 'and stays' (Now) "$place\dog.jpg"
+    [void] (Run $slow '-Remove')
+
+    'A program that starts while another run is at work'
+    $before = Fresh $usual; [void] (Run $silk); $old = Installed
+    $line = '        $before = Get-Before'
+    Same 'the line is found' $all_.Contains($line) $true
+    Set-Content -LiteralPath $slow -Value $all_.Replace($line, "$line; Start-Sleep 5") -NoNewline
+    $going = Start-Process powershell.exe (Line $slow '-Remove') -PassThru -NoNewWindow
+    Start-Sleep 3; Colour 0; $one = Start-Process powershell.exe (Line $old '-Watch') -PassThru -NoNewWindow
+    Same 'ends by itself' "$($one.WaitForExit(30000)) $($going.WaitForExit(30000))" 'True True'
+    Same 'as before' (State) $before
+    Same 'nothing is left' (Gone) $nothing
 
     'A run that is killed, before each line that writes something'
     $text = Get-Content -LiteralPath $source -Raw

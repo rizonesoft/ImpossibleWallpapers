@@ -30,6 +30,7 @@ best = min(how, key=how.get)
 print(best if how[best] < 8 else f"neither {how}")
 P
 }
+mkdir -p /home/person/.config; ln -s /settings /home/person/.config/dconf     # a small disk of its own for the settings of GNOME
 version=$(python3 -c 'import json; print(json.load(open("/it/family.json"))["version"])')
 gnome-shell --version
 designs=$(python3 -c 'import json; print(*(p["id"] for p in json.load(open("/it/manifest.json"))["pairs"]))')
@@ -50,10 +51,13 @@ style prefer-dark; shot dark; same 'dark in the dark style' "$(is dark lumen)" d
 style default; shot again; same 'and light again' "$(is again lumen)" light
 
 echo 'The Settings'
+settings() {     # <design>: is it in the list of the Settings by its name?
+title=$(python3 -c 'import json, sys; print(*(p["title"] for p in json.load(open("/it/manifest.json"))["pairs"] if p["id"] == sys.argv[1]))' "$1")
 (WAYLAND_DISPLAY=wayland-0 gnome-control-center background >/tmp/settings.log 2>&1 &)
 listed=
 for _ in $(seq 40); do
-    listed=$(python3 - <<'P'
+    listed=$(python3 - "$title" <<'P'
+import sys
 import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
@@ -63,13 +67,17 @@ def names(at):
         if below := at.get_child_at_index(n):
             yield from names(below)
 top = Atspi.get_desktop(0)
-print("yes" if any(name == "Lumen" for n in range(top.get_child_count()) if (app := top.get_child_at_index(n)) for name in names(app)) else "no")
+print("yes" if any(name == sys.argv[1] for n in range(top.get_child_count()) if (app := top.get_child_at_index(n)) for name in names(app)) else "no")
 P
     ) || true
     [ "$listed" = yes ] && break; sleep 2
 done
-shot settings 2; same 'they list Lumen by its name' "$listed" yes
+[ "$1" != lumen ] || shot settings 2
+same "they list $title by its name" "$listed" yes
 pkill -f gnome-control-center || true
+while pgrep -f gnome-control-center >/dev/null; do sleep 0.2; done
+}
+settings lumen
 
 echo 'Every other design'
 for design in $designs; do
@@ -77,13 +85,18 @@ for design in $designs; do
     (cd "$design" && sh gnome.sh >/dev/null)
     shot "$design-light" 3; same "$design, light" "$(is "$design-light" "$design")" light
     style prefer-dark; shot "$design-dark" 3; same "$design, dark" "$(is "$design-dark" "$design")" dark
-    style default
+    style default; settings "$design"
 done
 
 echo 'And back'
 (cd silk && sh gnome.sh --remove)
 same 'both backgrounds from before' "$(state)" "$before"
 same 'no file is left' "$(left)" 0
+touch '/home/person/my light.jpg' '/home/person/my dark.jpg'
+(cd silk && sh gnome.sh >/dev/null); same 'nothing is said about pictures that are there' "$(cd silk && sh gnome.sh --remove)" 'Impossible Wallpapers is gone from here.'
+rm '/home/person/my light.jpg'
+(cd silk && sh gnome.sh >/dev/null); same 'and one that is gone is named' "$(cd silk && sh gnome.sh --remove | grep -c 'was /home/person/my light.jpg, and that file is gone')" 1
+rm '/home/person/my dark.jpg'
 (cd silk && sh gnome.sh --remove); same 'removed twice' "$(state)" "$before"
 gsettings reset-recursively org.gnome.desktop.background; plain=$(state)
 (cd lumen && sh gnome.sh >/dev/null && sh gnome.sh --remove >/dev/null); same 'the background of the system' "$(state)" "$plain"
@@ -132,7 +145,7 @@ n=$(($(cat /tmp/asked) + 1)); echo $n >/tmp/asked
 exec /usr/bin/gsettings "$@"
 F
 chmod +x fake/gsettings; failed=0
-for first in none lumen; do for what in '' --remove; do for turn in 1 2 3 4 5 6; do
+for first in none lumen; do for what in '' --remove; do for turn in 1 2 3 4 5 6 7 8 9; do
     mine; [ $first = none ] || (cd lumen && sh gnome.sh >/dev/null)
     [ -z "$what" ] || (cd silk && sh gnome.sh >/dev/null)
     echo 0 >/tmp/asked; code=0; (cd silk && FAILS=$turn PATH=$HOME/fake:$PATH sh gnome.sh $what >/dev/null 2>&1) || code=$?
@@ -141,7 +154,7 @@ for first in none lumen; do for what in '' --remove; do for turn in 1 2 3 4 5 6;
     (cd lumen && sh gnome.sh --remove >/dev/null)
     [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: $first, '$what', question $turn: $(state) $(left)"; faults=$((faults + 1)); }
 done; done; done
-same 'it did not answer in each of them' "$failed" 24
+same 'it did not answer in each of them' "$failed" 36
 
 echo 'What it refuses'
 wrong() { said=$(cd cut && sh gnome.sh 2>&1) && code=0 || code=$?; same "$1" "$code $(echo "$said" | grep -c 'Unpack the whole archive again') $(state) $(left)" "1 1 $before 0"; rm -r cut; cp -r silk cut; }
@@ -201,4 +214,16 @@ for first in none silk; do for room in 0 1 600 1200 1900 2600 3300; do
     [ "$(state) $(find /full/data ! -type d 2>/dev/null | wc -l)" = "$before 0" ] || { echo "  WRONG: $first, $room KB, back: $(state)"; faults=$((faults + 1)); }
 done; done
 same 'it was full often enough' "$([ $tried -ge 8 ] && echo yes || echo "$tried times")" yes
+unset XDG_DATA_HOME
+
+echo 'A full disk for the settings'
+mine; before=$(state)
+(cd silk && sh gnome.sh >/dev/null); was=$(state)
+fill() { head -c 9000000 /dev/zero >/settings/other 2>/dev/null || true; }
+for what in '' --remove; do
+    fill; said=$(cd lumen && sh gnome.sh $what 2>&1) && code=0 || code=$?
+    same "lumen $what is not said to be done, and the pictures of silk stay" "$code $(echo "$said" | grep -c 'Make room on the disk') $(state) $(cd silk && cmp silk-light.jpg "$there"/silk-*/light.jpg && cmp silk-dark.jpg "$there"/silk-*/dark.jpg && echo whole)" "1 1 $was whole"
+    rm /settings/other
+done
+(cd lumen && sh gnome.sh --remove >/dev/null); same 'and with room all goes back' "$(state) $(left)" "$before 0"
 echo "$faults faults"; [ "$faults" = 0 ]

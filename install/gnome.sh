@@ -19,7 +19,8 @@ main() {
     first='# Impossible Wallpapers: what was here before, and which folders are ours'
 
     fail() { echo "gnome.sh: $*" >&2; exit 1; }
-    set_() { gsettings set org.gnome.desktop.background "$1" "$2"; }
+    # GNOME says that all is well also when the disk is full and nothing was kept, so it is asked what it has now.
+    set_() { gsettings set org.gnome.desktop.background "$1" "$2" && [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ] || fail 'GNOME did not keep the change. Make room on the disk, then run this again, or run it with --remove.'; }
     kept() { [ -L "$1" ] && [ "$(readlink "$1" | head -n 1)" = "$first" ]; }     # a record of this script
     was() { ! kept "$before" || readlink "$before" | sed -n "s|^$1 ||p"; }
     now() { case $1 in picture-options) echo "$options" ;; picture-uri-dark) echo "$uri_dark" ;; *) echo "$uri" ;; esac; }
@@ -67,6 +68,11 @@ main() {
             clear_ $(was piece)
             rm "$before"
             said='Impossible Wallpapers is gone from here.'
+            # What was there before is told by its name, so it is only there when its file still is.
+            for key in picture-uri picture-uri-dark; do
+                at=$(gsettings get org.gnome.desktop.background "$key" | sed -n "s|^'file://\(/[^%]*\)'$|\1|p")
+                [ -z "$at" ] || [ -f "$at" ] || said="$said The background from before was $at, and that file is gone. Choose another one in Settings, Appearance."
+            done
         fi
         rmdir "$folder" 2>/dev/null || true      # a file of somebody else keeps it
         echo "$said"

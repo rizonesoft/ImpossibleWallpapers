@@ -270,7 +270,11 @@ export default async function ({browser, engine, address, say, note}) {
         const link = links.nth(n), kind = Object.keys(systems)[n];
         await link.focus();
         const has = await link.evaluate(a => { const b = a.getBoundingClientRect(), on = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return {href: a.href, name: a.getAttribute('aria-label'), text: a.innerText.replace(/\s+/g, ' ').trim(), high: b.height, inside: b.left >= 0 && b.right <= innerWidth, seen: a.contains(on), line: getComputedStyle(a).outlineStyle !== 'none' && document.activeElement === a}; });
-        const size = has.text.match(/^(\S+) (\d+ MB)$/);
+        const size = has.text.match(/^(\S+) (\d+ MB)$/), real = given[id] && `${(given[id][kind].size / 1e6).toFixed(0)} MB`;
+        if (real && size?.[2] !== real) say(`${where}, ${id} for ${kind} says "${has.text}", and the file has ${real}`);
+        await (n ? links.nth(n - 1) : page.locator(`#${id} .packs span a`)).focus();
+        await page.keyboard.press('Tab');
+        if (!await link.evaluate(a => a === document.activeElement)) say(`${where}, ${id} for ${kind} is not the next stop of the keyboard`);
         if (size?.[1] !== systems[kind] || has.name !== `${walls[id].title} for ${systems[kind]}, day and night in one file, ${size[2]}`) say(`${where}, ${id} for ${kind} is called "${has.text}" and "${has.name}"`);
         if (!has.href.includes(`/impossible-wallpapers-${id}-${kind}-`) || given[id] && has.href !== given[id][kind].address) say(`${where}, ${id} for ${kind} leads to ${has.href}`);
         if (has.high < 32 || !has.inside || !has.seen || !has.line) say(`${where}, ${id} for ${kind} cannot be reached: ${JSON.stringify(has)}`);

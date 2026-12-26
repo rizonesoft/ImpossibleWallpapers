@@ -49,8 +49,16 @@ ui() { osascript -e 'tell application "System Events" to tell process "System Se
 settings() { open 'x-apple.systempreferences:com.apple.Wallpaper-Settings.extension'; for _ in $(seq 20); do sleep 1; ui "get position of $(heading 'Dynamic Wallpapers')" >/dev/null 2>&1 && break; done; sleep 3; }
 heading() { echo "(first static text of $list whose value is \"$1\")"; }
 press() { at=$(ui "get position of $1" | tr -d ' '); "$wall" press $((${at%,*} + $2)) $((${at#*,} + $3)); sleep 2; }     # so far to the right of it, and so far below
+chosen() {     # the wallpaper of now by its name: the first words beside its picture. The picture itself says less, because one of Apple changes with the sun.
+    ui "set said to \"\"
+    repeat with one in (entire contents of $pane)
+        try
+            if class of one is static text and value of one is not \"\" then return value of one
+        end try
+    end repeat"
+}
 close() { screencapture -x "$out/$1-settings.png"; killall 'System Settings'; sleep 2; }
-apple() { settings; [ "$new" ] && far=170 || far=50; press "$(heading 'Dynamic Wallpapers')" $far 60; sleep 3; close "$1"; }     # Sequoia, which both have
+apple() { settings; [ "$new" ] && far=170 || far=50; press "$(heading 'Dynamic Wallpapers')" $far 60; sleep 3; name=$(chosen); close "$1"; }     # Sequoia, which both have
 add() {     # Add Photo, Choose, the file
     settings
     if [ "$new" ]; then press "$(heading 'Your Photos')" 50 60; ui 'key code 126' >/dev/null; else press "pop up button \"Add Photo\" of scroll area 1 of $pane" 30 8; fi     # up: from below to "Choose Folder", which the older one has not
@@ -62,17 +70,20 @@ tile() { settings; [ "$1" = 1 ] && far=50 || far=160; if [ "$new" ]; then press 
 
 sw_vers -productVersion
 for file in "$release"/*-mac-"$version".heic; do same "the mark of $(basename "$file")" "$("$wall" mark "$file")" '2 0 light 0 dark 1'; done
-dark false; apple start; sleep 3; screencapture -x "$out/start.png"; count=0
+dark false; apple start; same 'the wallpaper from before' "$name" Sequoia; count=0
+ours=$HOME/Pictures/impossible-wallpapers; mkdir "$ours"     # a folder that is there already is not ours, and ends this
 for design in $(python3 -c 'import json, sys; print(*(p["id"] for p in json.load(open(sys.argv[1]))["pairs"]))' "$here/manifest.json"); do
-    cp "$release/impossible-wallpapers-$design-mac-$version.heic" "$HOME/Pictures/$design.heic"; count=$((count + 1))
-    add "$HOME/Pictures/$design.heic"; close "$design"
+    cp "$release/impossible-wallpapers-$design-mac-$version.heic" "$ours/$design.heic"; count=$((count + 1))
+    add "$ours/$design.heic"; close "$design"
     if [ "$(seen "$design-light" "$here/wallpapers/$design-light.jpg" "$here/wallpapers/$design-dark.jpg")" != light ]; then echo "  $design is in the list and not chosen: its tile is pressed"; tile $count; close "$design"; fi
     shows "$design-light" $design light "$design, added in the Settings, in the light appearance"
     dark true; shows "$design-dark" $design dark "$design, in the dark appearance"
     dark false; shows "$design-again" $design light "$design, and light again"
 done
-apple back
-same 'the wallpaper from before, chosen again, is there as at the start' "$(seen before "$out/start.png" "$here/wallpapers/silk-light.jpg")" light     # the first of the two
-rm "$HOME"/Pictures/*.heic; sleep 2
-same 'and stays when the files are gone' "$(seen gone "$out/start.png" "$here/wallpapers/silk-light.jpg")" light
+apple back; same 'the wallpaper from before, chosen again' "$name" Sequoia
+ours() { seen "$1" "$here/wallpapers/$design-light.jpg" "$here/wallpapers/$design-dark.jpg" | cut -d' ' -f1; }     # the last design is not seen any more
+same 'and it is on the desktop' "$(ours before)" neither
+rm -r "$HOME/Pictures/impossible-wallpapers"; sleep 2
+settings; same 'it stays when the files are gone' "$(chosen)" Sequoia; close gone
+same 'also on the desktop' "$(ours gone)" neither
 echo "$faults faults"; [ "$faults" = 0 ]

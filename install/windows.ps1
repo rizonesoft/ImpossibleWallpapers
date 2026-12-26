@@ -54,22 +54,27 @@ function Get-Sum($path) {
     try { -join ([Security.Cryptography.SHA256]::Create().ComputeHash($file) | ForEach-Object { $_.ToString('x2') }) } finally { $file.Dispose() }
 }
 
-function Show-Picture($path) {
-    if (-not $real) { Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $path -Type String; return }     # as Windows writes it
+function Show-Picture($path, $only) {     # $only: the picture that this one follows. Another one was chosen in between, and stays.
+    if (-not $real) {
+        if ($only -and (Get-Value $desktop 'WallPaper') -ne $only) { return }
+        Set-ItemProperty -LiteralPath $desktop -Name WallPaper -Value $path -Type String     # as Windows writes it
+        return
+    }
     if (-not ('ImpossibleWallpapers.Desktop' -as [type])) {
         Add-Type -Namespace ImpossibleWallpapers -Name Desktop -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(int action, int number, string path, int how);'
     }
+    if ($only -and (Get-Value $desktop 'WallPaper') -ne $only) { return }     # after the lines above, which take long the first time
     if (-not [ImpossibleWallpapers.Desktop]::SystemParametersInfo(20, 0, $path, 3)) { throw "Windows did not take $path" }
 }
 
-function Stop-Watch {
+function Stop-Watch {     # and keeps its place: one that is still starting finds it taken and ends. It is free again with Open-Watch, or when this program ends.
     $stop = New-Object Threading.EventWaitHandle($true, 'ManualReset', "Local\$name")     # made here when there is none, so that one that is only starting finds it
     [void] $stop.Set()
-    $mutex = New-Object Threading.Mutex($false, "Local\$name-one")
-    try { if (-not $mutex.WaitOne(10000)) { throw 'The program that changes the picture does not end. Sign out and in again, then repeat this.' } } catch [Threading.AbandonedMutexException] { }
+    $script:taken = New-Object Threading.Mutex($false, "Local\$name-one")
+    try { if (-not $taken.WaitOne(10000)) { throw 'The program that changes the picture does not end. Sign out and in again, then repeat this.' } } catch [Threading.AbandonedMutexException] { }
     [void] $stop.Reset(); $stop.Dispose()
-    $mutex.ReleaseMutex(); $mutex.Dispose()
 }
+function Open-Watch { $taken.ReleaseMutex(); $taken.Dispose() }
 
 if ($Watch) {
     Add-Type -Namespace ImpossibleWallpapers -Name Registry -MemberDefinition '[DllImport("advapi32.dll")] public static extern int RegNotifyChangeKeyValue(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, bool below, int what, Microsoft.Win32.SafeHandles.SafeWaitHandle told, bool later);'
@@ -83,7 +88,8 @@ if ($Watch) {
         }
         if (-not (Test-Own)) { Remove-ItemProperty -LiteralPath $start -Name $title -ErrorAction SilentlyContinue; break }
         $now = Get-Value $desktop 'WallPaper'
-        if ((Get-Picture (Split-Path $now)) -ne $now) { Show-Picture (Get-Picture (Split-Path $now)) }
+        $next = Get-Picture (Split-Path $now)
+        if ($next -ne $now -and (Test-Path -LiteralPath $next)) { try { Show-Picture $next $now } catch { } }     # one that is gone or held changes nothing: what is shown stays, and the next change is tried again
         $told = [Threading.WaitHandle]::WaitAny(@($stop, $keys[0].Changed, $keys[1].Changed))
         if ($told -eq 0) { break }
         [void] $keys[$told - 1].Changed.Set()     # taken by the wait, and needed above
@@ -194,6 +200,7 @@ if ($real) { Show-Picture $picture }     # Windows reads how to fill the screen 
 $line = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$here`" -Watch"
 if (-not (Test-Path -LiteralPath $start)) { [void] (New-Item -Path $start -Force) }
 Set-ItemProperty -LiteralPath $start -Name $title -Value "conhost.exe $line"
+Open-Watch
 if ($real) { Start-Process conhost.exe $line }
 Remove-Files (Get-Files $all | Where-Object { (Split-Path $_) -ne $piece })
 Remove-Folders (Get-Pieces | Where-Object { $_ -ne $piece })
