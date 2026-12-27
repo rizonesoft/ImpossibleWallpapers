@@ -1,4 +1,5 @@
 """tools/importers.py with a small GitHub of its own: what each repository holds is said here, and every question is answered from it."""
+import contextlib
 import copy
 import io
 import json
@@ -83,9 +84,10 @@ class World:
         entry = lambda n: {"sha": n, "commit": {"committer": {"date": f"{day(int(n, 16))}T10:00:00Z"}}}  # noqa: E731
         if found := re.fullmatch(rf"{API}{US}/commits\?sha=(\w+)&per_page=1", address):
             return [entry(found[1])] if found[1] in self.branch or 0 < int(found[1], 16) <= len(self.commits) else None
-        found = re.fullmatch(rf"{API}{US}/commits\?sha={newest}&path=([^&]+)&per_page=100&page=(\d+)", address)
-        changed = [n for n in range(len(self.commits), 0, -1) if importers.part(self.commits[n - 1], found[1]) != (importers.part(self.commits[n - 2], found[1]) if n > 1 else {})]
-        return [entry(name(n)) for n in changed][100 * int(found[2]) - 100:100 * int(found[2])]
+        found = re.fullmatch(rf"{API}{US}/commits\?sha=(\w+)&path=([^&]+)&per_page=(1|100)(?:&page=(\d+))?", address)
+        changed = [n for n in range(int(found[1], 16), 0, -1) if importers.part(self.commits[n - 1], found[2]) != (importers.part(self.commits[n - 2], found[2]) if n > 1 else {})]
+        size, page = int(found[3]), int(found[4] or 1)
+        return [entry(name(n)) for n in changed][size * (page - 1):size * page]
 
 
 class Importers(unittest.TestCase):
@@ -155,7 +157,8 @@ class Importers(unittest.TestCase):
         self.fault(lambda w: brand(w).pop("wallpapers/vesper-dark.jpg"), "ImpossibleBrand: vesper-dark.jpg is missing")
         self.fault(lambda w: brand(w).update({"wallpapers/own.jpg": b"own"}), "ImpossibleBrand: own.jpg is not from here")
         self.fault(lambda w: w.links.update({"site/light.jpg": True}), "ImpossibleIcons: site/light.jpg is a link")
-        self.fault(lambda w: w.links.update({"wallpapers/silk-dark.jpg": True}), "ImpossibleBrand: wallpapers is a link or has one in it")
+        self.fault(lambda w: w.links.update({"inputs.json": True}), "ImpossibleFonts: inputs.json is a link")
+        self.fault(lambda w: w.links.update({"wallpapers/silk-dark.jpg": True}), "ImpossibleBrand: wallpapers/silk-dark.jpg is a link")
         out = self.fault(lambda w: (icons(w).update({"site/light.jpg": b"1"}), brand(w).update({"wallpapers/own.jpg": b"own"})), "ImpossibleIcons", "ImpossibleBrand")
         self.assertEqual(out.count("\n"), 2)     # each has its own line, and one light alone is not said again
 
@@ -163,14 +166,41 @@ class Importers(unittest.TestCase):
         self.run_("--write")
         icons = self.world.rows[1]
         for change, said in ((lambda r: r.update({"from": "web/gone.jpg"}), "web/gone.jpg is not here"), (lambda r: r.update(kind="made"), "'made'"), (lambda r: r.update(kind=["copy"]), "its kind is"),
-                             (lambda r: r.update(part=True), "'part' is not known here"), (lambda r: r.pop("to"), "'to' is missing"), (lambda r: r.update(to="../x"), "to is no path"), (lambda r: r.update(to="/x"), "to is no path"),
+                             (lambda r: r.update(turns=True), "'turns' is not known here"), (lambda r: r.update(part=1), "part is true"), (lambda r: r.update(review="x"), "review is true"), (lambda r: r.update(but=["a.jpg"]), "but names no files"), (lambda r: r.update(part=True, but=["../a"]), "but names no files"), (lambda r: r.pop("to"), "'to' is missing"), (lambda r: r.update(to="../x"), "to is no path"), (lambda r: r.update(to="/x"), "to is no path"),
                              (lambda r: r.update({"from": 7}), "from is no path"), (lambda r: r.update(consumer="Strangers"), "Strangers: "), (lambda r: r.update(consumer="](x)"), "a row: "), (lambda r: r.update(consumer=None), "a row: ")):
             with self.subTest(said=said):
                 self.fault(lambda w: change(w.rows[1]), said)
         self.fault(lambda w: w.rows[3].update(key="commit"), "ImpossibleFonts", "key is no list of names")
+        self.fault(lambda w: w.rows[3].update(key=["", "commit"]), "ImpossibleFonts", "key is no list of names")
+        self.fault(lambda w: w.rows[3].update(proof="a b.yml"), "ImpossibleFonts", "proof is no workflow")
+        self.fault(lambda w: (w.rows.append(icons | {"to": "site/Dark.jpg"}), w.theirs["ImpossibleIcons"].update({"site/Dark.jpg": b"small dark"})), "ImpossibleIcons: two rows")
         self.fault(lambda w: w.rows.append(dict(icons)), "ImpossibleIcons: two rows", "site/dark.jpg")
         self.fault(lambda w: w.rows.append(icons | {"from": "web/silk-light-1920.jpg"}), "ImpossibleIcons: two rows", "site/dark.jpg")
         self.fault(lambda w: w.rows.pop(2), "ImpossibleIcons: it has web/silk-dark-1920.jpg and not web/silk-light-1920.jpg")
+
+    def test_a_folder_with_some_of_the_files_is_compared_with_those(self):
+        """part and but, as Impossible SDK has them."""
+        brand = self.world.theirs["ImpossibleBrand"]
+        self.world.rows[0].update(part=True, but=["own.jpg"])
+        brand.update({"wallpapers/own.jpg": b"own"})
+        del brand["wallpapers/silk-dark.jpg"], brand["wallpapers/silk-light.jpg"]
+        self.assertEqual(self.run_("--write"), (0, ""))
+        self.assertIn(f"[`{name(2)[:7]}`]", self.page.read_text())
+        self.fault(lambda w: w.theirs["ImpossibleBrand"].pop("wallpapers/vesper-light.jpg"), "ImpossibleBrand: it has wallpapers/vesper-dark.jpg and not wallpapers/vesper-light.jpg")
+        self.fault(lambda w: w.theirs["ImpossibleBrand"].update({"wallpapers/other.jpg": b""}), "other.jpg is not from here")
+        # A folder that is whole and has one light alone, because the commit has: a design is a pair there too.
+        def alone(world):
+            world.commits[1].pop("wallpapers/vesper-light.jpg")
+            world.theirs["ImpossibleBrand"] = {k: v for k, v in world.commits[1].items() if k.startswith("wallpapers/")}
+            world.rows[0] = row("Brand", "wallpapers", "wallpapers")
+        self.fault(alone, "ImpossibleBrand: it has wallpapers/vesper-dark.jpg and not wallpapers/vesper-light.jpg")
+
+    def test_a_design_that_was_changed_back_leaves_a_pin_behind(self):
+        """The bytes are the newest again, and the commit the pin names is still two changes old."""
+        now = self.world.commits[-1]
+        self.world.commits += [now | {"wallpapers/silk-dark.jpg": b"other"}, now]
+        self.assertEqual(self.run_("--write"), (0, ""))
+        self.assertRegex(self.page.read_text(), rf"(?m)^\| \[Impossible Fonts\]\[2\] \| \[2 changes\]\[2b\] \| \[`wallpapers/silk-dark.jpg`\]\[2f\] \| \[`{name(1)[:7]}`\]")
 
     def test_a_pin_is_proven_with_its_repository_its_commit_and_its_digests(self):
         self.run_("--write")
@@ -192,65 +222,116 @@ class Importers(unittest.TestCase):
         cut = lambda address: self.world.get(address)[:-9]  # noqa: E731
         for address in asked:
             for kind, answer in (("silence", drift.Unreachable("nobody")), ("html", b"<!doctype html><p>busy"), ("list", b"[]"), ("object", b"{}"), ("nothing", b""), ("cut", cut(address)), ("gone", None)):
-                if kind == "gone" and ("commits?sha=" in address and "path=" not in address):
+                if kind == "gone" and address == f"{API}{US}/commits?sha={name(1)}&per_page=1":
                     continue     # the commit of a pin that is not here: a fault, and it has its test
                 with self.subTest(address=address, kind=kind):
                     self.world.instead = {address: answer}
                     self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before))
         for address in (a for a in asked if "/git/trees/" in a):
-            self.world.instead = {address: json.dumps(json.loads(self.world.answer(address) and json.dumps(self.world.answer(address))) | {"truncated": True}).encode()}
-            self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before), address)
+            whole = self.world.answer(address)
+            for broken in (whole | {"truncated": True}, whole | {"tree": whole["tree"] + [whole["tree"][-1] | {"sha": name(5)}]}):     # cut off, and one path twice
+                self.world.instead = {address: json.dumps(broken).encode()}
+                self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before), address)
         self.world.instead = {}
+        for owner in (None, 7):
+            world = copy.deepcopy(self.world)
+            world.rows[0]["owner"] = owner     # it may be a row of ours
+            self.assertEqual((self.run_("--write", world=world)[0], self.page.read_text()), (os.EX_TEMPFAIL, before))
         self.world.rows = self.world.rows[4:]
         self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before))
 
-    def test_every_page_of_an_answer_is_read(self):
+    def test_every_page_of_an_answer_is_read_when_it_is_needed(self):
         first = self.world.commits
         self.world.commits = first + [first[-1] | {"wallpapers/vesper-dark.jpg": b"%d" % n} for n in range(250)]
         with mock.patch.object(drift, "get", self.world.get):
-            found = importers.Here(US).history("wallpapers")
+            found = [*importers.Here(US).history("wallpapers")]
         self.assertEqual((len(found), found[0][0], found[-1][0]), (253, name(254), name(1)))
+        self.assertEqual(self.run_("--write"), (0, ""))     # Brand is behind the second page
+        self.assertIn("[252 changes]" if self.world.commits[1] == first[2] else "[251 changes]", before := self.page.read_text())
+        # A page that is missing, the first page again, and a commit that is not on main: no answer, and never the end of the list.
+        one = json.dumps(self.world.answer(f"{API}{US}/commits?sha={name(254)}&path=wallpapers&per_page=100&page=1")).encode()
+        strange = json.dumps([{"sha": name(99), "commit": {"committer": {"date": "2026-12-01T10:00:00Z"}}}]).encode()
+        dates = [json.dumps([{"sha": name(1), "commit": {"committer": {"date": date}}}]).encode() for date in ("2026-99-99T10:00:00Z", "2026-12-01T44:00:00Z", "2026-12-01", None)]
+        for address, answer in (("wallpapers&per_page=100&page=2", None), ("wallpapers&per_page=100&page=2", one), ("silk-dark-1920.jpg&per_page=100&page=1", strange), *(("silk-dark-1920.jpg&per_page=100&page=1", date) for date in dates)):
+            self.world.instead = {address: answer}
+            with self.subTest(answer=str(answer)[:60]):
+                self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before))
+        # A copy that is the newest needs one page, however long the list is.
+        self.world.instead, self.world.asked = {}, []
+        self.world.theirs["ImpossibleBrand"] = {k: v for k, v in self.world.commits[-1].items() if k.startswith("wallpapers/")}
+        self.assertEqual(self.run_("--write"), (0, ""))
+        self.assertEqual([a.rpartition("=")[2] for a in self.world.asked if "path=wallpapers&" in a], ["1"])
 
     def test_nothing_from_outside_reaches_the_page_as_it_came(self):
+        """A bad value in every place of the list and of each answer: the page is not made, or it is made without a trace of it."""
         from common.shell import Site
-        for bad in ("[x](javascript:alert(1))", "<script>alert(1)</script>", "a](https://evil.example/)", "a | b\n\n# c"):
-            for change in (lambda w: w.rows[1].update({"from": bad}), lambda w: w.rows[1].update(to=bad), lambda w: w.rows[1].update(consumer=bad), lambda w: w.pin["wallpapers"].update(commit=bad), lambda w: w.pin["wallpapers"]["files"].update({bad: bad}),
-                           lambda w: w.pin["wallpapers"]["files"].update({"wallpapers/" + bad: bad}), lambda w: w.theirs["ImpossibleBrand"].update({"wallpapers/" + bad: b""})):
-                world = copy.deepcopy(self.world)
-                change(world)
-                self.assertIn(self.run_("--write", world=world)[0], (1, os.EX_TEMPFAIL))
-                self.assertFalse(self.page.exists())
-            family = json.loads((ROOT / "family.json").read_text())
-            next(m for m in family["links"] if m["name"] == "Impossible Icons")["name"] = bad
-            (self.root / "family.json").write_text(json.dumps(family))
-            self.fault(lambda w: None, "ImpossibleIcons: ", "it is not in the family")
-            shutil.copy(ROOT / "family.json", self.root)
-            dates = copy.deepcopy(self.world)
-            dates.instead = {"&per_page=100&page=1": json.dumps([{"sha": name(1), "commit": {"committer": {"date": bad}}}]).encode()}
-            self.assertEqual(self.run_("--write", world=dates)[0], os.EX_TEMPFAIL)
-        self.assertEqual(self.run_("--write")[0], 0)
-        family["guides"], family["links"] = [g for g in family["guides"] if g["file"] == "docs/who-uses-them.md"], shell.facts()["links"]
-        (self.root / "family.json").write_text(json.dumps(family))
         for folder in ("identity", "site", "tools/common"):
             shutil.copytree(ROOT / folder, self.root / folder, ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
-        site = Site(self.root, name(1))
-        site.guides()
-        html = site.files["docs/who-uses-them/index.html"]
-        body = (html if isinstance(html, str) else html.decode()).partition('<article class="prose">')[2].partition("</article>")[0]
-        self.assertEqual((body.count("<tr>"), body.count(f'href="https://github.com/{US}/commit/{name(1)}"'), body.count("<script"), "][" in body), (6, 4, 0, False))
+        family = shell.facts() | {"guides": [g for g in shell.facts()["guides"] if g["file"] == "docs/who-uses-them.md"]}
+
+        def html(family=family):
+            (self.root / "family.json").write_text(json.dumps(family))
+            site = Site(self.root, name(1))
+            site.guides()
+            said = site.files["docs/who-uses-them/index.html"]
+            return (said if isinstance(said, str) else said.decode()).partition('<article class="prose">')[2].partition("</article>")[0]
+
+        def places(value, way=()):
+            """Every place in an answer that holds a word or a number."""
+            for key, one in value.items() if isinstance(value, dict) else enumerate(value):
+                yield from places(one, (*way, key)) if isinstance(one, (dict, list)) else [(*way, key)]
+        self.assertEqual(self.run_("--write")[0], 0)
+        right = html()
+        self.assertEqual((right.count("<tr>"), right.count(f'href="https://github.com/{US}/commit/{name(1)}"'), right.count("<script"), "][" in right), (6, 4, 0, False))
+        asked, made = sorted({a for a in self.world.asked if not a.endswith(".jpg")}), 0
+        for bad in ("[EVIL](javascript:alert(1))", "<script>EVIL</script>", "a](https://EVIL.example/)", "a | EVIL\n\n# c"):
+            for address in asked:
+                whole = self.world.get(address)
+                for way in places(json.loads(whole)):
+                    answer = json.loads(whole)
+                    inside = answer
+                    for key in way[:-1]:
+                        inside = inside[key]
+                    inside[way[-1]] = bad
+                    self.world.instead = {address: json.dumps(answer).encode()}
+                    self.page.unlink(missing_ok=True)
+                    code = self.run_("--write")[0]
+                    self.assertEqual((code in (0, 1, os.EX_TEMPFAIL), self.page.exists()), (True, code == 0), (address, way))
+                    if not code:
+                        made += 1
+                        self.assertNotIn("EVIL", self.page.read_text(), (address, way))
+            self.world.instead = {}
+            for key in ("name", "site", "repository"):
+                other = json.loads(json.dumps(family))
+                next(m for m in other["links"] if m["name"] == "Impossible Icons")[key] = bad
+                (self.root / "family.json").write_text(json.dumps(other))
+                self.page.unlink(missing_ok=True)
+                self.assertEqual((self.run_("--write")[0], self.page.exists()), (1, False))
+            (self.root / "family.json").write_text(json.dumps(family))
+        self.assertGreater(made, 20)     # rows of others, and fields nobody reads
+        self.assertEqual((self.run_("--write")[0], html()), (0, right))
 
     def test_the_page_is_replaced_whole_or_not_at_all(self):
         self.page.write_text(before := "the page of yesterday\n")
-        for call, error in (("replace", PermissionError(13, "refused")), ("write_bytes", OSError(28, "No space left on device"))):
-            self.addCleanup(mock.patch.stopall)
-            with mock.patch.object(Path, call, side_effect=error) if call == "replace" else mock.patch("os.fsync", side_effect=error), self.subTest(call=call):
-                try:
-                    code = self.run_("--write")[0]
-                except OSError:
-                    code = 1
+        refused, full = PermissionError(13, "refused"), OSError(28, "No space left on device")
+        for what, broken in (("a refused rename", mock.patch.object(Path, "replace", side_effect=refused)), ("a full disk", mock.patch("os.fsync", side_effect=full))):
+            with broken, self.subTest(what=what):
+                code, said = self.run_("--write")
                 self.assertEqual((code, self.page.read_text(), sorted(p.name for p in self.page.parent.iterdir())), (1, before, ["who-uses-them.md"]))
+                self.assertIn("docs/who-uses-them.md could not be written: ", said)
         with mock.patch.object(World, "answer", autospec=True, side_effect=lambda world, address, real=World.answer: (self.page.write_text("somebody else"), real(world, address))[1]):
             self.assertEqual((self.run_("--write")[0], self.page.read_text()), (1, "somebody else"))
+
+    def ended(self, command):
+        """(exit code, output, errors). At the limit everything it started is ended with it."""
+        run = subprocess.Popen(command, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        try:
+            out, err = run.communicate(timeout=300)
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(run.pid, signal.SIGKILL)
+            run.wait()
+        return run.returncode, out, err
 
     def repair(self, setup="", *words):
         """tools/drift.py with only this row, in a folder of its own, and the same small GitHub in each program it starts."""
@@ -277,8 +358,8 @@ class Importers(unittest.TestCase):
             shutil.copytree(ROOT / "tools", self.root / "tools", ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
             subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
-        done = subprocess.run([sys.executable, "-B", "tools/drift.py", *words], cwd=self.root, capture_output=True, text=True, timeout=120)
-        return done.returncode, done.stdout + done.stderr.replace("importers: looking\n", "")
+        code, out, err = self.ended([sys.executable, "-B", "tools/drift.py", *words])
+        return code, out + err.replace("importers: looking\n", "")
 
     def test_the_robot_makes_the_page_again_and_leaves_a_changed_copy_to_its_owner(self):
         self.page.write_text("the page of yesterday\n")
@@ -300,8 +381,8 @@ class Importers(unittest.TestCase):
         self.repair()
         family = json.loads((self.root / "family.json").read_text())
         start = family["rows"][0]["make"][3].replace("sys.argv =", "Path.replace = lambda *_: os.kill(os.getpid(), signal.SIGKILL)\nsys.argv =")
-        done = subprocess.run([sys.executable, "-B", "-c", start, "--write"], cwd=self.root, capture_output=True, text=True, timeout=60)
-        self.assertEqual((done.returncode, self.page.read_text()), (-signal.SIGKILL, "the page of yesterday\n"), done.stderr)
+        code, _, err = self.ended([sys.executable, "-B", "-c", start, "--write"])
+        self.assertEqual((code, self.page.read_text()), (-signal.SIGKILL, "the page of yesterday\n"), err)
 
 
 if __name__ == "__main__":
