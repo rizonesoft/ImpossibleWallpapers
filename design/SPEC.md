@@ -32,7 +32,8 @@
 | Every file | A row for each size, and one file for each system that changes with the day | Two columns | One column |
 
 - It has its own title, description and shared picture, and stands in the sitemap.
-- The file that fits is one that covers the screen, of the nearest shape, and of those the smallest, with its size in pixels and MB. Where the screen is not known it is the original. All others stay in the list.
+- The file that fits is one that covers the screen, of the nearest shape, and of those the smallest, with its size in pixels and MB. A screen that stands upright gets the tall picture where there is one. Where none covers the screen it is the one that is enlarged least, and a sentence says so. Where the screen is not known it is the original. All others stay in the list.
+- A picture that does not load is said under the desktop, with a button that tries again.
 - The arrow keys lead to the design before and after, round the whole list, while nothing is in focus that needs them. Back goes step by step.
 - Only a design with tall pictures has phones. The clock stands in the place that `tools/views.py` measures, in the colour that is read better there.
 - Without scripts the originals stand first, all files and both neighbours are there, and nothing is offered that cannot work.
