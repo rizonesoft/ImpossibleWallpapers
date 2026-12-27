@@ -41,7 +41,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 6 | §6 | Aurora, light over a dark horizon | §4, §5 | [x] |
 | 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [x] |
 | 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [x] |
-| 9 | §9 | Pictures that follow the day | §4 | [ ] |
+| 9 | §9 | Pictures that follow the day | §4 | [x] |
 | 10 | §10 | Page of its own for every design | §5, §9 | [ ] |
 | 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
 | 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
@@ -333,9 +333,12 @@ A pair is made to change with the time of day, and only GNOME does it by itself.
 - [x] Make a ZIP for Windows with both pictures, a `.themepack` for each light, and `install/windows.ps1`, which changes them when Windows says that the app colour changed, starts at sign-in, and with `-Remove` takes everything away; `Use.cmd` and `Remove.cmd` do it with a double click, and Settings, Apps lists it. Done when: on GitHub's Windows 11 and Windows Server 2025 each `.themepack` of each design sets its picture and its colour and a saved theme brings both back, the program changes the desktop both ways for each design, is started by Explorer from the list of the sign-in, ends when another wallpaper is chosen though the colour stays, and gives back the wallpaper from before when Settings, Apps takes it away; and `tests/windows.ps1`, on a registry branch of its own and as a person without administrator rights, finds that every value comes back with its kind or its absence, also after two designs and after runs killed at each step, that a colour changed while nothing ran is caught up at the start, that a second program ends at once, that a wallpaper chosen in between stays and ends the program, that a slide show, Spotlight, also the one of a new Windows 11, and a picture for each screen are refused with a reason, that a missing, empty or half picture is refused before anything changes, that a file that cannot be written or is held leaves the design from before whole and the next run ends well, that files of somebody else stay, and that no program, file or key is left. Cheaper substitute: a task that runs every minute.
 - [x] Put the packs into the release, into `release.json` and on each design's row of the website, each with its system and its size, as links that need no JavaScript. Done when: the website names only files that a public release has and shows no row for a release without them, the browser check, with scripts switched off, finds each link with its design and system in its name, by keyboard, in both lights at 390 and 1280, and loads the file of each by keyboard and by touch, the help leads to its steps, each download is read back after publishing and is byte for byte the file that was tried on its system, and on Windows, macOS and GNOME one selection sets both lights, which then follow the appearance of the system without a second file to choose. Cheaper substitute: files that only the repository has.
 - [x] Sign where the files come from: `.github/workflows/release.yml` has GitHub attest each file of the release, without a key of our own, and `docs/use.md` says how to verify it. Done when: `gh attestation verify`, asked for this repository and its `release.yml`, accepts every file of 1.2.1 from the public address and refuses one with a changed byte, one of 1.1.0 with bytes of its own, which has none, and a right one when another workflow is asked for. Cheaper substitute: checksums that lie beside the files.
-- [ ] Commit: `packs: pictures that follow the day on every system`
+- [x] Commit: `packs: pictures that follow the day on every system`
 
 **Test checkpoint:** `python3 -m unittest tests.test_packs` exits 0 and fails when a pack names a picture that is not in it; `systems.yml` is green on Windows, macOS and GNOME, and red when a pack has its two lights changed over.
+
+> **Verified:** 2026-12-27 | §9 | 4cea33670140274652b4a272b76180dae429945e
+> **Review:** `docs/reviews/d01-t01-s9.json`
 
 ## 10. Page of its own for every design
 
