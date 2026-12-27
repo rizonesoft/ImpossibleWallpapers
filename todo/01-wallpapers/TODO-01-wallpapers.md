@@ -342,7 +342,9 @@ A pair is made to change with the time of day, and only GNOME does it by itself.
 
 ## 10. Page of its own for every design
 
-> **Started:** 2026-12-27T03:23Z
+> **Started:** 2026-12-27T04:03Z
+
+**Corrected 2026-12-27:** re-planned with `todo-graph.py replan`; the build first began at 2026-12-27T03:23Z; its review chain is kept as `docs/reviews/01-wallpapers/D01-T01-s10-chain1.md`. The first plan review found the threat model too narrow and other items too loose; all are stricter now, and a threat model that changes needs a new review. What the plan asks for is built already, in the three commits before this one, and nothing of it is public.
 
 **Corrected 2026-12-27:** the choice of the file belongs to the page of a design and is made in `site/design.js`, not in `site/walls.js`; what both kinds of page share is `site/desk.js`. The first page gets shorter by what its cards lead to now. The new files for GNOME reach people with a release, 1.3.0.
 
