@@ -350,6 +350,10 @@ def renew(root, write):
     if known and want["version"] == known and not holds(want, was):
         print(f"release.json names files of {known} that GitHub does not show, or shows changed: if that is right, a person writes {{}} into release.json and runs this again")
         return 1
+    ours = {pair["id"] for pair in json.loads((root / "manifest.json").read_text(encoding="utf-8"))["pairs"]} if was.get("packs") else set()
+    if gone := sorted(ours & was.get("packs", {}).keys() - want.get("packs", {}).keys()):     # what a release has to hold is said here, and not by the answer
+        print(f"{want['version']} has no files for {', '.join(gone)}, which {known} has and manifest.json still names: publish a release that is whole, or take the design out of manifest.json")
+        return 1
     if not write:
         print(f"release.json is not the newest release, {want.get('version', 'none')}: python3 tools/release.py --newest --write")
         return 1

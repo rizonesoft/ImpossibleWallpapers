@@ -507,6 +507,7 @@ class Newest(Folder):
     def test_a_known_release_is_never_lost_to_an_answer(self):
         place = self.root / "release.json"
         shutil.copy(ROOT / "family.json", self.root / "family.json")
+        (self.root / "manifest.json").write_text('{"pairs": [{"id": "silk"}, {"id": "vesper"}]}')
         silent = mock.patch.object(release, "newest", side_effect=drift.Unreachable("busy"))
         for old, answer, code, new in (("1.0.0", {}, 1, "1.0.0"), ("1.0.1", self.ONE, 1, "1.0.1"), ("1.0.1", None, os.EX_TEMPFAIL, "1.0.1"), ("0.9.0", self.ONE, 0, "1.0.0"), (None, self.ONE, 0, "1.0.0"), ("", self.ONE, 0, "1.0.0"), ("", {}, 0, None)):
             with self.subTest(old=old, answer=answer):
@@ -522,6 +523,13 @@ class Newest(Folder):
             place.write_text(json.dumps(old))     # one version: something may be added, and nothing may go or change
             with mock.patch.object(release, "newest", return_value=answer), mock.patch("sys.stdout", io.StringIO()):
                 self.assertEqual((release.renew(self.root, True), json.loads(place.read_text())), (code, old if code else answer))
+        later = lambda *names: pack(*names) | {"version": "1.1.0"}
+        for here, old, answer, code in ((["silk", "vesper"], pack("silk", "vesper"), later("vesper"), 1), (["silk", "vesper"], pack("silk", "vesper"), self.ONE | {"version": "1.1.0"}, 1),
+                                        (["vesper"], pack("silk", "vesper"), later("vesper"), 0), (["silk", "vesper", "new"], pack("silk", "vesper"), later("silk", "vesper"), 0), (["silk"], self.ONE, later("silk"), 0)):
+            (self.root / "manifest.json").write_text(json.dumps({"pairs": [{"id": name} for name in here]}))     # a design leaves the page only when it has left the repository
+            place.write_text(before := json.dumps(old))
+            with self.subTest(here=here), mock.patch.object(release, "newest", return_value=answer), mock.patch("sys.stdout", io.StringIO()):
+                self.assertEqual((release.renew(self.root, True), place.read_text()), (code, before if code else json.dumps(answer, indent=2) + "\n"))
         with mock.patch("urllib.request.urlopen", side_effect=http.client.IncompleteRead(b"[")) as asked, mock.patch("time.sleep"), mock.patch("sys.stdout", io.StringIO()) as said:
             self.assertEqual((release.renew(self.root, True), asked.call_count), (os.EX_TEMPFAIL, 4))
         self.assertIn("nobody can say now", said.getvalue())
