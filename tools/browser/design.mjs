@@ -6,6 +6,31 @@ import {readFileSync} from 'node:fs';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const SYSTEMS = {windows: 'Windows', mac: 'Mac', gnome: 'GNOME'};
 const PHONES = [[1170, 2532], [1080, 2400], [1080, 1920]], CLOCK = [.10, .08, .90, .28];     // as docs/quality.md says
+
+/* In the page: which colour is read better behind the clock of each picture, and the lowest contrast of white and of the dark one. A pixel that
+   the canvas has not painted is no black one, so nothing is measured before all are there, and best is null when they never come. */
+export const ground = async ([sources, phones, [left, top, right, bottom]]) => {
+  const light = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, seen = {};
+  for (const [mode, src] of Object.entries(sources)) {
+    const image = Object.assign(new Image(), {src}), worst = [99, 99]; await image.decode();
+    let whole = true;
+    for (const [w, h] of phones) {
+      const on = Object.assign(document.createElement('canvas'), {width: w / 2, height: h / 2}).getContext('2d'), by = Math.max(w / image.naturalWidth, h / image.naturalHeight), pw = image.naturalWidth * by, ph = image.naturalHeight * by, end = performance.now() + 5000;
+      let data;
+      for (;;) {
+        on.drawImage(image, (w - pw) / 4, (h - ph) / 4, pw / 2, ph / 2);
+        ({data} = on.getImageData(w / 2 * left, h / 2 * top, w / 2 * (right - left), h / 2 * (bottom - top)));
+        whole = data.every((value, i) => i % 4 !== 3 || value === 255);
+        if (whole || performance.now() > end) break;
+        await new Promise(done => setTimeout(done, 50));
+      }
+      if (!whole) break;
+      for (let i = 0; i < data.length; i += 4) { const under = .2126 * light(data[i]) + .7152 * light(data[i + 1]) + .0722 * light(data[i + 2]); worst[0] = Math.min(worst[0], 1.05 / (under + .05)); worst[1] = Math.min(worst[1], (Math.max(under, light(27)) + .05) / (Math.min(under, light(27)) + .05)); }
+    }
+    seen[mode] = whole ? {best: worst[0] > worst[1] ? 'rgb(255, 255, 255)' : 'rgb(27, 27, 27)', contrast: worst.map(c => +c.toFixed(2))} : {best: null};
+  }
+  return seen;
+};
 // The file a person would choose by hand for a screen: [width, height, pixels for one, the file, the file where a design has a tall picture]. An original of that very size takes its place. A phone without a tall picture gets the one
 // that keeps the best part, as the first page says.
 const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [1024, 1366, 2, 'tablet', 'phone'], [5120, 2880, 1, 'master'], [1920, 1085, 1, '2560'], [1707, 960, 1.5, '2560'], [1700, 1000, 1, '1920'], [1680, 1000, 1, 'laptop'], [1470, 1000, 1, 'laptop'], [1450, 1000, 1, 'tablet'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
@@ -259,25 +284,15 @@ export async function design({browser, engine, address, say, walls, given}) {
     await page.goto(`${address}/${id}/`, {waitUntil: 'load'});
     if (await page.locator('.clock:visible').count()) say(`${engine}: /${id}/ shows a clock before anybody asks`);
     await page.click('#clock');
-    const seen = await page.evaluate(async ([sources, phones, [left, top, right, bottom]]) => {
-      const light = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, best = {};
-      for (const [mode, src] of Object.entries(sources)) {
-        const image = Object.assign(new Image(), {src}), worst = [99, 99]; await image.decode();
-        for (const [w, h] of phones) {
-          const on = Object.assign(document.createElement('canvas'), {width: w / 2, height: h / 2}).getContext('2d'), by = Math.max(w / image.naturalWidth, h / image.naturalHeight), pw = image.naturalWidth * by, ph = image.naturalHeight * by;
-          on.drawImage(image, (w - pw) / 4, (h - ph) / 4, pw / 2, ph / 2);
-          const {data} = on.getImageData(w / 2 * left, h / 2 * top, w / 2 * (right - left), h / 2 * (bottom - top));
-          for (let i = 0; i < data.length; i += 4) { const ground = .2126 * light(data[i]) + .7152 * light(data[i + 1]) + .0722 * light(data[i + 2]); worst[0] = Math.min(worst[0], 1.05 / (ground + .05)); worst[1] = Math.min(worst[1], (Math.max(ground, light(27)) + .05) / (Math.min(ground, light(27)) + .05)); }
-        }
-        best[mode] = worst[0] > worst[1] ? 'rgb(255, 255, 255)' : 'rgb(27, 27, 27)';
-      }
+    const grounds = await page.evaluate(ground, [{light: '/' + walls[id].light.phone, dark: '/' + walls[id].dark.phone}, PHONES, CLOCK]);
+    const seen = await page.evaluate(([grounds, phones, [left, top, right, bottom]]) => {
       return [...document.querySelectorAll('.phones .s')].flatMap((s, n) => [...s.querySelectorAll('.clock')].map((c, m) => {
         const glass = s.getBoundingClientRect(), edge = s.clientLeft, x = glass.left + edge, y = glass.top + edge, w = s.clientWidth, h = s.clientHeight, text = document.createRange(); text.selectNodeContents(c);
         const wrong = [...text.getClientRects()].filter(r => r.left < x + w * left - 1 || r.right > x + w * right + 1 || r.top < y + h * top - 1 || r.bottom > y + h * bottom + 1).length;
         const colour = getComputedStyle(c).color, mode = m ? 'dark' : 'light', half = getComputedStyle(c).clipPath;
-        return {n, mode, wrong, right: colour === best[mode], colour, shape: Math.abs(w / h - phones[n][0] / phones[n][1]) < .01, shown: c.getClientRects().length > 0, half};
+        return {n, mode, wrong, right: colour === grounds[mode].best, colour, ground: grounds[mode], shape: Math.abs(w / h - phones[n][0] / phones[n][1]) < .01, shown: c.getClientRects().length > 0, half};
       }));
-    }, [{light: '/' + walls[id].light.phone, dark: '/' + walls[id].dark.phone}, PHONES, CLOCK]);
+    }, [grounds, PHONES, CLOCK]);
     await page.click('#clock');
     if (await page.locator('.clock:visible').count() || await page.textContent('#clock') !== 'Show the clock') say(`${engine}: /${id}/ does not take the clock away again`);
     if (seen.length !== 6 || new Set(seen.map(s => s.half)).size !== 2) say(`${engine}: /${id}/ has ${seen.length} clocks`);

@@ -6,7 +6,7 @@ import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, 
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {after, test} from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '../tools/common/browser'), built = resolve(process.env.SITE || join(kit, '../../../build/site'));
 const names = (process.env.ENGINES || 'chromium').split(','), root = mkdtempSync(join(tmpdir(), 'site-')), site = join(root, 'build/site'), at = join(root, 'tools/common/browser');
@@ -58,6 +58,22 @@ test('seven faults in seven windows are each named with their place, and each ha
     for (const [n, [width, light, step]] of planted.entries()) { assert.ok(err.includes(`FAIL ${name}: planted in ${step} on /${dirname(page)}/ at ${width} ${light}`), err); assert.ok(holds(name, step, n + 1)); }
     assert.ok(!holds(name, 'step number 2', 1)); assert.ok(!existsSync(trace(name, planted.length + 1)));
   }
+});
+
+test('a canvas that has not painted yet is no black ground for the clock', async () => {
+  // Nothing of the light picture is painted at the first two tries, and then nothing at all: that is said, and is neither white nor dark.
+  const {status, err} = await check(`import {ground} from '${pathToFileURL(resolve(kit, '../../browser/design.mjs'))}';
+  export default async ({browser, engine, address, say}) => {
+    const page = await browser.newPage(); await page.goto(address + '/lumen/');
+    const ask = empty => page.evaluate(empty => { const own = window.own ??= CanvasRenderingContext2D.prototype.drawImage; let n = 0; CanvasRenderingContext2D.prototype.drawImage = function (...all) { if (n++ >= empty) own.apply(this, all); }; }, empty)
+      .then(() => page.evaluate(ground, [{light: '/wallpapers/phone/lumen-light.jpg', dark: '/wallpapers/phone/lumen-dark.jpg'}, [[1170, 2532]], [.10, .08, .90, .28]]));
+    const right = await ask(0), late = await ask(2), never = await ask(1e9);
+    if (right.light.best !== 'rgb(27, 27, 27)' || right.dark.best !== 'rgb(255, 255, 255)') say(engine + ' as it is: ' + JSON.stringify(right));
+    if (JSON.stringify(late) !== JSON.stringify(right)) say(engine + ' late: ' + JSON.stringify(late));
+    if (never.light.best !== null || never.dark.best !== null) say(engine + ' never: ' + JSON.stringify(never));
+    await page.close();
+  };`);
+  assert.equal(err, ''); assert.equal(status, 0);
 });
 
 test('a lost picture below the fold is named with its page in each browser', async () => {
