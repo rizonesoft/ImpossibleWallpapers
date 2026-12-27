@@ -62,3 +62,53 @@ OVERALL: needs-attention
 - Implemented: finding 4, a canvas that stays empty is a sentence of its own and says nothing about the colour, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
 - Implemented: finding 5, the test has both cases now: seven windows with a trace each, and two pages in one window that share one, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
 - Implemented: finding 6, the number is read from the step that checks what will be published, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
+
+## Round 2: astra (`gpt-6.3-astra` via `codex`)
+
+- Writer: claude
+- Writer model: claude-opus-5-6
+- Run: 2026-12-27T17:48:01Z
+- Candidate: 9cde20a16418f3074cb8bb73d24ce6d8d09b6926
+- Effort: medium
+- Lenses: adversarial, integration, source-defect, consistency, quality, optimization
+- Lines: 38
+- Digest: 77a6c78c9956a814
+
+## adversarial: needs-attention
+
+1. **P2.** Interrupted trace replacement still destroys previous evidence. `tools/common/browser/check.mjs:58-60` deletes existing traces before copying replacements. The rationale in `docs/reviews/01-wallpapers/site-check.md:59` does not satisfy the section's interruption guarantee.
+   - Path: A repeated local browser check is terminated during trace publication or runs out of disk space.
+   - Evidence: traced. Interrupt `end()` after the deletion loop and before the first `copyFileSync`. The previous traces are gone.
+
+## integration: needs-attention
+
+2. **P1.** Seven broken pages can still produce one trace. `.github/workflows/pages.yml:81` increases the retention limit, while `tools/common/browser/check.mjs:50,67-74` deduplicates faults by browser context and reuses that context across pages.
+   - Path: A website change breaks seven design pages at the same viewport and appearance.
+   - Evidence: traced. Plant seven page-specific faults in the ordinary `look()` traversal. Each `tell()` supplies the same context, so `kept.has(file)` collapses all seven into one archive. This fails the explicit seven-trace acceptance criterion in `todo/01-wallpapers/TODO-01-wallpapers.md:403`.
+
+## source-defect: approve
+
+## consistency: approve
+
+## quality: needs-attention
+
+3. **P2.** The revised regression explicitly accepts the trace-sharing failure. `tests/browser.test.mjs:48-63` creates seven contexts artificially, plants an eighth fault in the first context and verifies that the eighth archive does not exist.
+   - Path: The production traversal encounters multiple broken URLs in one browser context.
+   - Evidence: traced. The fixture creates a context inside its loop at line 52. Production creates one outside its page loop at `tools/common/browser/check.mjs:67-74`. The regression passes while finding 2 remains reproducible.
+
+4. **P2.** The empty-canvas regression bypasses the repaired clock classification. `tests/browser.test.mjs:68-79` exercises `ground()` alone and never invokes the changed reporting logic.
+   - Path: A browser repeatedly returns an unpainted canvas during the production clock check.
+   - Evidence: traced. Revert `tools/browser/design.mjs:299-300` to the previous unconditional `!s.right` check. The fixture still receives `best: null` and passes, despite the original false colour diagnosis returning.
+
+5. **P3.** The workflow regression accepts malformed trace counts and rejects harmless formatting changes. `tests/browser.test.mjs:38` captures a numeric prefix and requires the command immediately afterward. Change the setting to `TRACES: 99oops`. The fixture receives `99`, while `tools/common/browser/check.mjs:27` converts the actual setting to `NaN` and retains no traces. Conversely, inserting a comment between the setting and command breaks the fixture despite preserving workflow behaviour.
+
+## optimization: approve
+
+LENS adversarial: findings
+LENS integration: findings
+LENS source-defect: clean
+LENS consistency: clean
+LENS quality: findings
+LENS optimization: clean
+HIGHEST: P1
+OVERALL: needs-attention

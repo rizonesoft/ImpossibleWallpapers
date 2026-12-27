@@ -31,6 +31,11 @@ export const ground = async ([sources, phones, [left, top, right, bottom]]) => {
   }
   return seen;
 };
+
+/* What is wrong with the clocks. A ground that could not be measured is said once, and is no fault of a colour. */
+export const clocks = (seen, grounds) => [
+  ...Object.entries(grounds).filter(([, {best}]) => !best).map(([mode]) => `the ${mode} picture could not be measured: the canvas stayed empty for five seconds, which says nothing about the page`),
+  ...seen.filter(s => s.wrong || s.ground.best && !s.right || !s.shape || !s.shown).map(s => `the clock of phone ${s.n + 1} is ${JSON.stringify(s)}`)];
 // The file a person would choose by hand for a screen: [width, height, pixels for one, the file, the file where a design has a tall picture]. An original of that very size takes its place. A phone without a tall picture gets the one
 // that keeps the best part, as the first page says.
 const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [1024, 1366, 2, 'tablet', 'phone'], [5120, 2880, 1, 'master'], [1920, 1085, 1, '2560'], [1707, 960, 1.5, '2560'], [1700, 1000, 1, '1920'], [1680, 1000, 1, 'laptop'], [1470, 1000, 1, 'laptop'], [1450, 1000, 1, 'tablet'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
@@ -296,8 +301,7 @@ export async function design({browser, engine, address, say, walls, given}) {
     await page.click('#clock');
     if (await page.locator('.clock:visible').count() || await page.textContent('#clock') !== 'Show the clock') say(`${engine}: /${id}/ does not take the clock away again`);
     if (seen.length !== 6 || new Set(seen.map(s => s.half)).size !== 2) say(`${engine}: /${id}/ has ${seen.length} clocks`);
-    for (const [mode, {best}] of Object.entries(grounds)) if (!best) say(`${engine}: the ${mode} picture of /${id}/ could not be measured at ${width}: the canvas stayed empty for five seconds, which says nothing about the page`);
-    for (const s of seen) if (s.wrong || s.ground.best && !s.right || !s.shape || !s.shown) say(`${engine}: /${id}/ at ${width}, the clock of phone ${s.n + 1} is ${JSON.stringify(s)}`);
+    for (const fault of clocks(seen, grounds)) say(`${engine}: /${id}/ at ${width}, ${fault}`);
   }
   for (const id of wide) { await page.goto(`${address}/${id}/`, {waitUntil: 'load'}); if (await page.locator('.phones, #clock').count()) say(`${engine}: /${id}/ shows phones, and has no tall picture`); }
   const map = await page.evaluate(async () => (await fetch('/sitemap.xml')).text());

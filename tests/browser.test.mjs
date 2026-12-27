@@ -6,6 +6,7 @@ import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, 
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {after, test} from 'node:test';
+import {clocks} from '../tools/browser/design.mjs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '../tools/common/browser'), built = resolve(process.env.SITE || join(kit, '../../../build/site'));
@@ -35,7 +36,7 @@ const check = product => new Promise(done => {
   run.on('close', status => { clearTimeout(clock); running.delete(run.pid); done({status, ...said}); });
 });
 // As many traces as the workflow keeps in the step that checks what will be published.
-const traces = /^ +TRACES: (\d+).*\n +run: node tools[/]common[/]browser[/]check[.]mjs build[/]site --all$/m.exec(readFileSync(join(kit, '../../../.github/workflows/pages.yml'), 'utf8'))[1];
+const traces = /^ +TRACES: (\d+)(?: +#.*)?\n +run: node tools[/]common[/]browser[/]check[.]mjs build[/]site --all$/m.exec(readFileSync(join(kit, '../../../.github/workflows/pages.yml'), 'utf8'))[1];
 const trace = (name, n = 1) => join(root, `build/trace-${name}-${n}.zip`);
 const holds = (name, step, n) => execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(b"".join(z.read(n) for n in z.namelist() if n.endswith((".trace", ".network"))))', trace(name, n)], {maxBuffer: 1 << 28}).includes(step);
 
@@ -77,6 +78,14 @@ test('a canvas that has not painted yet is no black ground for the clock', async
     await page.close();
   };`);
   assert.equal(err, ''); assert.equal(status, 0);
+});
+
+test('a ground that was not measured is said once, and only a measured one makes a colour wrong', () => {
+  const right = {n: 0, mode: 'light', wrong: 0, right: true, shape: true, shown: true, ground: {best: 'rgb(27, 27, 27)'}}, blind = {best: null};
+  assert.deepEqual(clocks([right], {light: right.ground}), []);
+  assert.match(clocks([{...right, right: false}], {light: right.ground}).join(), /^the clock of phone 1 is /);
+  assert.match(clocks([{...right, right: false, ground: blind}, {...right, n: 1, right: false, ground: blind}], {light: blind}).join('|'), /^the light picture could not be measured[^|]*$/);
+  for (const other of [{wrong: 1}, {shape: false}, {shown: false}]) assert.equal(clocks([{...right, ...other, right: false, ground: blind}], {light: blind}).length, 2);
 });
 
 test('a lost picture below the fold is named with its page in each browser', async () => {
