@@ -43,13 +43,14 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [x] |
 | 9 | §9 | Pictures that follow the day | §4 | [x] |
 | 10 | §10 | Page of its own for every design | §5, §9 | [x] |
-| 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
+| 11 | §11 | Answers of Impossible OS and Brand, and the traces of a red run | §18 | [ ] |
 | 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
 | 13 | §13 | Repairs of the shared tools, adopted | §1 | [x] |
 | 14 | §14 | Originals at 4K for the first five designs | §4 | [ ] |
 | 15 | §15 | Phone pictures for the first five designs | §5 | [ ] |
 | 16 | §16 | Windows by the sun, without another program | §9 | [ ] |
 | 17 | §17 | GNOME: a design in Appearance with one press | §10 | [ ] |
+| 18 | §18 | Who uses the wallpapers, each copy compared | §13 | [ ] |
 
 ## 1. Outside review of the first version
 
@@ -382,29 +383,27 @@ A design needs an address that can be shared and found, with its own title, pict
 > **Verified:** 2026-12-27 | §10 | e62088550d4209b201dce85026be1e1c436e3048
 > **Review:** `docs/reviews/d01-t01-s10.json`
 
-## 11. Rows of the family list and proof of every importer
+## 11. Answers of Impossible OS and Brand, and the traces of a red run
 
-Impossible SDK keeps the list of what every repository of the family takes from the others (`tools/family_sync.py`, `site/family.json`). This repository has its rows there, and here the website says who uses it and at which commit. It waits until Impossible OS and the programs have switched their imports from Impossible Brand to this repository.
+What this repository can prove by itself about its importers is D01 T01 §18. Here stands what only others can decide: whether the old copy in Impossible Brand goes, how the website hands Impossible OS a design with one press, and how many traces the shared browser check keeps. It waits for Impossible OS, Impossible Brand and Impossible Icons.
 
-**Phase:** 1
+**Phase:** 3
 **Needs:** third-party
 **Surface:** no
 **Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
 
 **Build order:**
 
-1. Read the rows of this repository in Impossible SDK's `site/family.json`. Done when: each row is answered here.
-2. Show the importers on the website. Done when: the page names each with its commit.
+1. Write each answer into `docs/who-uses-them.md`. Done when: it names what Impossible OS and Impossible Brand said.
+2. Offer the press that Impossible OS names. Done when: the browser check finds it.
 
-- [ ] Compare the rows of `../SDK/site/family.json` about this repository with `family.json` here. Done when: a row that names a file which is not here is a fault of `tools/drift.py`. Cheaper substitute: a list kept twice by hand.
-- [ ] Read in each importer which commit of the wallpapers it has, and compare its files with that commit in `tools/drift.py`. Done when: a changed copy in an importer is found in a test and sent to its owner with `helio ask`. Cheaper substitute: trusting the commit it names.
-- [ ] Write the page `docs/who-uses-them.md` with the importers, made by `tools/readme.py`. Done when: each stands there with its commit and how far it is behind. Cheaper substitute: a list written once.
-- [ ] Ask Impossible Brand with `helio ask impossible/brand` whether its old copy is gone. Done when: the wallpapers are in one place only and `docs/who-uses-them.md` says so. Cheaper substitute: two places that may differ.
-- [ ] Ask Impossible OS with `helio ask impossible/main` how the website hands it a wallpaper with one press, both lights at once, so that the system changes them with its appearance and nobody replaces a file by hand, and offer that press beside the downloads. Done when: the browser check finds the button with the address that Impossible OS names, for both lights where the system can take them and else for the light that is shown, and nothing where the system has no such way; if Impossible OS refuses, its answer stands in `docs/who-uses-them.md`. Cheaper substitute: the way by hand in `docs/use.md` alone.
+- [ ] Take the answer of Impossible Brand (asked on 2026-12-27, 1798378737778607-768cf0) whether its old copy is gone. Done when: the wallpapers are in one place only and `docs/who-uses-them.md` says so. Cheaper substitute: two places that may differ.
+- [ ] Take the answer of Impossible OS (asked on 2026-12-27, 1798378737683973-ab410e) how the website hands it a wallpaper with one press, both lights at once, so that the system changes them with its appearance and nobody replaces a file by hand, and offer that press beside the downloads. Done when: the browser check finds the button with the address that Impossible OS names, for both lights where the system can take them and else for the light that is shown, and nothing where the system has no such way; if Impossible OS refuses, its answer stands in `docs/who-uses-them.md`. Cheaper substitute: the way by hand in `docs/use.md` alone.
+- [ ] Prove the copy of Impossible OS in `tools/importers.py`, once its D08 T01 §12 has brought `wallpapers` to `resources/backgrounds` and the list of Impossible SDK has a row for it. Done when: `docs/who-uses-them.md` names it with its commit. Cheaper substitute: leaving it out.
 - [ ] Keep in `.github/workflows/pages.yml` a trace of every broken page of a red run, also after the fifth of one browser, once `tools/common/browser/check.mjs` of Impossible Icons lets the number be named (asked for on 2026-12-27). Done when: seven planted faults in one browser leave seven traces in the artifact of the run, each with its own step. Cheaper substitute: the five that are kept now.
-- [ ] Commit: `family: every importer named and proven`
+- [ ] Commit: `family: the answers of the importers`
 
-**Test checkpoint:** `python3 tools/drift.py` exits 0 and names each importer; a planted change in a copy makes it fail.
+**Test checkpoint:** `python3 tools/drift.py` exits 0 and names Impossible OS, and the check of the browsers finds the press or `docs/who-uses-them.md` says why there is none.
 
 ## 12. Picture for shared links on GitHub
 
@@ -549,6 +548,34 @@ A person on GNOME loads a ZIP, unpacks it, opens the folder and runs `Use.sh` wi
 - [ ] Commit: `packs: GNOME gets all designs in one package`
 
 **Test checkpoint:** `tests/gnome.sh` ends with 0 faults on GNOME 46 and on the newest, and fails when a design is missing from the package.
+
+## 18. Who uses the wallpapers, each copy compared
+
+Impossible Fonts, Brand, Icons, Cursors and Sounds take files from here. Impossible SDK keeps the list (`site/family.json`). Nobody compares those copies with the commit they came from, and a visitor cannot see who uses them. This was part of D01 T01 §11 and waits for nobody, so it stands alone since 2026-12-27.
+
+**Phase:** 3
+**Needs:** none
+**Surface:** no
+**Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. Files of other repositories and answers of GitHub are input from outside: they are checked before use, an answer that is missing or broken changes no file, and nothing from them is run or reaches the page unchecked. One run writes at a time; a run killed at any point leaves the old page whole. People who may push here are trusted, but slip.
+
+**Build order:**
+
+1. Read the rows about this repository in `tools/importers.py`. Done when: each row has an answer.
+2. Compare each copy with the commits here. Done when: a changed copy is a fault.
+3. Write `docs/who-uses-them.md`. Done when: the website shows it as a guide.
+4. Let `tools/drift.py` renew it. Done when: `family.json` has the row.
+
+- [ ] Read the rows of `site/family.json` of Impossible SDK whose owner is this repository, in `tools/importers.py`. Done when: a test finds a row that names a file which is not here, and a row of a form that is not known, each as a fault with the importer's name. Cheaper substitute: a list kept twice by hand.
+- [ ] Find for each copy, a file or a folder, the newest commit here with the same files, in `tools/importers.py`. Done when: tests with a copy that is the newest, one that is two changes behind, one with a changed file, one with a file less and one with a file more give each its own answer, and the last three are faults that name the file. Cheaper substitute: comparing with the newest commit only.
+- [ ] Prove for a pin (Impossible Fonts) that its commit is one of `main` here and that the digests beside it are those of the files at that commit, in `tools/importers.py`. Done when: a test finds a commit that is not here, a commit of another branch and a wrong digest. Cheaper substitute: trusting the commit it names.
+- [ ] Refuse in `tools/importers.py` to guess when nobody answers. Done when: tests with silence, HTML, `[]`, `{}` and a cut answer in the place of each question end with exit code 75, and `docs/who-uses-them.md` keeps its bytes. Cheaper substitute: a page without the importer that was silent.
+- [ ] Write `docs/who-uses-them.md` with `python3 tools/importers.py --write`. Done when: each importer stands there with what it uses, the commit it has with its date, both as a link, and how many changes it is behind, and a second run changes no byte. Cheaper substitute: a list written once.
+- [ ] Name the page in `guides` of `family.json`. Done when: a build of the website has `docs/who-uses-them/`, and the check of the browsers passes on it at every width. Cheaper substitute: a file that only GitHub shows.
+- [ ] Give `tools/drift.py` the row `importers` in `family.json`, of the kind `made`. Done when: `python3 tools/drift.py` names it `in step`, a page of yesterday is made again by `--repair`, and a changed copy stays a fault after the repair. Cheaper substitute: a person who runs the tool.
+- [ ] Send each fault that the first true run finds to its owner with `helio ask`. Done when: the run file has the number of each request, or says that there was no fault. Cheaper substitute: a red check that nobody reads.
+- [ ] Commit: `family: every importer named and compared`
+
+**Test checkpoint:** `python3 tools/drift.py` exits 0 and has a row for the importers, `docs/who-uses-them.md` names five of them, and a planted change in a copy makes the check fail.
 
 ## Verification
 

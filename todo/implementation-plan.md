@@ -16,14 +16,13 @@ Sections: 1 | Checklist items: 14
 
 ### Phase 1: Releases, measurements and family
 
-Sections: 4 | Checklist items: 28
+Sections: 3 | Checklist items: 21
 
-| Status | Reference   | Deliverable                                         | Needs       | Items |
-| ------ | ----------- | --------------------------------------------------- | ----------- | ----- |
-| [x]    | D01 T01 §2  | Releases with a version and checksums               | none        | 7     |
-| [x]    | D01 T01 §3  | Views of a desktop, measured for every design       | none        | 5     |
-| [ ]    | D01 T01 §11 | Rows of the family list and proof of every importer | third-party | 7     |
-| [x]    | D01 T01 §13 | Repairs of the shared tools, adopted                | none        | 9     |
+| Status | Reference   | Deliverable                                   | Needs | Items |
+| ------ | ----------- | --------------------------------------------- | ----- | ----- |
+| [x]    | D01 T01 §2  | Releases with a version and checksums         | none  | 7     |
+| [x]    | D01 T01 §3  | Views of a desktop, measured for every design | none  | 5     |
+| [x]    | D01 T01 §13 | Repairs of the shared tools, adopted          | none  | 9     |
 
 ### Phase 2: Sharper and more designs
 
@@ -41,14 +40,16 @@ Sections: 7 | Checklist items: 40
 
 ### Phase 3: Every system and every design its page
 
-Sections: 4 | Checklist items: 23
+Sections: 6 | Checklist items: 37
 
-| Status | Reference   | Deliverable                                  | Needs          | Items |
-| ------ | ----------- | -------------------------------------------- | -------------- | ----- |
-| [x]    | D01 T01 §9  | Pictures that follow the day                 | none           | 6     |
-| [x]    | D01 T01 §10 | Page of its own for every design             | none           | 10    |
-| [ ]    | D01 T01 §16 | Windows by the sun, without another program  | owner-decision | 3     |
-| [ ]    | D01 T01 §17 | GNOME: a design in Appearance with one press | owner-decision | 4     |
+| Status | Reference   | Deliverable                                                     | Needs          | Items |
+| ------ | ----------- | --------------------------------------------------------------- | -------------- | ----- |
+| [x]    | D01 T01 §9  | Pictures that follow the day                                    | none           | 6     |
+| [x]    | D01 T01 §10 | Page of its own for every design                                | none           | 10    |
+| [ ]    | D01 T01 §16 | Windows by the sun, without another program                     | owner-decision | 3     |
+| [ ]    | D01 T01 §17 | GNOME: a design in Appearance with one press                    | owner-decision | 4     |
+| [ ]    | D01 T01 §18 | Who uses the wallpapers, each copy compared                     | none           | 9     |
+| [ ]    | D01 T01 §11 | Answers of Impossible OS and Brand, and the traces of a red run | third-party    | 5     |
 
 ### Phase 99: Manual, operator only
 
@@ -58,6 +59,6 @@ Sections: 1 | Checklist items: 2
 | ------ | ----------- | ---------------------------------- | -------- | ----- |
 | [ ]    | D01 T01 §12 | Picture for shared links on GitHub | operator | 2     |
 
-Progress: 11/17 verified sections, 0 ready to run now.
+Progress: 11/18 verified sections, 1 ready to run now.
 
-Checklist: 83/107 items completed (includes Commit items).
+Checklist: 83/114 items completed (includes Commit items).
