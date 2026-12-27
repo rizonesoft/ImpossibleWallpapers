@@ -4,6 +4,8 @@
 #     sh gnome.sh             use the two pictures beside this file; Settings, Appearance lists the design too
 #     sh gnome.sh --remove    the backgrounds from before come back, and nothing of ours stays
 #
+# Use.sh and Remove.sh do the same for a person who does not type: "Run as a Program" in Files.
+#
 # When you choose another background yourself, that one stays, also when it is only the one for the dark style. Each run makes a folder of
 # its own with a name nobody has, and only what it put there is ever taken away. "before" holds the settings from before and the names of
 # those folders. It is written first and goes last, so a run that breaks off, or a full disk, is put right by the next one. It is a link
@@ -62,7 +64,7 @@ main() {
         done
         rm -f "$spare"
     }
-    lost='GNOME did not keep the change. Make room on the disk, then run this again, or run it with --remove.'
+    lost='GNOME did not keep the change. Make room on the disk, then run this again, or run Remove.sh.'
     kept() { [ -L "$1" ] && [ "$(readlink "$1" | head -n 1)" = "$first" ]; }     # a record of this script
     was() { ! kept "$before" || readlink "$before" | sed -n "s|^$1 ||p"; }
     now() { case $1 in picture-options) echo "$options" ;; picture-uri-dark) echo "$uri_dark" ;; *) echo "$uri" ;; esac; }
@@ -136,7 +138,7 @@ main() {
         kept "$one" || { [ ! -e "$one" ] && [ ! -L "$one" ]; } || fail "$one is there already, and not from here. Move it to another place, then run this again."
     done
     ! kept "$before.new" || rm "$before.new"
-    room='It could not be written, so your background is as it was. Make room on the disk, then run this again, or run it with --remove.'
+    room='It could not be written, so your background is as it was. Make room on the disk, then run this again, or run Remove.sh.'
     piece=
     while [ -z "$piece" ] || [ -e "$folder/$piece" ] || [ -e "$lists/impossible-wallpapers-$piece.xml" ]; do piece=$design-$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n'); done
     old=$(was piece)
@@ -179,6 +181,6 @@ XML
     # shellcheck disable=SC2086
     clear_ $old
     keep "$piece" || true      # the longer one is as right
-    echo "$title is your background, light and dark. It follows Settings, Appearance, Style. To go back: sh gnome.sh --remove"
+    echo "$title is your background, light and dark. It follows Settings, Appearance, Style. To go back, run Remove.sh."
 }
 main "$@"

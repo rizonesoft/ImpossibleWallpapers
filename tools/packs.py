@@ -86,13 +86,12 @@ Remove.cmd    back to the wallpaper from before; Settings, Apps, Installed apps 
 Only one of the two: open {design}-light.themepack or {design}-dark.themepack. It also sets the colour of Windows.
 """, "gnome": """{title}, for GNOME
 
-Open this folder in a terminal and run
+Unpack the whole archive first. Then, in Files, a right click and "Run as a Program" on
 
-    sh gnome.sh
+Use.sh        both pictures, changed with the style of GNOME
+Remove.sh     back to the backgrounds from before
 
-GNOME then changes the two with its style. To go back to the background from before:
-
-    sh gnome.sh --remove
+In a terminal: sh gnome.sh, and sh gnome.sh --remove
 """}
 MORE = "\nMore: https://wallpapers.impossibleos.co/docs/use/\nCC BY 4.0, see LICENSE.txt\n"
 
@@ -106,7 +105,7 @@ def packed(root, row, pair):
     how = {kind: {"how.txt": (text.format(title=title, design=design) + MORE).encode()} for kind, text in HOW.items()}
     how["windows"] = {name: text.replace(b"\n", b"\r\n") for name, text in (how["windows"] | {name: (root / "install" / name).read_bytes() for name in ("Use.cmd", "Remove.cmd")}).items()}
     return {"windows": archive(both | themes | how["windows"] | {"windows.ps1": (root / "install/windows.ps1").read_bytes()}),
-            "gnome": archive(both | how["gnome"] | {"gnome.sh": (root / "install/gnome.sh").read_bytes()})}
+            "gnome": archive(both | how["gnome"] | {name: (root / "install" / name).read_bytes() for name in ("gnome.sh", "Use.sh", "Remove.sh")}, runs=("Use.sh", "Remove.sh"))}
 
 
 def make(root, listed, version, macs=None):
