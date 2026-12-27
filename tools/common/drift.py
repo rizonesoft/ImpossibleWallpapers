@@ -327,14 +327,14 @@ def copy(row, repair):
                 left.append(faults[-1])
     if not repair or links:     # a list with a link in it is not taken, no part of it
         return faults, [], faults
-    stock, new, came, again, told_at = Stock(row["name"], {there[source][0] for source in fetch.values()}), {}, {}, set(), [time.monotonic()]
+    names = {there[source][0] for source in fetch.values()}     # a file that goes to two places is one
+    stock, new, came, again, told_at = Stock(row["name"], names), {}, {}, set(), [time.monotonic()]
 
     def count(more="", now=False):
         """How far it is, once a second at most."""
         if now or time.monotonic() - told_at[0] >= 1:
             told_at[0] = time.monotonic()
-            old = sum(there[fetch[here]][0] in again for here in new)
-            tell(f"{row['name']}: {len(new)} of {len(fetch)} files" + (f", {old} kept from a run before and {len(new) - old} fetched" if old else "") + more)
+            tell(f"{row['name']}: {len(came)} of {len(names)} files" + (f", {len(again)} kept from a run before and {len(came) - len(again)} fetched" if again else "") + more)
 
     def coming(size, most):
         """The file that comes now, said each second by fetch: how much of it, how fast and how long still."""
@@ -342,14 +342,17 @@ def copy(row, repair):
         count(f", {size / 1024:.0f} KB" + (f" of {most / 1024:.0f}" if most else "") + f" of the next at {speed / 1024:.0f} KB a second" + (f", {(most - size) / speed:.0f} s to go" if most and speed else ""), now=True)
     for here, source in fetch.items():
         name, start = there[source][0], time.monotonic()
-        if name not in came and (data := stock.take(name)) is not None:
+        if name in came:
+            new[here] = came[name]
+            continue
+        if (data := stock.take(name)) is not None:
             came[name] = data
             again.add(name)
-        for place in (commit, "main") if name not in came else ():     # a file that goes to two places comes once
+        for place in (commit, "main") if name not in came else ():
             try:
                 data = get(f"https://raw.githubusercontent.com/{row['owner']}/{place}/{quote(source)}", heard=coming)
             except Unreachable:
-                tell(f"{row['name']}: broke off after {len(new)} of {len(fetch)} files" + (", and the next repair asks only for the rest" if stock.open else ""))
+                tell(f"{row['name']}: broke off after {len(came)} of {len(names)} files" + (", and the next repair asks only for the rest" if stock.open else ""))
                 raise
             if data is not None and blob(data) == name:
                 came[name] = data
@@ -358,7 +361,7 @@ def copy(row, repair):
         if name not in came:
             raise Unreachable(f"{source}: what came is not what the owner lists")
         new[here] = came[name]
-        count(now=len(new) in (1, len(fetch)))
+        count(now=len(came) in (1, len(names)))
 
     def still(here, owner=None):
         """Looked at again before it is touched: somebody may have worked on it while the files came."""

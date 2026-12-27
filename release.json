@@ -1,120 +1,120 @@
 {
-  "version": "1.2.3",
+  "version": "1.3.0",
   "date": "2026-12-27",
-  "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/tag/v1.2.3",
-  "archive": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-1.2.3.zip",
+  "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/tag/v1.3.0",
+  "archive": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-1.3.0.zip",
   "size": 25840569,
-  "sums": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/SHA256SUMS",
+  "sums": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/SHA256SUMS",
   "packs": {
     "aurora": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-aurora-gnome-1.2.3.zip",
-        "size": 3662492
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-aurora-gnome-1.3.0.zip",
+        "size": 3663842
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-aurora-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-aurora-mac-1.3.0.heic",
         "size": 5829952
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-aurora-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-aurora-windows-1.3.0.zip",
         "size": 7315470
       }
     },
     "faultline": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-faultline-gnome-1.2.3.zip",
-        "size": 3067004
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-faultline-gnome-1.3.0.zip",
+        "size": 3068355
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-faultline-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-faultline-mac-1.3.0.heic",
         "size": 3521984
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-faultline-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-faultline-windows-1.3.0.zip",
         "size": 6129673
       }
     },
     "lumen": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-lumen-gnome-1.2.3.zip",
-        "size": 3654868
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-lumen-gnome-1.3.0.zip",
+        "size": 3656217
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-lumen-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-lumen-mac-1.3.0.heic",
         "size": 5676068
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-lumen-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-lumen-windows-1.3.0.zip",
         "size": 7298865
       }
     },
     "origami": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-origami-gnome-1.2.3.zip",
-        "size": 3453474
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-origami-gnome-1.3.0.zip",
+        "size": 3454824
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-origami-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-origami-mac-1.3.0.heic",
         "size": 5576925
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-origami-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-origami-windows-1.3.0.zip",
         "size": 6900276
       }
     },
     "silk": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-silk-gnome-1.2.3.zip",
-        "size": 1137278
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-silk-gnome-1.3.0.zip",
+        "size": 1138628
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-silk-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-silk-mac-1.3.0.heic",
         "size": 1935809
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-silk-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-silk-windows-1.3.0.zip",
         "size": 2265069
       }
     },
     "strata": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-strata-gnome-1.2.3.zip",
-        "size": 1671284
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-strata-gnome-1.3.0.zip",
+        "size": 1672635
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-strata-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-strata-mac-1.3.0.heic",
         "size": 2406684
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-strata-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-strata-windows-1.3.0.zip",
         "size": 3336984
       }
     },
     "tideglass": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-tideglass-gnome-1.2.3.zip",
-        "size": 1591025
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-tideglass-gnome-1.3.0.zip",
+        "size": 1592375
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-tideglass-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-tideglass-mac-1.3.0.heic",
         "size": 2019206
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-tideglass-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-tideglass-windows-1.3.0.zip",
         "size": 3174422
       }
     },
     "vesper": {
       "gnome": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-vesper-gnome-1.2.3.zip",
-        "size": 1746336
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-vesper-gnome-1.3.0.zip",
+        "size": 1747684
       },
       "mac": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-vesper-mac-1.2.3.heic",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-vesper-mac-1.3.0.heic",
         "size": 2371520
       },
       "windows": {
-        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.2.3/impossible-wallpapers-vesper-windows-1.2.3.zip",
+        "address": "https://github.com/rizonesoft/ImpossibleWallpapers/releases/download/v1.3.0/impossible-wallpapers-vesper-windows-1.3.0.zip",
         "size": 3487444
       }
     }

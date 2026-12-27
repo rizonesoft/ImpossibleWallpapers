@@ -402,14 +402,14 @@ sys.exit(drift.main())"""
             out, said, first = look("--repair")
             self.assertEqual((first, {p.name: p.read_bytes() for p in (self.root / "mine").iterdir()}), (["a.svg", "b.svg", *["c.svg"] * 4], before))
             self.assertIn("art: unreachable", out)
-            self.assertEqual(said, ["art: looking", "art: 1 of 6 files", "art: broke off after 2 of 6 files, and the next repair asks only for the rest"])
+            self.assertEqual(said, ["art: looking", "art: 1 of 5 files", "art: broke off after 2 of 5 files, and the next repair asks only for the rest"])
             held = lambda: {p.name: p.read_bytes() for home in kept.iterdir() if home != other.parent for p in home.iterdir()}
             self.assertEqual(held(), {drift.blob(n * 9): n * 9 for n in (b"a", b"b")})
             self.assertEqual(look()[2], [])     # a look alone fetches nothing and leaves what is kept
             self.assertEqual(len(held()), 2)
             broken.clear()
             out, said, second = look("--repair")
-            self.assertEqual((second, said[-1]), (["c.svg", "d.svg", "e.svg"], "art: 6 of 6 files, 3 kept from a run before and 3 fetched"))
+            self.assertEqual((second, said[-1]), (["c.svg", "d.svg", "e.svg"], "art: 5 of 5 files, 2 kept from a run before and 3 fetched"))
             self.assertEqual({f"art/{p.name}": p.read_bytes() for p in (self.root / "mine").iterdir()}, there)
             subprocess.run(["git", "add", "mine"], cwd=self.root, check=True)
             there |= {f"art/{n}.svg": n.encode() * 8 for n in "abcde"} | {"art/twin.svg": b"a" * 8}
@@ -418,7 +418,7 @@ sys.exit(drift.main())"""
             broken.clear()
             there["art/b.svg"] = b"B" * 9     # the owner went on in the meantime
             out, said, second = look("--repair")
-            self.assertEqual((second, said[-1]), (["b.svg", "c.svg", "d.svg", "e.svg"], "art: 6 of 6 files, 2 kept from a run before and 4 fetched"))
+            self.assertEqual((second, said[-1]), (["b.svg", "c.svg", "d.svg", "e.svg"], "art: 5 of 5 files, 1 kept from a run before and 4 fetched"))
             self.assertEqual({f"art/{p.name}": p.read_bytes() for p in (self.root / "mine").iterdir()}, there)
             self.assertEqual({p.name for p in (self.root / "mine").iterdir() if p.stat().st_mode & 0o100}, {"e.svg"})
             self.assertEqual(([p.name for p in kept.iterdir()], other.read_bytes(), report.read_text()), (["another row"], b"x", "[]"))     # only its own is taken away
