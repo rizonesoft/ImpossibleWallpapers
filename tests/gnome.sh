@@ -142,11 +142,12 @@ run "$PWD/Downloads/lumen/Remove.sh" 645
 same 'Remove.sh, and both are as before all designs' "$(until_ state "$before")" "$before"
 same 'a window says so' "$(window 'Impossible Wallpapers is gone from here.')" yes
 enter; same 'and Enter closes it' "$(window '')" yes; nautilus -q || true; style default; same 'no file is left' "$(left)" 0
-for file in Use.sh Remove.sh; do      # the archive was not unpacked to its end: the installer is empty
-    rm -rf /home/person/Downloads/part; mkdir Downloads/part; cp "Downloads/lumen/$file" Downloads/part; : >Downloads/part/gnome.sh
-    run "$PWD/Downloads/part/$file" 475; same "$file with an empty installer says so in a window" "$(window 'Unpack the whole archive first')" yes
-    shot "files-part-$file" 0; enter; same 'and Enter closes it' "$(window '') $(state) $(left)" "yes $before 0"; nautilus -q || true
-done
+for file in Use.sh Remove.sh; do for part in none empty half; do      # the archive was not unpacked to its end
+    rm -rf /home/person/Downloads/part; mkdir Downloads/part; cp "Downloads/lumen/$file" Downloads/part
+    case $part in empty) : >Downloads/part/gnome.sh ;; half) head -c 4000 Downloads/lumen/gnome.sh >Downloads/part/gnome.sh ;; esac
+    run "$PWD/Downloads/part/$file" 475; same "$file with an installer that is $part says so in a window" "$(window 'Unpack the whole archive first')" yes
+    shot "files-part-$part-$file" 0; enter; same 'and Enter closes it' "$(window '') $(state) $(left)" "yes $before 0"; nautilus -q || true
+done; done
 (cd silk && sh gnome.sh >/dev/null)
 
 echo 'And back'
@@ -256,7 +257,8 @@ sed -i '2{p;s/dark/more/}' cut/pictures.sha256; wrong 'a longer list'
 printf abc >>cut/pictures.sha256; wrong 'a list with half a line more'
 rm cut/silk-dark.jpg; same 'Use.sh says it as well' "$(sh cut/Use.sh 2>&1 </dev/null | grep -c 'silk-dark.jpg is not there, or not whole. Unpack the whole archive again') $(state) $(left)" "1 $before 0"
 for file in Use.sh Remove.sh; do for part in none empty half; do rm -rf /home/person/alone; mkdir alone; cp silk/$file alone
-    case $part in empty) : >alone/gnome.sh ;; half) head -c 4000 silk/gnome.sh >alone/gnome.sh ;; esac; same "$file with an installer that is $part" "$(sh alone/$file 2>&1 </dev/null) $(state) $(left)" "Unpack the whole archive first, and run this in the folder it makes. $before 0"; done; done
+    case $part in empty) : >alone/gnome.sh ;; half) head -c 4000 silk/gnome.sh >alone/gnome.sh ;; esac; same "$file with an installer that is $part" "$(sh alone/$file 2>&1 </dev/null || echo "ended with $?") $(state) $(left)" "Unpack the whole archive first, and run this in the folder it makes.
+ended with 1 $before 0"; done; done
 rm -r cut; cp -r silk cut
 
 echo 'Files of somebody else'

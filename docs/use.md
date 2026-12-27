@@ -85,7 +85,7 @@ Each release is tried on macOS 15 and on the newest macOS, with every design, be
 GNOME 46 and newer, such as Ubuntu 24.04.
 
 1. Open the ZIP in Files, which unpacks it into a folder.
-2. In that folder, a right click on `Use.sh`, then "Run as a Program". A window says what it did. (A double click only opens the file to read.)
+2. In that folder, a right click on `Use.sh`, then "Run as a Program". A window says what it did. (A double click only opens the file to read.) Archives from before version 1.3.0 do not have `Use.sh`: type `sh gnome.sh` there, as below.
 
 The background changes with the style in Settings, Appearance, and the design stands there in the list. **To another design:** do the same with its ZIP. **Back:** the same with `Remove.sh`. Both backgrounds from before come back, and nothing stays. **You would rather type:** `sh gnome.sh`, and `sh gnome.sh --remove`.
 
