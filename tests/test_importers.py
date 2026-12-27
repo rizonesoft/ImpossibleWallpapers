@@ -123,6 +123,7 @@ class Importers(unittest.TestCase):
         text, stamp = self.page.read_text(), self.page.stat().st_mtime_ns
         links = dict(re.findall(r"(?m)^\[(\w+)\]: (\S+)$", text))
         table = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.splitlines() if re.match(r"\| \[", line)]
+        table = [[line[n] for n in (0, 2, 3, 4, 1)] for line in table]     # who, what, commit, day, behind
         home = f"https://github.com/{US}"
         seen = [(*(re.fullmatch(r"\[`?(.+?)`?\]\[(\w+)\]", cell).groups() for cell in line[:3]), line[3], line[4]) for line in table]
         self.assertEqual([(who[0], what[0], links[what[1]], commit[0], links[commit[1]], date, late.split("]")[0]) for who, what, commit, date, late in seen], [

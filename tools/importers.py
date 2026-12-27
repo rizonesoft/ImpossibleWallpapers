@@ -234,10 +234,10 @@ def page(lines, repository):
     rows, links = [], []
     for n, (member, theirs, source, to, commit, day, behind) in enumerate(sorted(lines, key=lambda line: (line[0]["name"], line[2])), 1):
         late = f"[{behind} change{'s' * (behind > 1)}][{n}b]" if behind else "newest"
-        rows.append(f"| [{member['name']}][{n}] | [`{source}`][{n}f] | [`{commit[:7]}`][{n}c] | {day} | {late} |")
+        rows.append(f"| [{member['name']}][{n}] | {late} | [`{source}`][{n}f] | [`{commit[:7]}`][{n}c] | {day} |")     # on a phone only the first ones are seen at once
         links += [f"[{n}]: {member['site'] or member['repository']}", f"[{n}f]: {HOME}{theirs}/{'blob' if '.' in to.rpartition('/')[2] else 'tree'}/main/{to}", f"[{n}c]: {HOME}{repository}/commit/{commit}"]
         links += [f"[{n}b]: {HOME}{repository}/commits/main/{source}"] if behind else []
-    return TOP.format(home=HOME + repository) + "\n".join(["| Who | What | Commit | From | Behind |", "| --- | --- | --- | --- | --- |", *rows, "", *links]) + "\n" + END
+    return TOP.format(home=HOME + repository) + "\n".join(["| Who | Behind | What | Commit | From |", "| --- | --- | --- | --- | --- |", *rows, "", *links]) + "\n" + END
 
 
 def main():
