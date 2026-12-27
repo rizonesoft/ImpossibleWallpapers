@@ -34,8 +34,8 @@ const check = product => new Promise(done => {
   for (const [name, stream] of [['out', run.stdout], ['err', run.stderr]]) stream.setEncoding('utf8').on('data', text => { said[name] += text; });
   run.on('close', status => { clearTimeout(clock); running.delete(run.pid); done({status, ...said}); });
 });
-// As many traces as the workflow keeps.
-const traces = /^ +TRACES: (\d+)/m.exec(readFileSync(join(kit, '../../../.github/workflows/pages.yml'), 'utf8'))[1];
+// As many traces as the workflow keeps in the step that checks what will be published.
+const traces = /^ +TRACES: (\d+).*\n +run: node tools[/]common[/]browser[/]check[.]mjs build[/]site --all$/m.exec(readFileSync(join(kit, '../../../.github/workflows/pages.yml'), 'utf8'))[1];
 const trace = (name, n = 1) => join(root, `build/trace-${name}-${n}.zip`);
 const holds = (name, step, n) => execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(b"".join(z.read(n) for n in z.namelist() if n.endswith((".trace", ".network"))))', trace(name, n)], {maxBuffer: 1 << 28}).includes(step);
 
@@ -50,12 +50,15 @@ test('seven faults in seven windows are each named with their place, and each ha
   const {status, out, err} = await check(`export default async ({browser, engine, address, say}) => {
     for (const [width, colorScheme, step] of ${JSON.stringify(planted)}) {
       const context = await browser.newContext({viewport: {width, height: 800}, colorScheme}), page = await context.newPage();
-      await page.goto(address + '/${dirname(page)}/'); await page.evaluate(step => step, step); say(engine + ': planted in ' + step, context); await context.close();
+      await page.goto(address + '/${dirname(page)}/'); await page.evaluate(step => step, step); say(engine + ': planted in ' + step, context);
+      if (width === 390) { await page.goto(address + '/'); await page.evaluate(step => step, 'on a second page'); say(engine + ': planted on a second page', context); }     // two pages of one window share a trace
+      await context.close();
     }
   };`);
-  assert.equal(status, 1); assert.equal(out.trim(), `${planted.length * names.length} faults`);
+  assert.equal(status, 1); assert.equal(out.trim(), `${(planted.length + 1) * names.length} faults`);
   for (const name of names) {
     for (const [n, [width, light, step]] of planted.entries()) { assert.ok(err.includes(`FAIL ${name}: planted in ${step} on /${dirname(page)}/ at ${width} ${light}`), err); assert.ok(holds(name, step, n + 1)); }
+    assert.ok(err.includes(`FAIL ${name}: planted on a second page on / at 390 dark`), err); assert.ok(holds(name, 'on a second page', 1));
     assert.ok(!holds(name, 'step number 2', 1)); assert.ok(!existsSync(trace(name, planted.length + 1)));
   }
 });

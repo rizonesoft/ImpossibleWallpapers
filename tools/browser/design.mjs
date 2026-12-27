@@ -296,7 +296,8 @@ export async function design({browser, engine, address, say, walls, given}) {
     await page.click('#clock');
     if (await page.locator('.clock:visible').count() || await page.textContent('#clock') !== 'Show the clock') say(`${engine}: /${id}/ does not take the clock away again`);
     if (seen.length !== 6 || new Set(seen.map(s => s.half)).size !== 2) say(`${engine}: /${id}/ has ${seen.length} clocks`);
-    for (const s of seen) if (s.wrong || !s.right || !s.shape || !s.shown) say(`${engine}: /${id}/ at ${width}, the clock of phone ${s.n + 1} is ${JSON.stringify(s)}`);
+    for (const [mode, {best}] of Object.entries(grounds)) if (!best) say(`${engine}: the ${mode} picture of /${id}/ could not be measured at ${width}: the canvas stayed empty for five seconds, which says nothing about the page`);
+    for (const s of seen) if (s.wrong || s.ground.best && !s.right || !s.shape || !s.shown) say(`${engine}: /${id}/ at ${width}, the clock of phone ${s.n + 1} is ${JSON.stringify(s)}`);
   }
   for (const id of wide) { await page.goto(`${address}/${id}/`, {waitUntil: 'load'}); if (await page.locator('.phones, #clock').count()) say(`${engine}: /${id}/ shows phones, and has no tall picture`); }
   const map = await page.evaluate(async () => (await fetch('/sitemap.xml')).text());
