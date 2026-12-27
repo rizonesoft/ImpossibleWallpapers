@@ -4,13 +4,19 @@ const tell = v => v < 1 ? 'Night' : v > 99 ? 'Day' : `${v} percent day`;
 at.addEventListener('input', () => { glass.style.setProperty('--at', at.value + '%'); at.setAttribute('aria-valuetext', tell(+at.value)); });
 $('desk').addEventListener('change', e => document.querySelectorAll('.desk').forEach(d => d.hidden = !e.target.checked));
 // The part inside the dialog fills the screen: browsers refuse it to a dialog itself. Where it is refused, the window is filled.
+/* A picture is asked for again. After a lost connection WebKit keeps the failure for its address, so the file itself is asked for first. */
+function ask(i) { const from = i.src; i.removeAttribute('src'); i.src = from; }
+const retry = i => fetch(i.src, {cache: 'reload'}).catch(() => {}).then(() => i.getAttribute('src') && ask(i));
 const show = $('show'), whole = $('whole'), big = Object.assign(new Image(), {id: 'big'});
+const lost = is => { $('lost').hidden = !is; big.style.visibility = is ? 'hidden' : ''; };
+big.addEventListener('error', () => lost(true)); big.addEventListener('load', () => lost(false));
+$('more').addEventListener('click', () => retry(big));
 async function over(src, alt) {
-  big.src = src; big.alt = alt; whole.prepend(big); show.showModal();
+  lost(false); big.src = src; big.alt = alt; whole.prepend(big); show.showModal();
   try { await whole.requestFullscreen?.(); } catch {}
   if (!show.open && document.fullscreenElement) document.exitFullscreen();
 }
-show.addEventListener('close', () => { if (show.open) return;     /* told late: the next picture is there already */ big.removeAttribute('src'); if (document.fullscreenElement) document.exitFullscreen(); });
+show.addEventListener('close', () => { if (show.open) return;     /* told late: the next picture is there already */ big.removeAttribute('src'); lost(false); if (document.fullscreenElement) document.exitFullscreen(); });
 document.addEventListener('fullscreenchange', () => document.fullscreenElement || show.close());
 $('close').addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : show.close());
 $('full').addEventListener('click', () => {

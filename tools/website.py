@@ -14,7 +14,7 @@ from common.shell import Refused, archive, embed, inside, main
 DESK = (("computer", "Computer"), ("folder_documents", "Documents"), ("recycle_bin_empty", "Recycle Bin"))
 TASK = ("start", "file_explorer", "browser", "mail", "photos", "calculator", "terminal", "settings")
 LIGHTS = (("light", "day"), ("dark", "night"))
-OVER = '<dialog id="show" aria-label="Wallpaper over the whole screen"><div id="whole"><button class="btn" id="close" type="button" autofocus>Close</button></div></dialog>'
+OVER = '<dialog id="show" aria-label="Wallpaper over the whole screen"><div id="whole"><button class="btn" id="close" type="button" autofocus>Close</button><p id="lost" role="status" hidden>The picture could not be loaded. <button class="btn" id="more" type="button">Try again</button></p></div></dialog>'
 NUMBER = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
 
 

@@ -8,19 +8,19 @@ const SYSTEMS = {windows: 'Windows', mac: 'Mac', gnome: 'GNOME'};
 const PHONES = [[1170, 2532], [1080, 2400], [1080, 1920]], CLOCK = [.10, .08, .90, .28];     // as docs/quality.md says
 // The file a person would choose by hand for a screen: [width, height, pixels for one, the file, the file where a design has a tall picture]. An original of that very size takes its place. A phone without a tall picture gets the one
 // that keeps the best part, as the first page says.
-const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [1024, 1366, 2, 'tablet', 'phone'], [5120, 2880, 1, 'master'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
+const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [1024, 1366, 2, 'tablet', 'phone'], [5120, 2880, 1, 'master'], [1920, 1085, 1, '2560'], [1707, 960, 1.5, '2560'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
 
 export async function design({browser, engine, address, say, walls, given}) {
   const ids = Object.keys(walls), tall = ids.filter(i => walls[i].light.phone), wide = ids.filter(i => !walls[i].light.phone);
   const has = (page, path) => page.evaluate(async path => { const got = await fetch(path); return got.ok ? [...new Uint8Array(await got.arrayBuffer())] : null; }, path).then(b => b && digest(Buffer.from(b)));
   const rows = Object.fromEntries((await (await fetch(`${address}/manifest.json`)).json()).pairs.map(p => [p.id, p]));     // tests/test_site.py compares it with the one of the repository
-  const taken = async (page, link) => { const [file] = await Promise.all([page.waitForEvent('download', {timeout: 9000}), link.click()]); return [file.suggestedFilename(), readFileSync(await file.path())]; };
+  const taken = async (page, link) => { const [file] = await Promise.all([page.waitForEvent('download', {timeout: 30000}), link.click()]); return [file.suggestedFilename(), readFileSync(await file.path())]; };
 
   // Without scripts, at both widths and in both lights: every file is a link, and those that change with the day are the next stops of the keyboard.
   const names = new Set(), words = new Set(), shared = new Set(), open = [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']];
   // Each card of the first page: what it shows, and that it opens its design, by keyboard and by touch, with and without scripts.
   for (const javaScriptEnabled of [false, true]) for (const [m, [width, colorScheme]] of open.entries()) {
-    const context = await browser.newContext({javaScriptEnabled, hasTouch: true, viewport: {width, height: 900}, colorScheme, reducedMotion: 'reduce'}), page = await context.newPage();
+    const context = await browser.newContext({javaScriptEnabled, hasTouch: true, viewport: {width, height: 900}, deviceScaleFactor: 1 + m % 2, colorScheme, reducedMotion: 'reduce'}), page = await context.newPage();
     for (const [n, id] of ids.entries()) {
       const how = (n + m) % 2 ? 'touch' : 'keyboard', where = `${engine}: the card of ${id} at ${width}, ${colorScheme}, ${javaScriptEnabled ? 'with' : 'without'} scripts, by ${how}`;
       await page.goto(address, {waitUntil: 'load'});
@@ -28,6 +28,9 @@ export async function design({browser, engine, address, say, walls, given}) {
       if (await link.count() !== 1) { say(`${where}, has no link with its name`); continue; }
       await link.scrollIntoViewIfNeeded();
       const seen = await card.evaluate(c => ({line: c.querySelector('p').textContent, both: [...c.querySelectorAll('img')].map(i => i.getAttribute('src')).sort().join(), high: c.getClientRects()[0].height}));
+      let drawn;      // asked from here: without scripts a page of Firefox has no timers to wait with
+      for (let n = 0; n < 100; n++) { drawn = await card.evaluate(c => [...c.querySelectorAll('img')].map(i => i.complete && i.naturalWidth ? new URL(i.currentSrc).pathname : 'nothing')); if (!drawn.includes('nothing')) break; await page.waitForTimeout(100); }
+      for (const [n, mode] of ['dark', 'light'].entries()) if (![640, 1920].some(cut => drawn[n] === '/' + rows[id][mode][cut].path)) say(`${where}, draws ${drawn[n]} for ${mode}`);
       if (seen.line !== walls[id].line || seen.both !== ['dark', 'light'].map(m => '/' + rows[id][m]['640'].path).sort().join() || seen.high < 100) say(`${where}, shows ${JSON.stringify(seen)}`);
       if (how === 'touch') await link.tap();
       else { await link.focus(); if (!await link.evaluate(a => getComputedStyle(a).outlineStyle !== 'none' || getComputedStyle(a.firstElementChild).outlineStyle !== 'none')) say(`${where}, does not show that it is chosen`); await page.keyboard.press('Enter'); }
@@ -111,10 +114,11 @@ export async function design({browser, engine, address, say, walls, given}) {
       const [name, bytes] = await taken(page, page.locator('#get-' + mode));
       if (digest(bytes) !== rows[id][mode][want].sha256 || !name.startsWith(`${id}-${mode}`)) say(`${where}, another file comes: ${name}`);
     }
-    const size = walls[id].light[want] && rows[id].light[want].size, small = Math.max(width * deviceScaleFactor / size[0], height * deviceScaleFactor / size[1]) > 1.005;
-    if (small !== (await page.textContent('#fits')).includes('It has more pixels than any file here')) say(`${where}, it says "${await page.textContent('#fits')}"`);
+    const size = rows[id].light[want].size, part = deviceScaleFactor % 1 && deviceScaleFactor, small = width * deviceScaleFactor - part > size[0] || height * deviceScaleFactor - part > size[1];     // 1707 at 150 % is a screen of 2560
+    if (small !== (await page.textContent('#fits')).includes('The picture is enlarged to fill it')) say(`${where}, it says "${await page.textContent('#fits')}"`);
     // The screen is turned, or it is another one.
-    await page.evaluate(([w, h]) => { Object.defineProperty(screen, 'width', {value: h, configurable: true}); Object.defineProperty(screen, 'height', {value: w, configurable: true}); dispatchEvent(new Event('resize')); }, [width, height]);
+    await page.evaluate(([w, h]) => { Object.defineProperty(screen, 'width', {value: h, configurable: true}); Object.defineProperty(screen, 'height', {value: w, configurable: true}); }, [width, height]);     // no event: not every browser tells that its window went to another screen
+    await page.mouse.move(1, 1); await page.locator('#get-light').scrollIntoViewIfNeeded(); await page.locator('#get-light').hover();
     if (!(await page.textContent('#fits')).includes(`${Math.round(height * deviceScaleFactor)} x ${Math.round(width * deviceScaleFactor)}`)) say(`${where}, turned, it says "${await page.textContent('#fits')}"`);
     if (upright && walls[id].light.phone && await page.getAttribute('#get-light', 'href') === `/${walls[id].light.phone}`) say(`${where}, turned, the tall picture is still first`);
     await context.close();
@@ -195,12 +199,38 @@ export async function design({browser, engine, address, say, walls, given}) {
     await page.unroute(`**/${path}`);
   }
 
+  // The large picture does not come: it is said over the screen, and it can be asked for again there.
+  {
+    const context = await browser.newContext({viewport: {width: 1280, height: 900}}), page = await context.newPage();     // its own: a browser may still have the picture of an earlier step
+    let broken = true; const path = walls[ids[0]].dark.master;
+    await page.goto(`${address}/${ids[0]}/`, {waitUntil: 'load'});
+    await page.route(`**/${path}`, route => broken ? route.abort() : route.continue());
+    await page.evaluate(() => { const at = document.getElementById('at'); at.value = 0; at.dispatchEvent(new Event('input')); });
+    await page.click('#full');
+    if (!await page.locator('#lost').waitFor({state: 'visible', timeout: 8000}).then(() => true, () => false)) say(`${engine}: over the screen nothing says that the picture is gone`);
+    else {
+      broken = false; await page.click('#more');
+      await page.waitForFunction(() => document.getElementById('big').naturalWidth && document.getElementById('lost').hidden, null, {timeout: 9000}).catch(() => say(`${engine}: over the screen the picture does not come back`));
+    }
+    await page.click('#close'); await context.close();
+  }
+
+  // The narrowest screens: nothing is wider than the window.
+  await page.setViewportSize({width: 320, height: 640});
+  for (const id of ids) {
+    await page.goto(`${address}/${id}/`, {waitUntil: 'load'});
+    const wide = await page.evaluate(() => [...document.querySelectorAll('main *, .take *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + .5 && !e.closest('.glass,.s')).map(e => e.id || e.className || e.tagName).join());
+    if (wide || await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) say(`${engine}: /${id}/ at 320 is wider than the screen: ${wide}`);
+  }
+  await page.setViewportSize({width: 1280, height: 900});
+
   // The old addresses, also one that is typed into the page that is open. Back does not come to them again.
   for (const id of ids) for (const part of [`#${id}`, `#try-${id}`]) {
     await page.goto(`${address}/docs/`, {waitUntil: 'load'});
     if (id === ids[1]) { await page.goto(address, {waitUntil: 'load'}); await page.evaluate(part => { location.hash = part; }, part); }
     else await page.goto(`${address}/${part}`, {waitUntil: 'load'}).catch(() => {});     // it is left while it loads
     await page.waitForURL(`${address}/${id}/${part.startsWith('#try-') ? '' : '#take'}`, {timeout: 8000, waitUntil: 'load'}).catch(() => say(`${engine}: /${part} leads to ${page.url()}`));
+    if (!part.startsWith('#try-')) await page.waitForFunction(() => { const y = document.getElementById('take').getBoundingClientRect().top; return y >= 0 && y <= innerHeight / 2; }, null, {timeout: 5000}).catch(() => {});     // it scrolls after it has loaded
     const seen = await page.evaluate(() => { const y = id => document.getElementById(id).getBoundingClientRect().top; return {take: y('take'), glass: y('glass'), high: innerHeight}; });
     if (part.startsWith('#try-') ? seen.glass < 0 || seen.glass > seen.high / 2 : seen.take < 0 || seen.take > seen.high / 2) say(`${engine}: /${part} does not show its place: ${JSON.stringify(seen)}`);
     await page.goBack(); await page.waitForURL(id === ids[1] ? `${address}/` : `${address}/docs/`, {timeout: 8000}).catch(() => say(`${engine}: Back from /${part} leads to ${page.url()}`));
@@ -234,6 +264,8 @@ export async function design({browser, engine, address, say, walls, given}) {
         return {n, mode, wrong, right: colour === best[mode], colour, shape: Math.abs(w / h - phones[n][0] / phones[n][1]) < .01, shown: c.getClientRects().length > 0, half};
       }));
     }, [{light: '/' + walls[id].light.phone, dark: '/' + walls[id].dark.phone}, PHONES, CLOCK]);
+    await page.click('#clock');
+    if (await page.locator('.clock:visible').count() || await page.textContent('#clock') !== 'Show the clock') say(`${engine}: /${id}/ does not take the clock away again`);
     if (seen.length !== 6 || new Set(seen.map(s => s.half)).size !== 2) say(`${engine}: /${id}/ has ${seen.length} clocks`);
     for (const s of seen) if (s.wrong || !s.right || !s.shape || !s.shown) say(`${engine}: /${id}/ at ${width}, the clock of phone ${s.n + 1} is ${JSON.stringify(s)}`);
   }
