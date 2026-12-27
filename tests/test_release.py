@@ -518,10 +518,11 @@ class Newest(Folder):
             links = re.findall(r'href="([^"]+)"', re.search(r'<p id="release">.*?</p>', page)[0]) if now else []
             self.assertEqual(links, [now["archive"], now["sums"], "/docs/use/#how-do-i-check-a-download", now["address"]] if now else [])
             self.assertEqual('id="release"' in page, bool(now))
-            rows = re.findall(r'<article class="design" id="([^"]+)">(?:(?!</article>).)*?<div class="packs">(.*?)</div>', page, re.S)
+            rows = [(name.split("/")[0], row) for name, content in site.files.items() if name.count("/") == 1 and name.endswith("/index.html") for row in re.findall(r'<div class="packs">(.*?)</div>', content.decode(), re.S)]     # on the page of each design
             self.assertEqual([design for design, _ in rows], [SOME] if "packs" in now else [])
             for _, row in rows:
-                self.assertEqual(re.findall(r'<a href="([^"]+)" aria-label="([^"]+)">', row), [("/docs/use/#how-do-i-change-it-with-the-time-of-day", f"How it works, {TITLE}")] + [(files[k]["address"], f"{TITLE} for {system}, day and night in one file, {size} MB") for k, system, size in (("windows", "Windows", 7), ("mac", "Mac", 5), ("gnome", "GNOME", 4))])
+                self.assertIn('<a href="/docs/use/#how-do-i-change-it-with-the-time-of-day">how it works</a>', row)
+                self.assertEqual(re.findall(r'<a href="([^"]+)" aria-label="([^"]+)">', row), [(files[k]["address"], f"{TITLE} for {system}, day and night in one file, {size} MB") for k, system, size in (("windows", "Windows", 7), ("mac", "Mac", 5), ("gnome", "GNOME", 4))])
 
     def test_a_busy_server_is_asked_again_and_the_token_goes_nowhere_else(self):
         calls, answers = [], [500, b"<html>", json.dumps([said("v1.0.0")]).encode(), 500, sums("v1.0.0")]

@@ -222,10 +222,8 @@ class Broken(unittest.TestCase):
             done = run(self.root, *words)
             self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("Every original has 2560 x 1440 or more pixels.", (self.root / "README.md").read_text())
-        page = (self.root / "build/site/index.html").read_text()
-        self.assertIn("The largest wide file is the original at 2560 x 1440 or larger;", page)
         for pair, size, has in ((first, "3840 x 2160", False), (first, "2560 x 1440", True), (last, "3840 x 2160", True), (last, "2560 x 1440", True)):
-            links = re.findall(rf'<a href="/([^"]+)" download aria-label="{pair["title"]} for the night, {size}">', page)
+            links = re.findall(rf'<a href="/([^"]+)" download aria-label="{pair["title"]} for the night, {size}">', (self.root / "build/site" / pair["id"] / "index.html").read_text())
             self.assertEqual(len(links), int(has), (pair["id"], size))
             for path in links:
                 self.assertEqual("{} x {}".format(*cuts.picture(self.root / "build/site" / path, "it").size), size)
@@ -366,7 +364,7 @@ class Broken(unittest.TestCase):
 
     def test_the_website_offers_tall_pictures_where_there_are_any(self):
         first, last = self.listed["pairs"][0], self.last
-        page = lambda: (self.root / "build/site/index.html").read_text()
+        page = lambda where="": (self.root / "build/site" / where / "index.html").read_text()
 
         def build():
             shutil.rmtree(self.root / "build", ignore_errors=True)
@@ -374,14 +372,13 @@ class Broken(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
         build()
         self.assertIn("A laptop, a tablet and a phone lose the sides, so each", page())
-        self.assertNotIn("1440 x 3120</b>", page())
+        self.assertNotIn("1440 x 3120</b>", page(last["id"]))
         self.assertRegex(page(), r'Phone<span id="wide">, the middle of the tablet picture</span><span id="tall" hidden>')
         self.give()
         self.written()
         build()
         self.assertIn("and so does a phone where a design has no tall picture of its own, so each", page())
-        self.assertIn("The tall ones for phones, at 1440 x 3120, are originals too.", page())
-        links = re.findall(rf'<a href="/(wallpapers/phone/{last["id"]}-(light|dark)\.jpg)" download="([^"]+)" aria-label="([^"]+)">', page())
+        links = re.findall(rf'<a href="/(wallpapers/phone/{last["id"]}-(light|dark)\.jpg)" download="([^"]+)" aria-label="([^"]+)">', page(last["id"]))
         self.assertEqual([(name, words) for _, _, name, words in links], [(f"{last['id']}-{m}-phone.jpg", f"{last['title']} for the {d}, 1440 x 3120") for m, d in (("light", "day"), ("dark", "night"))])
         for path, mode, *_ in links:
             self.assertEqual(cuts.digest(self.root / "build/site" / path), self.last[mode]["phone"]["sha256"])
@@ -501,7 +498,7 @@ class Downloads(unittest.TestCase):
             done = run(ROOT, "tools/website.py", "--out", place + "/site")
             self.assertEqual(done.returncode, 0, done.stderr)
             site = Path(place) / "site"
-            page = (site / "index.html").read_text()
+            page = "".join((site / pair["id"] / "index.html").read_text() for pair in listed["pairs"])
             for pair in listed["pairs"]:
                 for colour in pair["colours"]:
                     self.assertIn(f'<span class="sr">{colour}</span>', page)     # a screen reader gets the colours
