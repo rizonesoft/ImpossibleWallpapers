@@ -137,14 +137,20 @@ def label(picture):
     return None, f"has no label that can be read everywhere: {places}, not {READABLE}:1", [(view, f"{LABELS[name]}-label", at) for name, (_, at, _, view) in worst.items()]
 
 
-def clock(picture):
-    """(what is wrong with the place of the clock or None, [(view, what, pixel)] of the fault)"""
+def clocks(picture):
+    """{colour: (its lowest contrast behind the clock of all phones, the pixel, the box, the phone)}"""
     worst = {}
     for name, view, place, scale in phones(picture):
         (w, h), (left, top, right, bottom) = view.size, CLOCK
         box = w * left // 100, h * top // 100, -(-w * right // 100), -(-h * bottom // 100)
         for colour, one in contrast(view, place, scale, [box]).items():
             worst[colour] = min(worst.get(colour, (*one, name)), (*one, name))
+    return worst
+
+
+def clock(picture):
+    """(what is wrong with the place of the clock or None, [(view, what, pixel)] of the fault)"""
+    worst = clocks(picture)
     if max(ratio for ratio, *_ in worst.values()) >= LARGE:
         return None, []
     places = " and ".join(f"a {LABELS[colour]} one reaches {int(ratio * 100) / 100}:1 at {x}, {y} on a phone of {view}" for colour, (ratio, (x, y), _, view) in worst.items())

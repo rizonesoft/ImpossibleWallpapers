@@ -1,7 +1,8 @@
-/* What only this website does: a design is chosen, the line moves, the address keeps it, and it fills the screen. */
+/* What only this website does: a design is chosen, the line moves, a reload keeps it, and it fills the screen. design.mjs has the page of each design. */
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {controls} from './controls.mjs';
+import {design} from './design.mjs';
 
 const newest = JSON.parse(readFileSync(new URL('../../release.json', import.meta.url)));     // {} before the first release
 
@@ -12,8 +13,8 @@ export default async function ({browser, engine, address, say, note}) {
   await page.goto(address, {waitUntil: 'load'});
   const first = await page.textContent('#title');
   const walls = JSON.parse(await page.textContent('#walls')), ids = Object.keys(walls);
-  // Another part after # alone would not load the page again, so an empty page comes between.
-  const open = async part => { await page.goto('about:blank'); await page.goto(`${address}/#${part}`, {waitUntil: 'load'}); };
+  // As a visitor who chose this design and comes back to it; an empty page between, so that all of it is loaded again.
+  const open = async (id, part = '') => { await page.goto('about:blank'); await page.goto(`${address}/${part}`, {waitUntil: 'load'}); if (id) { await page.evaluate(id => history.replaceState({design: id}, ''), id); await page.reload(); } };
   const shows = id => page.waitForFunction(want => document.getElementById('glass').dataset.shows === want && document.getElementById('day').currentSrc.includes(`/${want}-light-`) && document.getElementById('night').currentSrc.includes(`/${want}-dark-`) && ['day', 'night'].every(i => document.getElementById(i).naturalWidth === 1920), id, {timeout: 8000}).catch(() => say(`${engine}: ${id} is not shown`));
   // The line stands in the middle, so full screen shows the light that the manifest names.
   const id = await page.getAttribute('input[name=design][checked]', 'value'), light = await page.getAttribute('#glass', 'data-mode');
@@ -23,8 +24,8 @@ export default async function ({browser, engine, address, say, note}) {
   await page.waitForFunction(() => !document.getElementById('show').open && !document.fullscreenElement);
   await page.click('.pick label:has([value=vesper])');
   await shows('vesper');
-  if (!page.url().endsWith('#try-vesper')) say(`${engine}: the address does not keep the design`);
-  if (await page.textContent('#get') !== 'Download Vesper' || await page.getAttribute('#get', 'href') !== '#vesper') say(`${engine}: the download is of another design`);
+  if (page.url() !== address + '/' || await page.evaluate(() => history.state?.design) !== 'vesper') say(`${engine}: the choice is not kept for a reload`);
+  if (await page.textContent('#get') !== 'Download Vesper' || await page.getAttribute('#get', 'href') !== '/vesper/#take') say(`${engine}: the download is of another design`);
   if (!await page.evaluate(() => [...document.querySelectorAll('.screens img')].every(i => i.src.includes('/vesper-')))) say(`${engine}: a screen shows another design`);
   // The left end of the line is all night, the right end all day, by keyboard.
   await page.focus('#at');
@@ -52,24 +53,25 @@ export default async function ({browser, engine, address, say, note}) {
   await ended('the picture does not close');
   if (await page.evaluate(() => document.activeElement.id) !== 'full') say(`${engine}: the focus does not come back`);
   await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
-  if (await page.locator('.two a').count() !== 2 * ids.length) return say(`${engine}: a picture of the list is no link`);
-  await page.locator('#strata .two a').nth(1).click();
-  await page.waitForFunction(() => document.getElementById('show').open && document.getElementById('big').src.endsWith('/strata-dark.jpg') && document.getElementById('big').naturalWidth, null, {timeout: 8000}).catch(() => say(`${engine}: a picture of the list does not open where full screen is refused`));
+  if ((await page.locator('.design > a').evaluateAll(all => all.map(a => a.getAttribute('href')))).join() !== ids.map(i => `/${i}/`).join()) return say(`${engine}: a design of the list does not lead to its page`);
+  const over = async part => { await page.evaluate(part => { const at = document.getElementById('at'); at.value = part; at.dispatchEvent(new Event('input')); }, part); };
+  await over(0); await page.click('#full');
+  await page.waitForFunction(() => document.getElementById('show').open && document.getElementById('big').src.endsWith('/vesper-dark.jpg') && document.getElementById('big').naturalWidth, null, {timeout: 8000}).catch(() => say(`${engine}: the picture does not open where full screen is refused`));
   await page.keyboard.press('Escape');
   await ended('Escape does not close the picture');
   // The browser tells of a close a moment later. A picture opened in that moment stays.
   const next = await page.evaluate(async () => {
-    const show = document.getElementById('show'), links = document.querySelectorAll('.two a');
-    links[0].click();
+    const [show, full, at] = ['show', 'full', 'at'].map(i => document.getElementById(i));
+    full.click();
     const told = new Promise(done => show.addEventListener('close', () => setTimeout(done, 50), {once: true}));
-    show.close(); links[1].click();
+    show.close(); at.value = 100; at.dispatchEvent(new Event('input')); full.click();
     await told;
-    const kept = `${show.open}, ${document.getElementById('big').getAttribute('src') === links[1].href}`;
+    const kept = `${show.open}, ${document.getElementById('big').getAttribute('src')}`;
     show.close();
     return kept;
   });
-  if (next !== 'true, true') say(`${engine}: a picture opened right after another is lost: ${next}`);
-  await open('try-strata');
+  if (next !== 'true, /wallpapers/vesper-light.jpg') say(`${engine}: a picture opened right after another is lost: ${next}`);
+  await open('strata');
   await shows('strata');
   await page.reload();
   await shows('strata');
@@ -85,20 +87,20 @@ export default async function ({browser, engine, address, say, note}) {
   await open(''); await page.click('.pick label:has([value="3d"])');
   await page.waitForFunction(() => document.getElementById('glass').dataset.shows === '3d', null, {timeout: 8000}).catch(() => say(`${engine}: a design named 3d is not shown`));
   await page.unroute(address + '/');
-  await open('try-%3Cimg%3E');
+  await open('', '#try-%3Cimg%3E');
   if (await page.textContent('#title') !== first) say(`${engine}: an unknown design is not ignored`);
   for (const name of ['constructor', 'toString', '__proto__']) {
-    await open(`try-${name}`);
+    await open(name, `#try-${name}`);
     if (await page.textContent('#title') !== first) say(`${engine}: ${name} is taken for a design`);
   }
   // A picture that does not come leaves the old pair with its name, its download and its address, and can be asked again.
   let broken = true;
   await page.route('**/tideglass-dark-1920.jpg', route => broken ? route.abort() : route.continue());
-  await open('try-vesper'); await shows('vesper');
+  await open('vesper'); await shows('vesper');
   await page.click('.pick label:has([value=tideglass])');
   await page.waitForFunction(() => document.getElementById('line').textContent.startsWith('Tideglass could not be loaded'), null, {timeout: 8000}).catch(() => say(`${engine}: nothing says that a picture did not come`));
-  const now = await page.evaluate(() => [document.getElementById('title').textContent, document.getElementById('get').getAttribute('href'), location.hash, document.querySelector('input[name=design]:checked').value, /vesper-light/.test(document.getElementById('day').src), /vesper-dark/.test(document.getElementById('night').src)].join());
-  if (now !== 'Vesper,#vesper,#try-vesper,vesper,true,true') say(`${engine}: a picture that did not come leaves ${now}`);
+  const now = await page.evaluate(() => [document.getElementById('title').textContent, document.getElementById('get').getAttribute('href'), history.state?.design, document.querySelector('input[name=design]:checked').value, /vesper-light/.test(document.getElementById('day').src), /vesper-dark/.test(document.getElementById('night').src)].join());
+  if (now !== 'Vesper,/vesper/#take,vesper,vesper,true,true') say(`${engine}: a picture that did not come leaves ${now}`);
   broken = false;
   await page.click('.pick label:has([value=tideglass])');
   await shows('tideglass');
@@ -163,7 +165,7 @@ export default async function ({browser, engine, address, say, note}) {
     const own = await browser.newContext({viewport: page.viewportSize(), colorScheme: 'light'}), on = await own.newPage(), at = '**/' + walls[tall].dark.phone;
     const change = async (id, done) => { await on.click(`.pick label:has([value=${id}])`); await on.waitForFunction(done, [id, walls[id].title], {timeout: 8000}); };
     await on.route(at, route => route.abort());
-    await on.goto(`${address}/#try-${wide}`, {waitUntil: 'load'});
+    await on.goto(address, {waitUntil: 'load'}); await on.evaluate(id => history.replaceState({design: id}, ''), wide); await on.reload();
     await on.waitForFunction(id => document.getElementById('glass').dataset.shows === id, wide, {timeout: 8000});
     await change(tall, ([, title]) => document.getElementById('line').textContent.startsWith(`${title} could not be loaded`)).catch(() => say(`${engine}: nothing says that a tall picture did not come`));
     await phoneShows(wide, on);
@@ -178,17 +180,17 @@ export default async function ({browser, engine, address, say, note}) {
     const same = await page.evaluate(async src => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await (await fetch(src)).arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''), '/' + walls[tall].dark.phone);
     if (file.suggestedFilename() !== `${tall}-dark-phone.jpg` || createHash('sha256').update(readFileSync(await file.path())).digest('hex') !== same) say(`${engine}: the phone gives another file, ${file.suggestedFilename()}`);
     if (wide) { await pick(wide); await phoneShows(wide); }
-    await open(`try-${tall}`); await shows(tall); await phoneShows(tall);
+    await open(tall); await shows(tall); await phoneShows(tall);
   }
   // The first design has no older one behind it, and its own tile asks again.
   broken = true;
-  await open('try-tideglass');
+  await open('tideglass');
   await page.waitForFunction(() => document.getElementById('line').textContent.startsWith('Tideglass could not be loaded'), null, {timeout: 8000}).catch(() => say(`${engine}: nothing says that the first picture did not come`));
   broken = false;
   await page.click('.pick label:has([value=tideglass])');
   await shows('tideglass');
   // An answer that comes late does not take the place of a later choice.
-  await open('try-strata'); await shows('strata');
+  await open('strata'); await shows('strata');
   await page.route('**/vesper-*-1920.jpg', async route => { await new Promise(done => setTimeout(done, 700)); await route.continue(); });
   const late = Promise.all(['light', 'dark'].map(m => page.waitForEvent('requestfinished', {predicate: r => r.url().endsWith(`/vesper-${m}-1920.jpg`), timeout: 9000})));
   await page.click('.pick label:has([value=vesper])'); await page.click('.pick label:has([value=faultline])');
@@ -199,7 +201,7 @@ export default async function ({browser, engine, address, say, note}) {
   const slow = await browser.newContext({viewport: page.viewportSize()}), wait = await slow.newPage(), words = want => wait.waitForFunction(want => document.getElementById('line').textContent === want, want, {timeout: 8000});
   let free; const kept = new Promise(done => { free = done; });
   await wait.route('**/tideglass-*-1920.jpg', async route => { await kept; await route.continue(); });
-  await wait.goto(`${address}/#try-strata`, {waitUntil: 'load'});
+  await wait.goto(address, {waitUntil: 'load'}); await wait.evaluate(() => history.replaceState({design: 'strata'}, '')); await wait.reload();
   await wait.waitForFunction(() => document.getElementById('glass').dataset.shows === 'strata', null, {timeout: 8000});
   await wait.click('.pick label:has([value=tideglass])');
   await words('Tideglass is on its way.').catch(() => say(`${engine}: nothing says that a picture is on its way`));
@@ -254,62 +256,14 @@ export default async function ({browser, engine, address, say, note}) {
   const plain = await browser.newContext({javaScriptEnabled: false});
   const still = await plain.newPage();
   await still.goto(address, {waitUntil: 'load'});
-  if (await still.locator('.sizes a[download]:visible').count() !== ids.flatMap(i => [walls[i].light, walls[i].dark]).flatMap(Object.keys).filter(size => size !== '640').length || await still.locator('.two a[href$=".jpg"]:visible').count() !== 2 * ids.length) say(`${engine}: a download is missing without scripts`);
-  // The files that change with the day: each is a link of its own design, named with its system and size, at both widths and in both lights, by keyboard.
-  const given = newest.packs ?? {}, systems = {windows: 'Windows', mac: 'Mac', gnome: 'GNOME'};
-  for (const [width, colorScheme] of [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']]) {
-    const small = await browser.newContext({javaScriptEnabled: false, viewport: {width, height: 900}, colorScheme}), page = await small.newPage();
-    await page.goto(address, {waitUntil: 'load'});
-    const rows = await page.locator('.packs').count(), where = `${engine}: at ${width}, ${colorScheme}`;
-    if (Object.keys(given).length && rows !== ids.filter(i => given[i]).length) say(`${where}, ${rows} designs offer a file that changes with the day`);
-    for (const id of ids) {
-      const links = page.locator(`#${id} .packs > a`), count = await links.count(), help = count ? await page.locator(`#${id} .packs span a`).getAttribute('aria-label') : null;
-      if (count && help !== `How it works, ${walls[id].title}`) say(`${where}, the help of ${id} is called "${help}"`);
-      if (count && count !== 3) say(`${where}, ${id} offers ${count} systems`);
-      for (let n = 0; n < count; n++) {
-        const link = links.nth(n), kind = Object.keys(systems)[n];
-        await link.focus();
-        const has = await link.evaluate(a => { const b = a.getBoundingClientRect(), on = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return {href: a.href, name: a.getAttribute('aria-label'), text: a.innerText.replace(/\s+/g, ' ').trim(), high: b.height, inside: b.left >= 0 && b.right <= innerWidth, seen: a.contains(on), line: getComputedStyle(a).outlineStyle !== 'none' && document.activeElement === a}; });
-        const size = has.text.match(/^(\S+) (\d+ MB)$/), real = given[id] && `${(given[id][kind].size / 1e6).toFixed(0)} MB`;
-        if (real && size?.[2] !== real) say(`${where}, ${id} for ${kind} says "${has.text}", and the file has ${real}`);
-        await (n ? links.nth(n - 1) : page.locator(`#${id} .packs span a`)).focus();
-        await page.keyboard.press('Tab');
-        if (!await link.evaluate(a => a === document.activeElement)) say(`${where}, ${id} for ${kind} is not the next stop of the keyboard`);
-        if (size?.[1] !== systems[kind] || has.name !== `${walls[id].title} for ${systems[kind]}, day and night in one file, ${size[2]}`) say(`${where}, ${id} for ${kind} is called "${has.text}" and "${has.name}"`);
-        if (!has.href.includes(`/impossible-wallpapers-${id}-${kind}-`) || given[id] && has.href !== given[id][kind].address) say(`${where}, ${id} for ${kind} leads to ${has.href}`);
-        if (has.high < 32 || !has.inside || !has.seen || !has.line) say(`${where}, ${id} for ${kind} cannot be reached: ${JSON.stringify(has)}`);
-      }
-    }
-    await small.close();
-  }
-  // Used by keyboard and by touch: the file that is asked for is the one of the link, and the help is there.
-  if (Object.keys(given).length || await still.locator('.packs').count()) {
-    for (const how of ['key', 'touch']) {
-      const hand = await browser.newContext({javaScriptEnabled: false, hasTouch: true, viewport: {width: 390, height: 900}}), page = await hand.newPage();
-      const asked = [];
-      await page.route('https://github.com/**', route => { asked.push(route.request().url()); return route.fulfill({status: 200, headers: {'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="a.zip"'}, body: 'a'}); });
-      await page.goto(address, {waitUntil: 'load'});
-      const stays = page.url(), own = await page.evaluate(() => [...document.querySelectorAll('.packs')].map(p => p.closest('.design').id));
-      const press = async link => { if (how === 'touch') await link.tap(); else { await link.focus(); await page.keyboard.press('Enter'); } };
-      for (const id of own) for (let n = 0; n < 3; n++) {
-        const link = page.locator(`#${id} .packs > a`).nth(n), href = await link.getAttribute('href'), got = (engine === 'webkit' ? (async () => { for (let i = 0; i < 100 && asked.at(-1) !== href; i++) await page.waitForTimeout(50); return true; })() : page.waitForEvent('download', {timeout: 5000})).catch(() => null);     // WebKit makes no download of an answer that a test gives
-        await press(link);
-        if (!await got || asked.at(-1) !== href || page.url() !== stays) say(`${engine}: by ${how}, ${href} is not what is loaded (${asked.at(-1)}, on ${page.url()})`);
-      }
-      const help = page.locator('.packs span a').first();
-      if (await help.textContent() !== 'how it works') say(`${engine}: the help is called ${await help.textContent()}`);
-      await Promise.all([page.waitForURL('**/docs/use/#*', {timeout: 5000}).catch(() => {}), press(help)]);
-      const at = await page.evaluate(() => document.querySelector(':target')?.textContent.trim() ?? '');
-      if (!at.startsWith('How do I change it with the time of day?')) say(`${engine}: by ${how}, the help leads to ${page.url()} "${at.slice(0, 60)}"`);
-      await hand.close();
-    }
-  }
+  if (await still.locator('.design > a[href]:visible').count() !== ids.length) say(`${engine}: a design has no way to its page without scripts`);
   const idle = await still.locator('main button:visible, main input:visible').count();
   if (idle) say(`${engine}: ${idle} controls do nothing without scripts`);
-  for (const path of ['/', '/docs/', '/docs/use/', '/docs/designs/', '/docs/sizes/', '/docs/quality/', '/404.html']) {
+  for (const path of ['/', ...ids.map(i => `/${i}/`), '/docs/', '/docs/use/', '/docs/designs/', '/docs/sizes/', '/docs/quality/', '/404.html']) {
     await still.goto(address + path, {waitUntil: 'load'});
     const there = await still.evaluate(() => [!!document.querySelector('h1')?.offsetHeight, [...document.querySelectorAll('header a')].filter(a => a.offsetHeight).length > 2, [...document.querySelectorAll('header button')].filter(b => b.offsetHeight).length].join());
     if (there !== 'true,true,0') say(`${engine}: ${path} without scripts has ${there}`);
   }
   await plain.close();
+  await design({browser, engine, address, say, walls, given: newest.packs ?? {}});
 }

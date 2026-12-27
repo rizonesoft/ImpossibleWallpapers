@@ -1,0 +1,15 @@
+<main id="main" tabindex="-1" class="walls one">
+<section class="stage" aria-label="{{title}} on a desktop">
+<div class="wrap top-row"><div><h1>{{title}}</h1><p class="lead">{{line}}</p></div><nav class="near" aria-label="Other designs">{{near}}</nav></div>
+<div class="wrap">
+{{monitor}}
+<div class="bar"><a class="btn main" href="#take">Download {{title}}</a><label class="btn check"><input type="checkbox" id="desk" autocomplete="off" checked> Show the desktop</label><button class="btn" id="full" type="button">Full screen</button></div>
+</div></section>
+<section class="band"><div class="wrap pair">
+<div class="take" id="take"><h2>Take it</h2><p id="fits"><b>{{size}}</b> The original, the largest there is</p><p class="gets"><a class="btn main" id="get-light" href="/{{light}}" download aria-label="{{title}} for the day, {{size}}, {{light_mb}} MB">Day <small>{{light_mb}} MB</small></a><a class="btn main" id="get-dark" href="/{{dark}}" download aria-label="{{title}} for the night, {{size}}, {{dark_mb}} MB">Night <small>{{dark_mb}} MB</small></a></p>
+<p><a href="/{{zip}}" download>Both originals in one ZIP</a> ({{heavy}} MB). Free to use with a credit to Impossible Wallpapers.</p></div>
+<div><h2>About {{title}}</h2><p>{{about}}</p><ul class="dots" aria-label="Colours">{{dots}}</ul></div>
+</div></section>
+{{phones}}<section class="band"><div class="wrap"><h2>Every file</h2><div class="pair files"><div class="sizes">{{rows}}</div><div>{{packs}}<p><a href="/docs/use/">How to set them on Windows, Mac and Linux</a></p></div></div></div></section>
+</main>
+{{over}}
