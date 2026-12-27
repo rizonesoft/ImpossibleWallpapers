@@ -4,7 +4,7 @@ import re
 import sys
 import unittest
 import zipfile
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from unittest import mock
 
@@ -40,11 +40,16 @@ class Site(Pages):
                 self.assertIn(f'<a href="/{name}/">', self.files["index.html"].decode())
                 self.assertIn(f"<h1>{escape(pair['title'])}</h1><p class=\"lead\">{escape(pair['line'])}</p>", page)
                 self.assertIn(f"<p>{escape(pair['about'])}</p>", page)
-                self.assertEqual(re.findall(r'<span class="sr">(#[0-9A-Fa-f]{6})</span></li>', page), pair["colours"])
+                self.assertEqual(re.findall(r'<li style="background:([^"]*)" title="([^"]*)"><span class="sr">([^<]*)</span></li>', page), [(c, c, c) for c in pair["colours"]])
+                self.assertEqual(unescape(re.search("<title>(.*?)</title>", page)[1]), f"{pair['title']}: a free wallpaper for the day and for the night")
+                self.assertEqual(unescape(re.search('<meta name="description" content="([^"]*)">', page)[1]), "{} A pair of free desktop wallpapers in light and dark, up to {} x {}, for Windows, Mac, Linux and phones.".format(pair["line"], *pair["light"]["master"]["size"]))
                 for mode, side in (("light", "day"), ("dark", "night")):
                     self.assertIn(f'<img class="{side}" id="{side}" src="/{pair[mode]["1920"]["path"]}"', page)
                 files = set(re.findall(r'href="/((?:web|wallpapers)/[^"]+)" download', page))
                 self.assertEqual(files, {row["path"] for mode in ("light", "dark") for cut, row in pair[mode].items() if cut != "640"})     # every file of its own, and of no other design
+
+    def test_the_manifest_of_the_website_is_the_one_of_the_repository(self):
+        self.assertEqual(self.files["manifest.json"], (shell.ROOT / "manifest.json").read_bytes())
 
     def test_a_design_without_files_for_the_systems_keeps_its_pictures(self):
         now = json.loads((shell.ROOT / "release.json").read_bytes())

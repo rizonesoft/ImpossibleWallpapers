@@ -8,16 +8,34 @@ const SYSTEMS = {windows: 'Windows', mac: 'Mac', gnome: 'GNOME'};
 const PHONES = [[1170, 2532], [1080, 2400], [1080, 1920]], CLOCK = [.10, .08, .90, .28];     // as docs/quality.md says
 // The file a person would choose by hand for a screen: [width, height, pixels for one, the file, the file where a design has a tall picture]. An original of that very size takes its place. A phone without a tall picture gets the one
 // that keeps the best part, as the first page says.
-const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
+const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [1024, 1366, 2, 'tablet', 'phone'], [5120, 2880, 1, 'master'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
 
 export async function design({browser, engine, address, say, walls, given}) {
   const ids = Object.keys(walls), tall = ids.filter(i => walls[i].light.phone), wide = ids.filter(i => !walls[i].light.phone);
   const has = (page, path) => page.evaluate(async path => { const got = await fetch(path); return got.ok ? [...new Uint8Array(await got.arrayBuffer())] : null; }, path).then(b => b && digest(Buffer.from(b)));
+  const rows = Object.fromEntries((await (await fetch(`${address}/manifest.json`)).json()).pairs.map(p => [p.id, p]));     // tests/test_site.py compares it with the one of the repository
   const taken = async (page, link) => { const [file] = await Promise.all([page.waitForEvent('download', {timeout: 9000}), link.click()]); return [file.suggestedFilename(), readFileSync(await file.path())]; };
 
   // Without scripts, at both widths and in both lights: every file is a link, and those that change with the day are the next stops of the keyboard.
-  const names = new Set(), words = new Set(), shared = new Set();
-  for (const [width, colorScheme] of [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']]) {
+  const names = new Set(), words = new Set(), shared = new Set(), open = [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']];
+  // Each card of the first page: what it shows, and that it opens its design, by keyboard and by touch, with and without scripts.
+  for (const javaScriptEnabled of [false, true]) for (const [m, [width, colorScheme]] of open.entries()) {
+    const context = await browser.newContext({javaScriptEnabled, hasTouch: true, viewport: {width, height: 900}, colorScheme, reducedMotion: 'reduce'}), page = await context.newPage();
+    for (const [n, id] of ids.entries()) {
+      const how = (n + m) % 2 ? 'touch' : 'keyboard', where = `${engine}: the card of ${id} at ${width}, ${colorScheme}, ${javaScriptEnabled ? 'with' : 'without'} scripts, by ${how}`;
+      await page.goto(address, {waitUntil: 'load'});
+      const card = page.locator(`#${id}`), link = card.getByRole('link', {name: walls[id].title, exact: true});
+      if (await link.count() !== 1) { say(`${where}, has no link with its name`); continue; }
+      await link.scrollIntoViewIfNeeded();
+      const seen = await card.evaluate(c => ({line: c.querySelector('p').textContent, both: [...c.querySelectorAll('img')].map(i => i.getAttribute('src')).sort().join(), high: c.getClientRects()[0].height}));
+      if (seen.line !== walls[id].line || seen.both !== ['dark', 'light'].map(m => '/' + rows[id][m]['640'].path).sort().join() || seen.high < 100) say(`${where}, shows ${JSON.stringify(seen)}`);
+      if (how === 'touch') await link.tap();
+      else { await link.focus(); if (!await link.evaluate(a => getComputedStyle(a).outlineStyle !== 'none' || getComputedStyle(a.firstElementChild).outlineStyle !== 'none')) say(`${where}, does not show that it is chosen`); await page.keyboard.press('Enter'); }
+      await page.waitForURL(`${address}/${id}/`, {timeout: 8000}).catch(() => say(`${where}, leads to ${page.url()}`));
+    }
+    await context.close();
+  }
+  for (const [width, colorScheme] of open) {
     const context = await browser.newContext({javaScriptEnabled: false, viewport: {width, height: 900}, colorScheme}), page = await context.newPage();
     for (const [n, id] of ids.entries()) {
       const where = `${engine}: /${id}/ at ${width}, ${colorScheme}`, w = walls[id];
@@ -26,13 +44,13 @@ export async function design({browser, engine, address, say, walls, given}) {
       const got = await page.evaluate(() => {
         const seen = e => e.getClientRects().length > 0, all = (what, of) => [...document.querySelectorAll(what)].filter(seen).map(of), meta = what => document.querySelector(what)?.getAttribute('content');
         return {title: document.title, h1: document.querySelector('h1').textContent, words: meta('meta[name=description]'), canonical: document.querySelector('link[rel=canonical]').href, picture: meta('meta[property="og:image"]'), size: [meta('meta[property="og:image:width"]'), meta('meta[property="og:image:height"]')].join(),
-          files: all('.sizes a[download]', a => a.getAttribute('href')), take: all('.take .btn', a => a.getAttribute('href')), near: all('.near a', a => a.getAttribute('href')), idle: all('main button, main input', b => b.id), over: document.documentElement.scrollWidth > innerWidth, dots: all('.dots li', d => d).length};
+          files: all('.sizes a[download]', a => a.getAttribute('href')), take: all('.take .btn', a => a.getAttribute('href')), near: all('.near a', a => a.getAttribute('href')), idle: all('main button, main input', b => b.id), over: document.documentElement.scrollWidth > innerWidth, dots: all('.dots li', d => getComputedStyle(d).backgroundColor).join('|')};
       });
       const want = ['light', 'dark'].flatMap(m => Object.entries(w[m]).filter(([cut]) => cut !== '640').map(([, path]) => '/' + path));
       if (got.files.toSorted().join() !== want.toSorted().join()) say(`${where}, the files are ${got.files}`);
       if (got.take.join() !== `/${w.light.master},/${w.dark.master}`) say(`${where}, the originals do not stand first: ${got.take}`);
       if (got.near.join() !== `/${ids.at(n - 1)}/,/${ids[(n + 1) % ids.length]}/`) say(`${where}, the neighbours are ${got.near}`);
-      if (got.h1 !== w.title || !got.title.startsWith(w.title) || !got.words.startsWith(w.line) || !got.canonical.endsWith(`/${id}/`) || !got.picture.includes(`/web/${id}-`) || got.size !== '1920,1080' || !got.dots) say(`${where}, a shared link says ${JSON.stringify(got)}`);
+      if (got.h1 !== w.title || got.title !== `${w.title}: a free wallpaper for the day and for the night` || got.words !== `${w.line} A pair of free desktop wallpapers in light and dark, up to ${rows[id].light.master.size.join(' x ')}, for Windows, Mac, Linux and phones.` || !got.canonical.endsWith(`/${id}/`) || !got.picture.includes(`/web/${id}-`) || got.size !== '1920,1080' || got.dots !== rows[id].colours.map(c => `rgb(${[1, 3, 5].map(at => parseInt(c.slice(at, at + 2), 16)).join(', ')})`).join('|')) say(`${where}, a shared link says ${JSON.stringify(got)}`);
       if (got.idle.length || got.over) say(`${where}, ${got.idle.length ? `${got.idle} do nothing without scripts` : 'the page is wider than the screen'}`);
       names.add(got.title); words.add(got.words); shared.add(got.picture);
       const links = page.locator('.packs > a'), count = await links.count();
@@ -89,10 +107,16 @@ export async function design({browser, engine, address, say, walls, given}) {
       if (!said.fits.startsWith(said.size + ' For this screen') || said.small !== said.mb || said.name !== `${walls[id].title} for the ${mode === 'light' ? 'day' : 'night'}, ${said.size}, ${said.mb}`) say(`${where}, it says ${JSON.stringify(said)}`);
     }
     if (await page.locator('.sizes a[download]:visible').count() !== 2 * Object.keys(walls[id].light).filter(c => c !== '640').length) say(`${where}, not every file can be reached`);
-    if (deviceScaleFactor === 1 && cut !== 'laptop' || upright) {
-      const [name, bytes] = await taken(page, page.locator('#get-dark'));
-      if (digest(bytes) !== await has(page, '/' + walls[id].dark[want]) || !name.startsWith(`${id}-dark`)) say(`${where}, another file comes: ${name}`);
+    for (const mode of ['light', 'dark']) {
+      const [name, bytes] = await taken(page, page.locator('#get-' + mode));
+      if (digest(bytes) !== rows[id][mode][want].sha256 || !name.startsWith(`${id}-${mode}`)) say(`${where}, another file comes: ${name}`);
     }
+    const size = walls[id].light[want] && rows[id].light[want].size, small = Math.max(width * deviceScaleFactor / size[0], height * deviceScaleFactor / size[1]) > 1.005;
+    if (small !== (await page.textContent('#fits')).includes('It has more pixels than any file here')) say(`${where}, it says "${await page.textContent('#fits')}"`);
+    // The screen is turned, or it is another one.
+    await page.evaluate(([w, h]) => { Object.defineProperty(screen, 'width', {value: h, configurable: true}); Object.defineProperty(screen, 'height', {value: w, configurable: true}); dispatchEvent(new Event('resize')); }, [width, height]);
+    if (!(await page.textContent('#fits')).includes(`${Math.round(height * deviceScaleFactor)} x ${Math.round(width * deviceScaleFactor)}`)) say(`${where}, turned, it says "${await page.textContent('#fits')}"`);
+    if (upright && walls[id].light.phone && await page.getAttribute('#get-light', 'href') === `/${walls[id].light.phone}`) say(`${where}, turned, the tall picture is still first`);
     await context.close();
   }
   {      // a browser that does not tell its screen: the original
@@ -134,6 +158,43 @@ export async function design({browser, engine, address, say, walls, given}) {
   if (!await page.evaluate(end => document.getElementById('big').src.endsWith(end), `/${ids.at(-1)}-light.jpg`)) say(`${engine}: another picture fills the screen`);
   await page.click('#close');
 
+  // The icons, and the picture over the screen, also where the browser refuses it: Escape and the button end it, and the focus comes back.
+  await page.goto(`${address}/${ids[0]}/`, {waitUntil: 'load'});
+  const icons = () => page.locator('.desk:visible').count();
+  if (await icons() !== 2) say(`${engine}: the page of a design begins without icons`);
+  await page.click('#desk'); if (await icons()) say(`${engine}: the icons stay on the page of a design`);
+  await page.click('#desk'); if (await icons() !== 2) say(`${engine}: the icons do not come back`);
+  for (const refused of [false, true]) for (const end of ['#close', 'Escape']) {
+    if (refused) await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
+    await page.focus('#full'); await page.keyboard.press('Enter');
+    const there = await page.waitForFunction(() => document.getElementById('show').open && document.getElementById('big').naturalWidth, null, {timeout: 8000}).then(() => true, () => false);
+    if (!there) { say(`${engine}: ${refused ? 'refused, ' : ''}no picture over the screen`); break; }
+    if (!refused && await page.evaluate(() => document.fullscreenEnabled)) await page.waitForFunction(() => document.fullscreenElement, null, {timeout: 5000}).catch(() => {});
+    if (end === 'Escape') { if (!refused) await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()); else await page.keyboard.press('Escape'); }     // the browser itself takes Escape in full screen, and a test cannot press it there
+    else await page.click(end);
+    await page.waitForFunction(() => !document.getElementById('show').open && !document.fullscreenElement, null, {timeout: 5000}).catch(() => say(`${engine}: ${refused ? 'refused, ' : ''}${end} does not end it`));
+    if (await page.evaluate(() => document.activeElement.id) !== 'full') say(`${engine}: ${refused ? 'refused, ' : ''}after ${end} the focus is lost`);
+  }
+
+  // A picture that does not come is said, the files stay, and it can be asked for again.
+  for (const [id, path] of [[ids[0], walls[ids[0]].dark['1920']], [tall[0], tall[0] && walls[tall[0]].light.phone]]) if (id) {
+    let broken = true;
+    await page.route(`**/${path}`, route => broken ? route.abort() : route.continue());
+    await page.goto(`${address}/${id}/`, {waitUntil: 'load'});
+    if (path.includes('phone')) await page.locator('#clock').scrollIntoViewIfNeeded();
+    const note = page.locator('#gone');
+    if (!await note.waitFor({state: 'visible', timeout: 8000}).then(() => true, () => false)) say(`${engine}: /${id}/ does not say that ${path} is gone`);
+    else {
+      if (await note.getAttribute('role') !== 'status' || !/could not be loaded/.test(await note.textContent())) say(`${engine}: /${id}/ says "${await note.textContent()}"`);
+      if (await page.locator('.sizes a[download]:visible').count() !== 2 * Object.keys(walls[id].light).filter(c => c !== '640').length) say(`${engine}: /${id}/ loses its files with a picture`);
+      await page.click('#again'); await page.waitForTimeout(300);
+      if (!await note.isVisible()) say(`${engine}: /${id}/ takes the word back though the picture is still gone`);
+      broken = false; await page.click('#again');
+      await note.waitFor({state: 'hidden', timeout: 8000}).catch(() => say(`${engine}: /${id}/ does not bring ${path} back`));
+    }
+    await page.unroute(`**/${path}`);
+  }
+
   // The old addresses, also one that is typed into the page that is open. Back does not come to them again.
   for (const id of ids) for (const part of [`#${id}`, `#try-${id}`]) {
     await page.goto(`${address}/docs/`, {waitUntil: 'load'});
@@ -142,6 +203,7 @@ export async function design({browser, engine, address, say, walls, given}) {
     await page.waitForURL(`${address}/${id}/${part.startsWith('#try-') ? '' : '#take'}`, {timeout: 8000, waitUntil: 'load'}).catch(() => say(`${engine}: /${part} leads to ${page.url()}`));
     const seen = await page.evaluate(() => { const y = id => document.getElementById(id).getBoundingClientRect().top; return {take: y('take'), glass: y('glass'), high: innerHeight}; });
     if (part.startsWith('#try-') ? seen.glass < 0 || seen.glass > seen.high / 2 : seen.take < 0 || seen.take > seen.high / 2) say(`${engine}: /${part} does not show its place: ${JSON.stringify(seen)}`);
+    await page.goBack(); await page.waitForURL(id === ids[1] ? `${address}/` : `${address}/docs/`, {timeout: 8000}).catch(() => say(`${engine}: Back from /${part} leads to ${page.url()}`));
   }
   await page.goto(`${address}/docs/`, {waitUntil: 'load'}); await page.goto(`${address}/#nothing`, {waitUntil: 'load'}); await page.waitForTimeout(300);
   if (at() !== '/') say(`${engine}: a name that is no design leads to ${at()}`);
