@@ -42,7 +42,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 7 | §7 | Origami, folded planes of one sheet | §4, §5 | [x] |
 | 8 | §8 | Lumen, the impossible logo as light | §4, §5 | [x] |
 | 9 | §9 | Pictures that follow the day | §4 | [x] |
-| 10 | §10 | Page of its own for every design | §5, §9 | [ ] |
+| 10 | §10 | Page of its own for every design | §5, §9 | [x] |
 | 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
 | 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
 | 13 | §13 | Repairs of the shared tools, adopted | §1 | [ ] |
@@ -375,9 +375,12 @@ A design needs an address that can be shared and found, with its own title, pict
 - [x] Draw a clock on the phone of the page of a design with tall pictures, on a press of one button that takes it away again, in the place that `tools/views.py` measures in the colour that it measures there, `#FFFFFF` or `#1B1B1B`, and on each of its three phones. Done when: the browser check finds the clock inside that place and in the measured colour on all three, by day and by night. Cheaper substitute: a sentence that says where the clock stands.
 - [x] Let a person on GNOME use a pack and take it away without typing: two files of the ZIP that `Files` runs with "Run as a Program". Done when: `tests/gnome.sh` starts both from `Files` on GNOME 46 and on the newest, the design is there and both backgrounds from before come back, without a change of rights by hand, a window says what happened, read from that window by the test, also when the installer is missing, empty or cut off, and closes with Enter, and `docs/use.md` says where to press. Cheaper substitute: the two commands of today.
 - [x] Publish 1.3.0 from the commit that was tested, tell in `CHANGELOG.md` what is new, and see that the README and the documents lead to the new pages. Until it is public the pages offer 1.2.3, for which the typed commands in `docs/use.md` hold. Done when: `systems.yml` was green on the files before they were published, each public file is byte for byte one of those, `gh attestation verify` accepts it, and each file for a system loads in full from the live page of its design in Chromium, Firefox and WebKit, compared by design, system and checksum. Cheaper substitute: files on `main` that nobody can load.
-- [ ] Commit: `site: every design has its page`
+- [x] Commit: `site: every design has its page`
 
 **Test checkpoint:** `node tools/common/browser/check.mjs build/site --all` exits 0 and fails when a design loses its page.
+
+> **Verified:** 2026-12-27 | §10 | e62088550d4209b201dce85026be1e1c436e3048
+> **Review:** `docs/reviews/d01-t01-s10.json`
 
 ## 11. Rows of the family list and proof of every importer
 
