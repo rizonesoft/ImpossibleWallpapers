@@ -233,9 +233,11 @@ cat >fake/gsettings <<'F'
 #!/bin/sh
 [ "$1" = set ] || exec /usr/bin/gsettings "$@"
 n=$(($(cat /tmp/asked) + 1)); echo $n >/tmp/asked
+[ ! -f /settings/user ] || sleep 4 </settings/user >/dev/null 2>&1 &      # another program still reads the file of now, so its room is not free
 [ $n != "$FAILS" ] || head -c 9000000 /dev/zero >/settings/other 2>/dev/null
 exec /usr/bin/gsettings "$@"
 F
+full=0
 for first in none silk; do for what in '' --remove; do for turn in 1 2 3; do      # it fills right before the write number <turn>
     [ "$first$what" != none--remove ] || continue
     mine; [ $first = none ] || (cd silk && sh gnome.sh >/dev/null)
@@ -245,7 +247,10 @@ for first in none silk; do for what in '' --remove; do for turn in 1 2 3; do    
     rm -f /settings/other
     if [ "$first$what$turn" = silk3 ]; then      # the way to fill the screen is the same for two designs, so there is no third write
         same 'silk to lumen is two writes' "$code $(cat /tmp/asked)" '0 2'
-    else same "full before write $turn, $first, lumen $what: both backgrounds are as they were" "$code $(echo "$said" | grep -c 'Make room on the disk') $(state) $whole" "1 1 $was whole"; fi
+elif [ $code = 0 ]; then      # room became free again in that moment: then all of it is done
+        case $what$(key picture-uri)$(key picture-uri-dark)$(key picture-options) in *lumen*lumen*zoom*) ;; *) [ "$what $(state)" = "--remove $before" ] ;; esac || { echo "  WRONG: full before write $turn, $first, lumen $what: it says that all is well, and has $(state)"; faults=$((faults + 1)); }
+    else full=$((full + 1)); same "full before write $turn, $first, lumen $what: both backgrounds are as they were" "$code $(echo "$said" | grep -c 'Make room on the disk') $(state) $whole" "1 1 $was whole"; fi
     (cd lumen && sh gnome.sh --remove >/dev/null); [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: and not back: $(state) $(left)"; faults=$((faults + 1)); }
 done; done; done
+same 'it was full often enough' "$([ $full -ge 5 ] && echo yes || echo "$full times")" yes
 echo "$faults faults"; [ "$faults" = 0 ]

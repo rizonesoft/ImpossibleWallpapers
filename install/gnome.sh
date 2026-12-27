@@ -8,8 +8,9 @@
 # its own with a name nobody has, and only what it put there is ever taken away. "before" holds the settings from before and the names of
 # those folders. It is written first and goes last, so a run that breaks off, or a full disk, is put right by the next one. It is a link
 # that leads nowhere, because a link is there with all it says, or not at all: read it with "readlink before".
-# GNOME keeps each of the three settings by itself. So the room for one more write is taken first, as a copy of its settings: when the disk
-# is full on the way, the copy goes and the settings from before are written there.
+# GNOME keeps each of the three settings by itself. So the room for the whole way back is taken first, as copies of its settings: when the
+# disk is full on the way, they go, and the settings from before are written there. One copy is not enough: the room of an older file is
+# only free when the last program has let go of it.
 set -eu
 main() {
     data=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -27,7 +28,7 @@ main() {
     has() { [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ]; }
     put() { has "$1" "$2" || { gsettings set org.gnome.desktop.background "$1" "$2" && has "$1" "$2"; }; }
     change() {      # <what says the new value of a key> <the keys in order>: all of them, or none
-        [ ! -f "$store" ] || cp "$store" "$spare" || return 1
+        [ ! -f "$store" ] || cat "$store" "$store" "$store" "$store" >"$spare" || return 1
         done_=
         for key in $2; do
             if put "$key" "$("$1" "$key")"; then done_="$key $done_"; continue; fi

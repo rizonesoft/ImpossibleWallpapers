@@ -95,7 +95,7 @@ The background changes with the style in Settings, Appearance, and the design st
 GitHub signs where each file of a release was built, from version 1.2.0 on. With [its program](https://cli.github.com/), in the folder of the file:
 
 ```
-gh attestation verify impossible-wallpapers-lumen-windows-1.2.2.zip --repo rizonesoft/ImpossibleWallpapers --signer-workflow rizonesoft/ImpossibleWallpapers/.github/workflows/release.yml
+gh attestation verify impossible-wallpapers-lumen-windows-1.2.3.zip --repo rizonesoft/ImpossibleWallpapers --signer-workflow rizonesoft/ImpossibleWallpapers/.github/workflows/release.yml
 ```
 
 It ends with "Verification succeeded" for a file with exactly the bytes that one of our releases made, whatever its name, and with an error for every other one.

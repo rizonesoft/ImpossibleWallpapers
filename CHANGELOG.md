@@ -2,7 +2,7 @@
 
 A picture that is replaced, added or taken away gets a line here. Each version is [a release](https://github.com/rizonesoft/ImpossibleWallpapers/releases) with its archives and checksums.
 
-## 1.2.2 (2026-12-27)
+## 1.2.3 (2026-12-27)
 
 A repair for GNOME and Windows. No picture changed, and the files for Mac work as before.
 
