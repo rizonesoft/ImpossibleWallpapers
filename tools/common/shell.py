@@ -64,13 +64,16 @@ def facts(root=ROOT):
     return json.loads((root / "family.json").read_bytes())
 
 
-def archive(files):
-    """A ZIP that holds the same bytes on every computer and every day."""
+def archive(files, runs=()):
+    """A ZIP that holds the same bytes on every computer and every day. runs names the files that a person starts: a file
+    manager of Linux offers to run only what may be executed."""
+    if strange := sorted(set(runs) - set(files)):
+        raise Refused(f"to be run, and not in the archive: {', '.join(strange)}")
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as made:
         for path, content in sorted(files.items()):
             entry = zipfile.ZipInfo(path, (1980, 1, 1, 0, 0, 0))
-            entry.external_attr, entry.create_system = 0o644 << 16, 3
+            entry.external_attr, entry.create_system = (0o755 if path in runs else 0o644) << 16, 3
             entry.compress_type = zipfile.ZIP_STORED if path.endswith((".jpg", ".png")) else zipfile.ZIP_DEFLATED
             made.writestr(entry, content)
     return out.getvalue()

@@ -12,6 +12,7 @@ import tracemalloc
 import unittest
 import urllib.request
 import urllib.response
+import zipfile
 from email.message import Message
 from io import BytesIO
 from pathlib import Path
@@ -44,6 +45,11 @@ class Pages(unittest.TestCase):
         cls.site = shell.Site(commit="0" * 40)
         cls.__dict__["build"].__func__(cls.site)
         cls.files = dict(cls.site.finish())
+
+    def test_every_class_of_these_tests_runs_in_this_repository(self):
+        here = vars(sys.modules[type(self).__module__])
+        kit = {name for name, one in globals().items() if isinstance(one, type) and issubclass(one, unittest.TestCase)} - {"Pages"}     # that one runs as a class of the repository
+        self.assertEqual({name for name in kit if name not in here}, set(), "tests/test_site.py does not import them from common.test_common")
 
     def test_a_second_build_is_the_same(self):
         again = shell.Site(commit="0" * 40)
@@ -281,6 +287,17 @@ class Container(unittest.TestCase):
                     environment = {k: v for k, v in os.environ.items() if k != "CPUS"} | cpus | {"PATH": f"{place}:{os.environ['PATH']}"}
                     said = subprocess.run(["bash", Path(drift.__file__).with_name("browser") / "all.sh", given], env=environment, capture_output=True, text=True, check=True).stdout.splitlines()
                     self.assertEqual((said[0], said[said.index("--cpus") + 1]), ("run", want))
+
+
+class Archive(unittest.TestCase):
+    def test_only_a_named_file_can_be_run(self):
+        files = {"start.sh": b"#!/bin/sh\n", "a/readme.txt": b"read"}
+        modes = lambda data: {one.filename: one.external_attr >> 16 for one in zipfile.ZipFile(io.BytesIO(data)).infolist()}
+        self.assertEqual(modes(shell.archive(files, runs=["start.sh"])), {"start.sh": 0o755, "a/readme.txt": 0o644})
+        self.assertEqual(modes(shell.archive(files)), {"start.sh": 0o644, "a/readme.txt": 0o644})
+        self.assertEqual(shell.digest(shell.archive({"a.png": b"a"})), "502084117aca7f5229d02df272a929a82150b55024f186e3a37e3c5f1a5da9f0")     # without a name every archive stays as it was
+        with self.assertRaisesRegex(shell.Refused, "gone.sh"):
+            shell.archive(files, runs=["gone.sh"])
 
 
 class Newest(unittest.TestCase):
