@@ -25,7 +25,7 @@ from pathlib import Path
 import cuts
 import packs
 from common import drift
-from common.shell import ROOT, Refused, archive, commit_of, digest, facts, inside, slug
+from common.shell import ROOT, Refused, archive, commit_of, digest, facts, inside, save, slug
 
 NUMBER = r"(?:0|[1-9]\d{0,5})"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}", re.ASCII)
@@ -322,21 +322,30 @@ def newest(repository, tries=4):
 
 
 def renew(root, write):
+    place = root / "release.json"
+    stands = lambda: place.read_text(encoding="utf-8") if place.exists() else None
+    old = stands()     # before GitHub is asked, which takes a while
     try:
         want = newest(facts(root)["repository"])
     except Incomplete as error:
         print(f"the newest public release is not whole: {error}")
         return 1
     except drift.Unreachable as error:
-        print(f"nobody can say now which release is the newest: {error}")     # in step until GitHub says otherwise
+        print(f"nobody can say now which release is the newest: {error}")
+        return os.EX_TEMPFAIL     # tools/drift.py: unreachable, and nothing changes
+    text = json.dumps(want, indent=2) + "\n"
+    if old == text:
         return 0
-    text, place = json.dumps(want, indent=2) + "\n", root / "release.json"
-    if place.exists() and place.read_text(encoding="utf-8") == text:
-        return 0
+    known = json.loads(old).get("version") if old is not None else None
+    if known and (not want or order(want["version"]) < order(known)):     # an answer that is not whole looks the same, and the page would lose its downloads
+        print(f"release.json names {known}, and GitHub shows {want.get('version', 'no release')}: if {known} was really taken back, a person writes {{}} into release.json and runs this again")
+        return 1
     if not write:
         print(f"release.json is not the newest release, {want.get('version', 'none')}: python3 tools/release.py --newest --write")
         return 1
-    cuts.place(place, lambda new: new.write_text(text))
+    if not save(place, text, sure=lambda: stands() == old):
+        print("release.json was changed while GitHub was asked: run this again")
+        return 1
     return 0
 
 

@@ -249,6 +249,13 @@ export default async function ({browser, engine, address, say, note}) {
   if (!/^theme,.+,$/.test(turned) || await small.evaluate(() => document.documentElement.dataset.theme) !== 'dark') say(`${engine}: light and dark turn as ${turned}`);
   await small.focus('#menu'); await small.keyboard.press('Enter');
   if (!/^menu,.+,false$/.test(await says())) say(`${engine}: the menu does not close`);
+  // Escape on a control inside the menu closes it and gives the focus back to its button, twice; with a closed menu it takes the focus from nobody.
+  for (const turn of ['once', 'again']) {
+    await small.keyboard.press('Enter'); await small.focus('#theme'); await small.keyboard.press('Escape');
+    if (!/^menu,.+,false$/.test(await says()) || await small.locator('#tools a').first().isVisible()) say(`${engine}: Escape inside the open menu, ${turn}: the focus is on ${await says()}`);
+  }
+  await small.focus('#at'); await small.keyboard.press('Escape');
+  if (!/^at,/.test(await says())) say(`${engine}: Escape with a closed menu takes the focus to ${await says()}`);
   await small.goto(address + '/docs/use/', {waitUntil: 'load'});
   if (await small.evaluate(() => document.documentElement.dataset.theme) !== 'dark') say(`${engine}: a guide forgets the dark`);
   await phone.close();

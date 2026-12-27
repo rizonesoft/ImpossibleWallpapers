@@ -1,7 +1,12 @@
 import io
 import json
+import os
 import re
+import shutil
+import signal
+import subprocess
 import sys
+import tempfile
 import unittest
 import zipfile
 from html import escape, unescape
@@ -13,9 +18,11 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 import cuts
+import readme
 import views
 import website
-from common import shell
+from common import drift, shell
+from common import readme as common_readme
 from common.test_common import Archive, Container, Drift, Newest, Pages     # noqa: F401  the tests of the site kit
 
 
@@ -84,6 +91,160 @@ class Site(Pages):
 
 
 del Pages     # it runs as Site, with the pages of this repository
+
+
+class Ours(unittest.TestCase):
+    """The rows of family.json here, and the website of this repository, with the shared tools: not only their own examples."""
+    REPAIR = """
+import os, signal, sys
+from pathlib import Path
+sys.path.insert(0, {tools!r})
+from common import drift
+source, here, count = Path({source!r}), Path({here!r}), {count}
+drift.ROOT, drift.facts = here, lambda *_: {{"rows": [{row!r}]}}
+held = {{str(p.relative_to(source)): p for p in (source / "tools/common").rglob("*") if p.is_file() and not {{"node_modules", "__pycache__"}} & set(p.parts)}}
+drift.tree = lambda owner: ("c" * 40, {{name: (drift.blob(p.read_bytes()), bool(p.stat().st_mode & 0o100)) for name, p in held.items()}})
+drift.get = lambda address, **_: held[address.split("c" * 40 + "/")[1]].read_bytes()
+real = Path.replace
+def replace(self, target):
+    global count
+    done = real(self, target)
+    if "kept" not in Path(target).parts:
+        count -= 1
+        if not count:
+            os.kill(os.getpid(), signal.SIGKILL)
+    return done
+Path.replace = replace
+sys.argv = ["drift.py", *{words!r}]
+sys.exit(drift.main())
+"""
+
+    def setUp(self):
+        place = tempfile.TemporaryDirectory()
+        self.addCleanup(place.cleanup)
+        self.root = Path(place.name)
+        self.rows = shell.facts()["rows"]
+
+    def copy(self, *names):
+        for name in names:
+            to = self.root / name
+            to.parent.mkdir(parents=True, exist_ok=True)
+            if (shell.ROOT / name).is_dir():
+                shutil.copytree(shell.ROOT / name, to, ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
+            else:
+                shutil.copy(shell.ROOT / name, to)
+        for words in (["init", "-q"], ["add", "-A"]):
+            subprocess.run(["git", *words], cwd=self.root, check=True)
+
+    def files(self):
+        return {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob("*") if p.is_file() and not {".git", "__pycache__", "build"} & set(p.relative_to(self.root).parts)}
+
+    def test_every_row_that_asks_somebody_says_what_is_wrong_with_the_answer(self):
+        self.copy("family.json", "release.json", "tools", "site/icons", "identity", "tests/logo.svg", "README.md")
+        built = self.root / "build/site"
+        built.mkdir(parents=True)
+        (built / "index.html").write_bytes(b"<!doctype html><p>right")
+        (built / "site.json").write_text(json.dumps({"files": {"index.html": shell.digest(b"<!doctype html><p>right")}}))
+        rows = [row for row in self.rows if row["name"] not in ("labels", "readme", "pictures")]     # these ask nobody
+        self.assertLessEqual({"copy", "made", "live", "about", "family", "links"}, {row["kind"] for row in rows})
+        html, silent = b"<!doctype html><p>busy", "nobody can say now"
+        before = self.files()
+        for answer, release, links in ((html, "unreachable", "in step"), (b"[]", "changed", "in step"), (b"{}", "unreachable", "in step"), (b"", "unreachable", "unreachable")):
+            asks = ["-c", f"import io, runpy, sys, time, urllib.request; sys.path.insert(0, 'tools'); time.sleep = lambda s: None; urllib.request.urlopen = lambda *a, **k: io.BytesIO({answer!r}); sys.argv = ['tools/release.py', *sys.argv[1:]]; runpy.run_path('tools/release.py', run_name='__main__')"]
+            here = [row | {key: [sys.executable, *asks, *row[key][2:]] for key in ("check", "make")} if row["name"] == "release" else row for row in rows]
+            self.assertEqual([row["check"][3:] for row in here if row["name"] == "release"], [["--newest"]])
+            with mock.patch.object(drift, "ROOT", self.root), mock.patch.object(drift, "facts", lambda *_: shell.facts() | {"rows": here}), mock.patch.object(drift, "get", lambda *a, **k: answer), \
+                    mock.patch.object(sys, "argv", ["drift.py", "--repair", "--built", str(built), "--report", str(self.root / "build/report.json")]), mock.patch("sys.stdout", io.StringIO()):
+                self.assertEqual(drift.main(), 1)
+            found = {row["name"]: row for row in json.loads((self.root / "build/report.json").read_text())}
+            want = {row["name"]: {"live": "changed", "links": links, "made": release}.get(row["kind"], "unreachable") for row in rows}
+            self.assertEqual({name: row["state"] for name, row in found.items()}, want, answer)
+            self.assertIn(silent if release == "unreachable" else "and GitHub shows no release", found["release"]["faults"][0])
+            self.assertEqual(found["website"]["faults"][1:], ["index.html", "site.json"])
+            self.assertEqual(self.files(), before)
+        served = {"": b"<!doctype html><p>right", "site.json": (built / "site.json").read_bytes()}
+        live = next(row for row in rows if row["kind"] == "live")
+        for page, faults in ((served[""], []), (served[""][:-1] + b"T", ["1 of 2 files are not the built ones", "index.html"])):
+            with mock.patch.object(drift, "get", lambda address, **_: (served | {"": page})[address.split("?")[0].split("/", 3)[3]]):
+                self.assertEqual(drift.live(live, built), faults)
+
+    def test_a_path_outside_its_folder_is_refused_for_each_copy(self):
+        self.copy("family.json", "tools", "site/icons", "identity", "tests/logo.svg")
+        before = self.files()
+        for row in self.rows:
+            if row["kind"] == "copy":
+                source = next(iter((row.get("folders") or row["files"]).values()))
+                listed = {"sha": "c" * 40, "truncated": False, "tree": [{"path": f"{source}/../../../x", "type": "blob", "mode": "100644", "sha": drift.blob(b"x")}]}
+                with mock.patch.object(drift, "ROOT", self.root), mock.patch.object(drift, "get", lambda *a, **k: json.dumps(listed).encode()):
+                    self.assertEqual(drift.look(row, mock.Mock(repair=True))["state"], "unreachable", row["name"])
+        self.assertEqual(self.files(), before)
+
+    def test_a_repair_of_the_kit_that_is_killed_is_ended_by_the_next(self):
+        self.copy("tools/common")
+        old = ["tools/common/drift.py", "tools/common/readme.py", "tools/common/shell.py"]
+        right = self.files()
+        for name in old:
+            (self.root / name).write_bytes(b"old\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        (self.root / "tools/mine.txt").write_text("mine")
+        row = next(row for row in self.rows if row["name"] == "site kit")
+
+        def repair(count, *words):
+            return subprocess.run([sys.executable, "-c", self.REPAIR.format(tools=str(shell.ROOT / "tools"), source=str(shell.ROOT), here=str(self.root), count=count, row=row, words=words)], capture_output=True, text=True)
+        self.assertEqual(repair(1, "--repair").returncode, -signal.SIGKILL)
+        now = self.files()
+        parts = [name for name in now if shell.PART.fullmatch(Path(name).name)]
+        self.assertTrue(parts)
+        self.assertEqual(sorted(now[name] == b"old\n" for name in old), [False, True, True])
+        self.assertEqual({name: data for name, data in now.items() if name not in parts}, right | {name: b"old\n" for name in old if now[name] == b"old\n"} | {"tools/mine.txt": b"mine"})
+        done = repair(0, "--repair")
+        self.assertEqual((done.returncode, done.stdout.count("not the file of the owner")), (0, 2), done.stdout + done.stderr)
+        self.assertEqual({name: data for name, data in self.files().items() if name not in parts}, right | {"tools/mine.txt": b"mine"})
+        done = repair(0)
+        self.assertEqual((done.returncode, done.stdout), (0, "site kit: in step\n"), done.stderr)
+
+    def test_a_website_that_nobody_looked_at_is_no_pass(self):
+        done = subprocess.run([sys.executable, "tools/drift.py", "--live-only"], cwd=shell.ROOT, capture_output=True, text=True)
+        self.assertEqual((done.returncode, "nothing was looked at" in done.stderr), (2, True), done.stderr)
+
+    def test_a_refused_rename_leaves_the_readme_and_the_family_list(self):
+        self.copy("family.json", "README.md")
+        before, listed = self.files(), shell.facts()["links"]
+        other = json.dumps({"members": [listed[0] | {"line": "Another line"}, *listed[1:]]}).encode()
+        full = mock.patch.object(Path, "replace", side_effect=OSError(28, "full"))
+        with mock.patch.object(drift, "ROOT", self.root), mock.patch.object(drift, "facts", lambda *_: json.loads((self.root / "family.json").read_text())), mock.patch.object(drift, "get", lambda *a, **k: other):
+            with full, self.assertRaises(OSError):
+                drift.family(True)
+            self.assertEqual(self.files(), before)
+            self.assertEqual(drift.family(True)[1:], (["family.json"], []))
+        (self.root / "README.md").write_text(re.sub(r"(<!-- made:counts -->\n).*?(\n<!-- /made:counts -->)", r"\1old\2", (self.root / "README.md").read_text(), flags=re.S))
+        before = self.files()
+        with mock.patch.object(common_readme, "ROOT", self.root), mock.patch.object(sys, "argv", ["readme.py", "--write"]):
+            with full, self.assertRaises(OSError):
+                common_readme.main(readme.own())
+            self.assertEqual(self.files(), before)
+            self.assertEqual(common_readme.main(readme.own()), 0)
+        self.assertNotEqual(self.files(), before)
+
+    def test_a_lost_script_or_a_refused_rename_leaves_the_old_website(self):
+        page, out = (shell.ROOT / "site/index.html").read_text(encoding="utf-8"), self.root / "site"
+        out.mkdir()
+        (out / "site.json").write_text('{"files": {}}')
+        (out / "old.html").write_text("old")
+        read, lost = Path.read_text, page + '<script src="/gone.js"></script>'
+        text = lambda path, *a, **k: lost if path == shell.ROOT / "site/index.html" else read(path, *a, **k)
+        said = io.StringIO()
+        for broken in (mock.patch.object(Path, "read_text", text), mock.patch.object(shell, "exchange", side_effect=OSError("refused"))):
+            with broken, mock.patch.object(sys, "argv", ["website.py", "--out", str(out)]), mock.patch("sys.stderr", said), mock.patch("sys.stdout", said):
+                try:
+                    code = shell.main(website.build, "")
+                except SystemExit as error:
+                    code = error.code
+            self.assertTrue(code)
+            said.write(str(code))
+            self.assertEqual({p.name: p.read_text() for p in out.iterdir()}, {"site.json": '{"files": {}}', "old.html": "old"})
+        self.assertRegex(said.getvalue(), r"dead links: .*index\.html: /gone\.js")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,55 @@
+/* The shared browser check on the website of this repository, with something wrong in it: python3 tools/website.py --out build/site, then
+   ENGINES=chromium,firefox,webkit node --test tests/browser.test.mjs. SITE names another folder. */
+import assert from 'node:assert/strict';
+import {execFile, execFileSync} from 'node:child_process';
+import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join, resolve} from 'node:path';
+import {after, test} from 'node:test';
+import {fileURLToPath} from 'node:url';
+
+const kit = resolve(dirname(fileURLToPath(import.meta.url)), '../tools/common/browser'), built = resolve(process.env.SITE || join(kit, '../../../build/site'));
+const names = (process.env.ENGINES || 'chromium').split(','), root = mkdtempSync(join(tmpdir(), 'site-')), site = join(root, 'build/site'), at = join(root, 'tools/common/browser');
+after(() => rmSync(root, {recursive: true, force: true}));
+for (const folder of [at, join(root, 'tools/browser')]) mkdirSync(folder, {recursive: true});
+for (const file of ['check.mjs', 'serve.mjs', 'package.json']) copyFileSync(join(kit, file), join(at, file));
+symlinkSync(join(kit, 'node_modules'), join(at, 'node_modules'));
+cpSync(built, site, {recursive: true});
+// The first page, the page of a design and the one for a lost address are enough: the check of the website looks at every kind.
+const list = JSON.parse(readFileSync(join(site, 'site.json'))), page = Object.keys(list.files).find(p => /^[a-z]+[/]index[.]html$/.test(p) && p !== 'docs/index.html');
+writeFileSync(join(site, 'site.json'), JSON.stringify({...list, files: Object.fromEntries(['index.html', page, '404.html'].map(p => [p, list.files[p]]))}));
+
+const check = product => new Promise(done => {
+  writeFileSync(join(root, 'tools/browser/product.mjs'), product);
+  execFile(process.execPath, [join(at, 'check.mjs'), site], {timeout: 900000, env: {...process.env, ENGINES: names.join(',')}}, (error, out, err) => done({status: error ? error.code : 0, out, err}));
+});
+const trace = name => join(root, `build/trace-${name}.zip`);
+const holds = (name, step) => execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(b"".join(z.read(n) for n in z.namelist() if n.endswith((".trace", ".network"))))', trace(name)], {maxBuffer: 1 << 28}).includes(step);
+
+test('the website as it is passes, with two pages at a time, and leaves no trace', async () => {
+  const {status, err} = await check('export default async ({most, say, browser}) => { const page = await browser.newPage(); if (most !== 2) say(`${most} at once`); await page.close(); };');
+  assert.equal(err, ''); assert.equal(status, 0);
+  for (const name of names) assert.ok(!existsSync(trace(name)));
+});
+
+test('two faults in two windows are both named with their place, and the trace is of the first', async () => {
+  const {status, out, err} = await check(`export default async ({browser, engine, address, say}) => {
+    for (const [width, colorScheme, step] of [[390, 'dark', 'the first step'], [1280, 'light', 'the second step']]) {
+      const context = await browser.newContext({viewport: {width, height: 800}, colorScheme}), page = await context.newPage();
+      await page.goto(address + '/${dirname(page)}/'); await page.evaluate(step => step, step); say(engine + ': planted in ' + step, context); await context.close();
+    }
+  };`);
+  assert.equal(status, 1); assert.equal(out.trim(), `${2 * names.length} faults`);
+  for (const name of names) {
+    for (const [step, place] of [['the first step', '390 dark'], ['the second step', '1280 light']]) assert.ok(err.includes(`FAIL ${name}: planted in ${step} on /${dirname(page)}/ at ${place}`), err);
+    assert.ok(holds(name, 'the first step')); assert.ok(!holds(name, 'the second step'));
+  }
+});
+
+test('a lost picture below the fold is named with its page in each browser', async () => {
+  const lost = [...readFileSync(join(site, 'index.html'), 'utf8').matchAll(/<img src="[/]([^"]+)"[^>]*loading="lazy"/g)].pop()[1];
+  rmSync(join(site, lost));
+  const {status, err} = await check('export default async () => {};');
+  assert.equal(status, 1);
+  for (const name of names) { assert.match(err, new RegExp(`FAIL ${name} / at 390 light: no picture http[^ ]+/${lost.replaceAll('.', '[.]')}`)); assert.ok(holds(name, lost)); }
+});

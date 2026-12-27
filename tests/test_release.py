@@ -503,6 +503,27 @@ class Newest(Folder):
         with hub([[entry]], lines):
             self.assertRaises(drift.Unreachable, release.newest, "rizonesoft/ImpossibleWallpapers")
 
+    def test_a_known_release_is_never_lost_to_an_answer(self):
+        place = self.root / "release.json"
+        shutil.copy(ROOT / "family.json", self.root / "family.json")
+        silent = mock.patch.object(release, "newest", side_effect=drift.Unreachable("busy"))
+        for old, answer, code, new in (("1.0.0", {}, 1, "1.0.0"), ("1.0.1", self.ONE, 1, "1.0.1"), ("1.0.1", None, os.EX_TEMPFAIL, "1.0.1"), ("0.9.0", self.ONE, 0, "1.0.0"), (None, self.ONE, 0, "1.0.0"), ("", self.ONE, 0, "1.0.0"), ("", {}, 0, None)):
+            with self.subTest(old=old, answer=answer):
+                place.unlink(missing_ok=True)
+                if old is not None:
+                    place.write_text(json.dumps({"version": old} if old else {}))
+                with silent if answer is None else mock.patch.object(release, "newest", return_value=answer), mock.patch("sys.stdout", io.StringIO()) as said:
+                    self.assertEqual(release.renew(self.root, True), code)
+                self.assertEqual(json.loads(place.read_text()).get("version"), new)
+                self.assertEqual(bool(said.getvalue()), bool(code))
+        place.write_text('{"version": "0.9.0"}')
+
+        def meanwhile(repository):
+            place.write_text("a person")
+            return self.ONE
+        with mock.patch.object(release, "newest", meanwhile), mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual((release.renew(self.root, True), place.read_text()), (1, "a person"))
+
     def test_the_page_offers_the_newest_release_or_says_nothing(self):
         import website
         from common.shell import Site
