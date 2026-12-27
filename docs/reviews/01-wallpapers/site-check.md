@@ -112,3 +112,9 @@ LENS quality: findings
 LENS optimization: clean
 HIGHEST: P1
 OVERALL: needs-attention
+
+- Declined: finding 1, as in round 1: these are leftovers of an earlier local run in `build/`, which the same check makes again.
+- Declined: finding 2, no evidence is lost: the trace of a window holds each page that was looked at in it, and each fault is printed with its page. The item of §11 says so now in 06ee913bcecb4500ef0c73869e764bd09c8f7715, and its completion review judges it again.
+- Declined: finding 3, for the same reason: the test proves both cases, seven windows and two pages in one.
+- Implemented: finding 4, the judgement is a function of its own with a test that fails with the old one, in 06ee913bcecb4500ef0c73869e764bd09c8f7715.
+- Implemented: finding 5, a count with anything but a comment behind it is refused, in 06ee913bcecb4500ef0c73869e764bd09c8f7715. That another form of the step makes the test fail is meant.
