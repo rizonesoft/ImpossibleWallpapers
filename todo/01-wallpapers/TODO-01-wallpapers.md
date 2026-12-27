@@ -531,6 +531,7 @@ A person on GNOME loads a ZIP, unpacks it, opens the folder and runs `Use.sh` wi
 2. Build it in `tools/packs.py`. Done when: `tests/gnome.sh` installs it.
 
 - [ ] Make one package with every design for GNOME in `tools/packs.py`. Done when: after its installation the Appearance page lists each design by name, one press sets it for the day and for the night, and no terminal window opens. Cheaper substitute: the ZIP of each design.
+- [ ] Say in the graphical installer of the system what happened. Done when: a success is seen in Appearance and asks for no key and no window to be closed, and a failure, with a full disk and with a broken package, is said in a graphical window with what the person can do next, both read by `tests/gnome.sh`. Cheaper substitute: the terminal window of `Use.sh`.
 - [ ] Take it away as every other program. Done when: `tests/gnome.sh` finds no file of ours and a background that can be drawn. Cheaper substitute: a list of files to delete.
 - [ ] Commit: `packs: GNOME gets all designs in one package`
 
