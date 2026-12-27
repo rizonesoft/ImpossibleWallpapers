@@ -171,6 +171,13 @@ sys.exit(drift.main())
             with mock.patch.object(drift, "get", lambda address, **_: (served | {"": page})[address.split("?")[0].split("/", 3)[3]]):
                 self.assertEqual(drift.live(live, built), faults)
 
+    def test_an_image_is_held_while_it_is_decoded(self):
+        """Firefox clears away one that nobody holds, and decode() refuses: a good picture then counts as lost."""
+        loose = re.compile(r"new Image\([^)]*\)(?:, *\{[^}]*(?:\$\{[^}]*\}[^}]*)*\}\))?\.decode\(")
+        self.assertRegex("Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`}).decode()", loose)
+        for path in (p for folder in ("site", "tools/browser", "tests") for p in (shell.ROOT / folder).rglob("*") if p.suffix in (".js", ".mjs")):
+            self.assertNotRegex(path.read_text(), loose, path)
+
     def test_a_path_outside_its_folder_is_refused_for_each_copy(self):
         self.copy("family.json", "tools", "site/icons", "identity", "tests/logo.svg")
         before = self.files()

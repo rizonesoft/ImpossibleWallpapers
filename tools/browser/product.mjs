@@ -195,7 +195,8 @@ export default async function ({browser, engine, address, say, note}) {
   const late = Promise.all(['light', 'dark'].map(m => page.waitForEvent('requestfinished', {predicate: r => r.url().endsWith(`/vesper-${m}-1920.jpg`), timeout: 9000})));
   await page.click('.pick label:has([value=vesper])'); await page.click('.pick label:has([value=faultline])');
   await shows('faultline'); await late;
-  await page.evaluate(() => Promise.all(['light', 'dark'].map(m => Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`}).decode())));
+  // Held by the page: Firefox clears away an image that nobody holds, and its decode() then says "Invalid image request" (13 of 376 times).
+  await page.evaluate(() => { window.held = ['light', 'dark'].map(m => Object.assign(new Image(), {src: `/web/vesper-${m}-1920.jpg`})); return Promise.all(window.held.map(i => i.decode())).then(() => {}); });
   await page.waitForTimeout(100); await shows('faultline');
   // A design that takes long says so, and its own words come with its pictures. In a context of its own, which has no picture yet.
   const slow = await browser.newContext({viewport: page.viewportSize()}), wait = await slow.newPage(), words = want => wait.waitForFunction(want => document.getElementById('line').textContent === want, want, {timeout: 8000});
