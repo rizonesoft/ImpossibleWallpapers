@@ -120,21 +120,29 @@ later picture-uri-dark "$l" /later.jpg centered silk
 later picture-uri /later.jpg "$d" zoom silk
 mkdir -p fake; cat >fake/gsettings <<'F'
 #!/bin/sh
-if [ "$1" = set ] && [ ! -e /tmp/chosen ]; then : >/tmp/chosen; /usr/bin/gsettings set org.gnome.desktop.background picture-uri "'file:///newer.jpg'"; fi
-exec /usr/bin/gsettings "$@"
+echo "$1 $3" >>/tmp/asked; n=$(wc -l </tmp/asked)
+/usr/bin/gsettings "$@"; code=$?
+[ $n != "$CHOSEN" ] || /usr/bin/gsettings set org.gnome.desktop.background picture-uri "'file:///newer.jpg'"
+exit $code
 F
 chmod +x fake/gsettings
-for first in none picture-uri; do      # chosen while the way back is on its way, after nothing or after another choice
-    mine; (cd lumen && sh gnome.sh >/dev/null); rm -f /tmp/chosen
+for first in none picture-uri; do lost=0 n=0; while :; do      # the person chooses right after each question and each order of the way back
+    n=$((n + 1)); mine; (cd lumen && sh gnome.sh >/dev/null); : >/tmp/asked
     [ $first = none ] || gsettings set org.gnome.desktop.background picture-uri "'file:///later.jpg'"
-    (cd lumen && PATH=$HOME/fake:$PATH sh gnome.sh --remove >/dev/null)
-    same "chosen during the way back, after $first" "$(key picture-uri) $(key picture-uri-dark) $(left)" "'file:///newer.jpg' 'file://$d' 0"
-done
+    (cd lumen && CHOSEN=$n PATH=$HOME/fake:$PATH sh gnome.sh --remove >/dev/null 2>&1) || true
+    asked=$(wc -l </tmp/asked)
+    [ "$asked" -ge $n ] || break
+    if [ "$(key picture-uri)" != "'file:///newer.jpg'" ]; then
+        lost=$((lost + 1))      # no program can see it between the last question and the order: GNOME has no order that asks
+        [ "$first $(sed -n "$n,$((n + 1))p" /tmp/asked | tr '\n' ' ')" = 'none get picture-uri set picture-uri ' ] || { echo "  WRONG: chosen after question $n, after $first, and gone: $(state)"; faults=$((faults + 1)); }
+    fi
+    (cd lumen && sh gnome.sh --remove >/dev/null); [ "$(key picture-uri-dark) $(left)" = "'file://$d' 0" ] || { echo "  WRONG: chosen after question $n, after $first: $(state) $(left)"; faults=$((faults + 1)); }
+done; same "a choice after each of the $((n - 1)) questions of the way back stays, after $first" "$([ $n -gt 6 ] && [ $lost -le 1 ] && echo yes || echo "$n $lost")" yes; done
 mine
 
 echo 'A run that is killed, at each line that changes something'
-cp -r silk cut; killed=0; steps=$(awk '/^    change\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|put|if ! change|mkdir|cp|keep|change|done_=|return|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep|change)\(\)/ { print NR }' silk/gnome.sh)
-[ "$(echo "$steps" | wc -l)" -ge 16 ] && [ "$(for n in $steps; do sed -n "${n}p" silk/gnome.sh; done | grep -c '^ *put ')" = 1 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
+cp -r silk cut; killed=0; steps=$(awk '/^    change\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|gsettings|if ! change|mkdir|cp|keep|change|done_=|return|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep|change)\(\)/ { print NR }' silk/gnome.sh)
+[ "$(echo "$steps" | wc -l)" -ge 16 ] && [ "$(for n in $steps; do sed -n "${n}p" silk/gnome.sh; done | grep -c '^ *gsettings set ')" = 1 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
 for step in $steps; do for turn in 1 2 3; do
     awk -v n="$step" -v t="$turn" 'NR == n { print "echo >>/tmp/turns; [ $(wc -l </tmp/turns) != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
     mine

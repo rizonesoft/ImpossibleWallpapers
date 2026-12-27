@@ -25,28 +25,31 @@ main() {
 
     fail() { echo "gnome.sh: $*" >&2; exit 1; }
     # GNOME says that all is well also when the disk is full and nothing was kept, so it is asked what it has now.
-    has() { [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ]; }
-    put() { has "$1" "$2" || { gsettings set org.gnome.desktop.background "$1" "$2" && has "$1" "$2"; }; }
+    get() { gsettings get org.gnome.desktop.background "$1"; }
+    has() { [ "$(get "$1")" = "$2" ]; }
     undo() {      # what we wrote goes back, and what the person chose in this moment stays
         how=$1; shift; rm -f "$spare"
         for key in "$@"; do
-            at=$(gsettings get org.gnome.desktop.background "$key") || at=
-            [ -n "$at" ] && [ "$at" != "$("$how" "$key")" ] || put "$key" "$(now "$key")" || true
+            at=$(get "$key") || at=
+            [ -n "$at" ] && [ "$at" != "$("$how" "$key")" ] || gsettings set org.gnome.desktop.background "$key" "$(now "$key")" || true
         done
     }
+    # Each setting is read once before it is written, and that answer decides all. Between the two is the time that GNOME needs to start its
+    # program: it has no way to write only when a value is still the same.
     change() {      # <what says the new value of a key> <the keys in order>: all of them, or none
         mkdir -p "${store%/*}"
         if ! { { [ ! -f "$store" ] || cat "$store" "$store" "$store" "$store"; } && head -c 65536 /dev/urandom; } >"$spare"; then rm -f "$spare"; return 1; fi
         done_=
         for key in $2; do
-            if [ "$1" = back ]; then      # on the way back only what is still ours
-                # shellcheck disable=SC2086
-                at=$(gsettings get org.gnome.desktop.background "$key") && [ -n "$at" ] || { undo "$1" $done_; return 1; }
-                [ "$at" = "$(now "$key")" ] || continue
-            fi
+            to=$("$1" "$key") old_=$(now "$key")
             # shellcheck disable=SC2086
-            put "$key" "$("$1" "$key")" || { undo "$1" $key $done_; return 1; }
-            done_="$key $done_"
+            at=$(get "$key") && [ -n "$at" ] || { undo "$1" $done_; return 1; }
+            [ "$at" != "$to" ] || continue
+            [ "$1" = new ] || [ "$at" = "$old_" ] || continue      # on the way back only what is still ours
+            gsettings set org.gnome.desktop.background "$key" "$to" || true
+            is=$(get "$key") || is=
+            # shellcheck disable=SC2086
+            case $is in "$to") done_="$key $done_" ;; '' | "$at") undo "$1" $key $done_; return 1 ;; *) ;; esac      # else the person chose
         done
         rm -f "$spare"
     }
