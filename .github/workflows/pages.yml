@@ -76,10 +76,12 @@ jobs:
       - name: The check itself finds what it is for
         if: hashFiles('tools/common/browser/check.test.mjs')     # a commit from before it has none
         run: ENGINES=chromium,firefox,webkit node --test tools/common/browser/check.test.mjs
-      - name: And finds it on this website
+      - name: And finds it on this website     # it reads TRACES below
         if: hashFiles('tests/browser.test.mjs')     # an older commit may be published by hand
         run: ENGINES=chromium,firefox,webkit node --test tests/browser.test.mjs
       - name: Test what will be published
+        env:
+          TRACES: 99     # one for every page with a fault, not for the first five alone
         run: node tools/common/browser/check.mjs build/site --all
       - if: failure()
         uses: actions/upload-artifact@v7

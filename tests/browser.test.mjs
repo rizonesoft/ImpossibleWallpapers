@@ -29,11 +29,13 @@ process.on('exit', () => running.forEach(stop));
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(signal, () => process.exit(code));
 const check = product => new Promise(done => {
   writeFileSync(join(root, 'tools/browser/product.mjs'), product);
-  const run = spawn(process.execPath, [join(at, 'check.mjs'), site], {env: {...process.env, ENGINES: names.join(',')}, stdio: ['ignore', 'pipe', 'pipe']}), said = {out: '', err: ''}, clock = setTimeout(() => stop(run.pid), 900000);
+  const run = spawn(process.execPath, [join(at, 'check.mjs'), site], {env: {...process.env, ENGINES: names.join(','), TRACES: traces}, stdio: ['ignore', 'pipe', 'pipe']}), said = {out: '', err: ''}, clock = setTimeout(() => stop(run.pid), 900000);
   running.add(run.pid);
   for (const [name, stream] of [['out', run.stdout], ['err', run.stderr]]) stream.setEncoding('utf8').on('data', text => { said[name] += text; });
   run.on('close', status => { clearTimeout(clock); running.delete(run.pid); done({status, ...said}); });
 });
+// As many traces as the workflow keeps.
+const traces = /^ +TRACES: (\d+)/m.exec(readFileSync(join(kit, '../../../.github/workflows/pages.yml'), 'utf8'))[1];
 const trace = (name, n = 1) => join(root, `build/trace-${name}-${n}.zip`);
 const holds = (name, step, n) => execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(b"".join(z.read(n) for n in z.namelist() if n.endswith((".trace", ".network"))))', trace(name, n)], {maxBuffer: 1 << 28}).includes(step);
 
@@ -43,17 +45,18 @@ test('the website as it is passes, with two pages at a time, and leaves no trace
   for (const name of names) assert.ok(!existsSync(trace(name)));
 });
 
-test('two faults in two windows are both named with their place, and each has its own trace', async () => {
+test('seven faults in seven windows are each named with their place, and each has its own trace', async () => {
+  const planted = [390, 820, 1280, 1440, 1600, 1920, 2560].map((width, n) => [width, n % 2 ? 'light' : 'dark', `step number ${n + 1}`]);
   const {status, out, err} = await check(`export default async ({browser, engine, address, say}) => {
-    for (const [width, colorScheme, step] of [[390, 'dark', 'the first step'], [1280, 'light', 'the second step']]) {
+    for (const [width, colorScheme, step] of ${JSON.stringify(planted)}) {
       const context = await browser.newContext({viewport: {width, height: 800}, colorScheme}), page = await context.newPage();
       await page.goto(address + '/${dirname(page)}/'); await page.evaluate(step => step, step); say(engine + ': planted in ' + step, context); await context.close();
     }
   };`);
-  assert.equal(status, 1); assert.equal(out.trim(), `${2 * names.length} faults`);
+  assert.equal(status, 1); assert.equal(out.trim(), `${planted.length * names.length} faults`);
   for (const name of names) {
-    for (const [n, step, place] of [[1, 'the first step', '390 dark'], [2, 'the second step', '1280 light']]) { assert.ok(err.includes(`FAIL ${name}: planted in ${step} on /${dirname(page)}/ at ${place}`), err); assert.ok(holds(name, step, n)); }
-    assert.ok(!holds(name, 'the second step', 1)); assert.ok(!existsSync(trace(name, 3)));
+    for (const [n, [width, light, step]] of planted.entries()) { assert.ok(err.includes(`FAIL ${name}: planted in ${step} on /${dirname(page)}/ at ${width} ${light}`), err); assert.ok(holds(name, step, n + 1)); }
+    assert.ok(!holds(name, 'step number 2', 1)); assert.ok(!existsSync(trace(name, planted.length + 1)));
   }
 });
 
