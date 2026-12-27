@@ -55,3 +55,10 @@ LENS quality: findings
 LENS optimization: clean
 HIGHEST: P1
 OVERALL: needs-attention
+
+- Declined: finding 1, the traces in `build/` are of the run before and are out of date as soon as a new one ends with a fault; a run of GitHub starts with none.
+- Implemented: finding 2, a trace belongs to one window and holds every page that was looked at in it, so no broken page is without one; the comment says so, and the test plants a second page in one window and finds both steps in one trace, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
+- Implemented: finding 3, the website is checked before the planted faults, so a fault of its own leaves its traces, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
+- Implemented: finding 4, a canvas that stays empty is a sentence of its own and says nothing about the colour, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
+- Implemented: finding 5, the test has both cases now: seven windows with a trace each, and two pages in one window that share one, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
+- Implemented: finding 6, the number is read from the step that checks what will be published, in e510a183e2d4b6886c61e1d4d746c715e405eb4e.
