@@ -19,17 +19,23 @@ cpSync(built, site, {recursive: true});
 const list = JSON.parse(readFileSync(join(site, 'site.json'))), page = Object.keys(list.files).find(p => /^[a-z]+[/]index[.]html$/.test(p) && p !== 'docs/index.html' && readFileSync(join(site, p), 'utf8').includes('loading="lazy"'));
 writeFileSync(join(site, 'site.json'), JSON.stringify({...list, files: Object.fromEntries(['index.html', page, '404.html'].map(p => [p, list.files[p]]))}));
 
+// A check ends with everything it started, at the limit and when this test ends early. Each browser is a group of its own, so the tree is walked, as in the test of the kit.
+const running = new Set(), stop = top => {
+  const pairs = execFileSync('ps', ['-Ao', 'pid=,ppid='], {encoding: 'utf8'}).trim().split('\n').map(line => line.trim().split(/ +/).map(Number)), tree = [top];
+  for (const one of tree) tree.push(...pairs.filter(([, parent]) => parent === one).map(([pid]) => pid));
+  for (const pid of tree) try { process.kill(pid, 'SIGKILL'); } catch { /* it has ended */ }
+};
+process.on('exit', () => running.forEach(stop));
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(signal, () => process.exit(code));
 const check = product => new Promise(done => {
   writeFileSync(join(root, 'tools/browser/product.mjs'), product);
-  // In a group of its own, so that a browser that hangs ends with its check.
-  const run = spawn(process.execPath, [join(at, 'check.mjs'), site], {detached: true, env: {...process.env, ENGINES: names.join(',')}, stdio: ['ignore', 'pipe', 'pipe']}), said = {out: '', err: ''};
-  const end = () => { try { process.kill(-run.pid, 'SIGKILL'); } catch { /* it has ended */ } }, clock = setTimeout(end, 900000);
-  process.once('exit', end);
+  const run = spawn(process.execPath, [join(at, 'check.mjs'), site], {env: {...process.env, ENGINES: names.join(',')}, stdio: ['ignore', 'pipe', 'pipe']}), said = {out: '', err: ''}, clock = setTimeout(() => stop(run.pid), 900000);
+  running.add(run.pid);
   for (const [name, stream] of [['out', run.stdout], ['err', run.stderr]]) stream.setEncoding('utf8').on('data', text => { said[name] += text; });
-  run.on('close', status => { clearTimeout(clock); end(); process.off('exit', end); done({status, ...said}); });
+  run.on('close', status => { clearTimeout(clock); running.delete(run.pid); done({status, ...said}); });
 });
-const trace = name => join(root, `build/trace-${name}.zip`);
-const holds = (name, step) => execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(b"".join(z.read(n) for n in z.namelist() if n.endswith((".trace", ".network"))))', trace(name)], {maxBuffer: 1 << 28}).includes(step);
+const trace = (name, n = 1) => join(root, `build/trace-${name}-${n}.zip`);
+const holds = (name, step, n) => execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(b"".join(z.read(n) for n in z.namelist() if n.endswith((".trace", ".network"))))', trace(name, n)], {maxBuffer: 1 << 28}).includes(step);
 
 test('the website as it is passes, with two pages at a time, and leaves no trace', async () => {
   const {status, err} = await check('export default async ({most, say, browser}) => { const page = await browser.newPage(); if (most !== 2) say(`${most} at once`); await page.close(); };');
@@ -37,7 +43,7 @@ test('the website as it is passes, with two pages at a time, and leaves no trace
   for (const name of names) assert.ok(!existsSync(trace(name)));
 });
 
-test('two faults in two windows are both named with their place, and the trace is of the first', async () => {
+test('two faults in two windows are both named with their place, and each has its own trace', async () => {
   const {status, out, err} = await check(`export default async ({browser, engine, address, say}) => {
     for (const [width, colorScheme, step] of [[390, 'dark', 'the first step'], [1280, 'light', 'the second step']]) {
       const context = await browser.newContext({viewport: {width, height: 800}, colorScheme}), page = await context.newPage();
@@ -46,8 +52,8 @@ test('two faults in two windows are both named with their place, and the trace i
   };`);
   assert.equal(status, 1); assert.equal(out.trim(), `${2 * names.length} faults`);
   for (const name of names) {
-    for (const [step, place] of [['the first step', '390 dark'], ['the second step', '1280 light']]) assert.ok(err.includes(`FAIL ${name}: planted in ${step} on /${dirname(page)}/ at ${place}`), err);
-    assert.ok(holds(name, 'the first step')); assert.ok(!holds(name, 'the second step'));
+    for (const [n, step, place] of [[1, 'the first step', '390 dark'], [2, 'the second step', '1280 light']]) { assert.ok(err.includes(`FAIL ${name}: planted in ${step} on /${dirname(page)}/ at ${place}`), err); assert.ok(holds(name, step, n)); }
+    assert.ok(!holds(name, 'the second step', 1)); assert.ok(!existsSync(trace(name, 3)));
   }
 });
 
