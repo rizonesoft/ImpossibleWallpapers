@@ -123,6 +123,20 @@ export async function design({browser, engine, address, say, walls, given}) {
     if (upright && walls[id].light.phone && await page.getAttribute('#get-light', 'href') === `/${walls[id].light.phone}`) say(`${where}, turned, the tall picture is still first`);
     await context.close();
   }
+  // The same choice in whole numbers, for thousands of screens: no rounding, no logarithm, nothing of the page.
+  for (const id of [wide[0], tall[0]].filter(Boolean)) {
+    const cuts = Object.entries(rows[id].light).filter(([cut]) => cut !== '640').map(([cut, {size: [w, h]}]) => ({cut, w: BigInt(w), h: BigInt(h)})), screens = [[1427, 977], [1680, 1000]];
+    for (let n = 0; n < 6000; n++) screens.push([640 + (n * 7919) % 5000, 480 + (n * 6101) % 3400]);
+    const best = ([wide, high]) => {
+      const W = BigInt(wide), H = BigInt(high), order = (a, b) => a < b ? -1 : a > b ? 1 : 0, all = high > wide && cuts.some(c => c.cut === 'phone') ? cuts.filter(c => c.cut === 'phone') : cuts;
+      const more = c => { const x = [W, c.w], y = [H, c.h], top = x[0] * y[1] > y[0] * x[1] ? x : y; return top[0] > top[1] ? top : [1n, 1n]; }, shape = c => { const x = c.w * H, y = c.h * W; return x > y ? [x, y] : [y, x]; }, less = ([a, b], [c, d]) => order(a * d, c * b);
+      return [...all].sort((a, b) => less(more(a), more(b)) || less(shape(a), shape(b)) || order(a.w * a.h, b.w * b.h))[0].cut;
+    };
+    const page = await browser.newPage(); await page.goto(`${address}/${id}/`, {waitUntil: 'load'});
+    const said = await page.evaluate(screens => screens.map(([w, h]) => fitting(w, h).cut), screens), wrong = screens.map((s, n) => [s.join(' x '), said[n], best(s)]).filter(([, a, b]) => a !== b);
+    if (wrong.length) say(`${engine}: /${id}/ chooses otherwise than whole numbers do for ${wrong.length} of ${screens.length} screens, such as ${wrong[0][0]}: ${wrong[0][1]}, not ${wrong[0][2]}`);
+    await page.close();
+  }
   {      // a browser that does not tell its screen: the original
     const context = await browser.newContext(), page = await context.newPage();
     await page.addInitScript(() => { for (const side of ['width', 'height']) Object.defineProperty(screen, side, {value: 0}); });
