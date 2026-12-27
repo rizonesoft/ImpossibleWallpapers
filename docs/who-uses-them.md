@@ -4,7 +4,7 @@ These projects have files from here. Each file was compared, byte for byte, with
 
 | Who | Behind | What | Commit | From |
 | --- | --- | --- | --- | --- |
-| [Impossible Brand][1] | [3 changes](#what-is-new-since-then) | [`wallpapers`][1f] | [`f37bbc2`][1c] | 2026-12-11 |
+| [Impossible Brand][1] | [3 changes](#1-impossible-brand) | [`wallpapers`][1f] | [`f37bbc2`][1c] | 2026-12-11 |
 | [Impossible Cursors][2] | newest | [`web/silk-dark-1920.jpg`][2f] | [`4bb682c`][2c] | 2026-12-23 |
 | [Impossible Cursors][3] | newest | [`web/silk-light-1920.jpg`][3f] | [`4bb682c`][3c] | 2026-12-23 |
 | [Impossible Fonts][4] | newest | [`wallpapers/silk-dark.jpg`][4f] | [`262de45`][4c] | 2026-12-23 |
@@ -44,7 +44,9 @@ These projects have files from here. Each file was compared, byte for byte, with
 
 ## What is new since then?
 
-- **Impossible Brand**, `wallpapers`: [`d6b9c93`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/d6b9c9364e0738149cb5daeb2b496d3c6623944b) of 2026-12-25, [`f4e0afa`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/f4e0afa3eb278d41b6d4fe7fc11edcd227c2cb83) of 2026-12-25, [`95d049c`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/95d049cdbee78b855d7e9f0f61913f2c28c14312) of 2026-12-25.
+### 1. Impossible Brand
+
+`wallpapers` changed in [`d6b9c93`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/d6b9c9364e0738149cb5daeb2b496d3c6623944b) of 2026-12-25, [`f4e0afa`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/f4e0afa3eb278d41b6d4fe7fc11edcd227c2cb83) of 2026-12-25, [`95d049c`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/95d049cdbee78b855d7e9f0f61913f2c28c14312) of 2026-12-25.
 
 ## What does it mean to be behind?
 

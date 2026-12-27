@@ -129,13 +129,13 @@ class Importers(unittest.TestCase):
         home = f"https://github.com/{US}"
         seen = [(*(re.fullmatch(r"\[`?(.+?)`?\]\[(\w+)\]", cell).groups() for cell in line[:3]), line[3], line[4]) for line in table]
         self.assertEqual([(who[0], what[0], links[what[1]], commit[0], links[commit[1]], date, late) for who, what, commit, date, late in seen], [
-            ("Impossible Brand", "wallpapers", "https://github.com/rizonesoft/ImpossibleBrand/tree/main/wallpapers", name(2)[:7], f"{home}/commit/{name(2)}", day(2), "[1 change](#what-is-new-since-then)"),
+            ("Impossible Brand", "wallpapers", "https://github.com/rizonesoft/ImpossibleBrand/tree/main/wallpapers", name(2)[:7], f"{home}/commit/{name(2)}", day(2), "[1 change](#1-impossible-brand)"),
             ("Impossible Fonts", "wallpapers/silk-dark.jpg", "https://github.com/rizonesoft/ImpossibleFonts/blob/main/inputs.json", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest"),
             ("Impossible Fonts", "wallpapers/silk-light.jpg", "https://github.com/rizonesoft/ImpossibleFonts/blob/main/inputs.json", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest"),
             ("Impossible Icons", "web/silk-dark-1920.jpg", "https://github.com/rizonesoft/ImpossibleIcons/blob/main/site/dark.jpg", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest"),
             ("Impossible Icons", "web/silk-light-1920.jpg", "https://github.com/rizonesoft/ImpossibleIcons/blob/main/site/light.jpg", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest")])
         self.assertEqual({links[who[1]] for who, *_ in seen}, {f"https://{word}.impossibleos.co/" for word in ("brand", "fonts", "icons")})
-        self.assertIn(f"\n## What is new since then?\n\n- **Impossible Brand**, `wallpapers`: [`{name(3)[:7]}`]({home}/commit/{name(3)}) of {day(3)}.\n\n## ", text)
+        self.assertIn(f"\n## What is new since then?\n\n### 1. Impossible Brand\n\n`wallpapers` changed in [`{name(3)[:7]}`]({home}/commit/{name(3)}) of {day(3)}.\n\n## ", text)
         self.assertIn(f"({home}/actions/workflows/drift.yml)", text)
         self.assertEqual(max(map(len, (line for line in text.splitlines() if line.startswith("|")))) <= 120, True)
         self.assertLess(len(self.world.asked) / 2, 30)     # GitHub answers 60 an hour without a token
@@ -148,7 +148,8 @@ class Importers(unittest.TestCase):
         self.assertEqual(self.run_()[0], 1)
         self.assertEqual(self.run_("--write"), (0, ""))
         self.assertEqual(re.findall(r"\[(\d+ changes?)\]", self.page.read_text()), ["3 changes", "2 changes"])
-        self.assertEqual([re.findall(r"\[`(\w+)`\]", line) for line in self.page.read_text().splitlines() if line.startswith("- **")], [[name(n)[:7] for n in (7, 6, 3)], [name(n)[:7] for n in (7, 6)]])
+        self.assertEqual((re.findall(r"changes\]\((#[^)]+)\)", self.page.read_text()), re.findall(r"(?m)^### (.+)$", self.page.read_text())), (["#1-impossible-brand", "#2-impossible-fonts"], ["1. Impossible Brand", "2. Impossible Fonts"]))
+        self.assertEqual([re.findall(r"\[`(\w+)`\]", line) for line in self.page.read_text().splitlines() if " changed in " in line], [[name(n)[:7] for n in (7, 6, 3)], [name(n)[:7] for n in (7, 6)]])
 
     def test_a_copy_that_is_no_commit_here_is_named_with_its_file(self):
         self.run_("--write")
@@ -188,7 +189,7 @@ class Importers(unittest.TestCase):
         del brand["wallpapers/silk-dark.jpg"], brand["wallpapers/silk-light.jpg"]
         self.assertEqual(self.run_("--write"), (0, ""))
         self.assertIn(f"[`{name(2)[:7]}`]", self.page.read_text())
-        self.assertIn(f"`wallpapers`: [`{name(3)[:7]}`]", self.page.read_text())
+        self.assertIn(f"`wallpapers` changed in [`{name(3)[:7]}`]", self.page.read_text())
         # Changes of the others count for nobody, and one of these counts.
         older = self.page.read_text()
         self.world.commits += [self.world.commits[-1] | {"wallpapers/silk-dark.jpg": b"new"}, self.world.commits[-1] | {"wallpapers/lumen-dark.jpg": b"1", "wallpapers/lumen-light.jpg": b"2"}]
@@ -197,7 +198,7 @@ class Importers(unittest.TestCase):
         self.assertEqual(re.findall(r"\[(\d+ changes?)\]", self.page.read_text()), ["1 change"])
         self.world.commits.append(self.world.commits[-1] | {"wallpapers/vesper-light.jpg": b"new"})
         self.assertEqual(self.run_("--write"), (0, ""))
-        self.assertIn(f"`wallpapers`: [`{name(7)[:7]}`]", self.page.read_text())
+        self.assertIn(f"`wallpapers` changed in [`{name(7)[:7]}`]", self.page.read_text())
         self.assertEqual(re.findall(r"\[(\d+ changes?)\]", self.page.read_text()), ["2 changes"])
         self.world.rows, self.world.commits = rows, self.world.commits[:4]
         self.assertEqual((self.run_("--write"), self.page.read_text()), ((0, ""), older))
@@ -210,12 +211,20 @@ class Importers(unittest.TestCase):
             world.rows[0] = row("Brand", "wallpapers", "wallpapers")
         self.fault(alone, "ImpossibleBrand: it has wallpapers/vesper-dark.jpg and not wallpapers/vesper-light.jpg")
 
+    def test_a_link_in_an_older_commit_equals_no_file(self):
+        """Git keeps a link as a blob of its target, so its digest can be the one of a file."""
+        real = self.world.listed
+        self.world.listed = lambda files, commit, links=(): real(files, commit, ("web/silk-light-1920.jpg", "wallpapers/silk-light.jpg") if commit == name(1) else links)
+        with mock.patch.object(copy, "deepcopy", lambda world: world):
+            out = self.fault(lambda w: None, "ImpossibleIcons: web/silk-light-1920.jpg was changed", f"ImpossibleFonts: wallpapers/silk-light.jpg is not in {name(1)[:7]}")
+        self.assertEqual(out.count("\n"), 2)
+
     def test_a_design_that_was_changed_back_leaves_a_pin_behind(self):
         """The bytes are the newest again, and the commit the pin names is still two changes old."""
         now = self.world.commits[-1]
         self.world.commits += [now | {"wallpapers/silk-dark.jpg": b"other"}, now]
         self.assertEqual(self.run_("--write"), (0, ""))
-        self.assertRegex(self.page.read_text(), rf"(?m)^\| \[Impossible Fonts\]\[2\] \| \[2 changes\]\(#what-is-new-since-then\) \| \[`wallpapers/silk-dark.jpg`\]\[2f\] \| \[`{name(1)[:7]}`\]")
+        self.assertRegex(self.page.read_text(), rf"(?m)^\| \[Impossible Fonts\]\[2\] \| \[2 changes\]\(#2-impossible-fonts\) \| \[`wallpapers/silk-dark.jpg`\]\[2f\] \| \[`{name(1)[:7]}`\]")
 
     def test_a_pin_is_proven_with_its_repository_its_commit_and_its_digests(self):
         self.run_("--write")
@@ -301,6 +310,7 @@ class Importers(unittest.TestCase):
                 yield from places(one, (*way, key)) if isinstance(one, (dict, list)) else [(*way, key)]
         self.assertEqual(self.run_("--write")[0], 0)
         right = html()
+        self.assertEqual([right.count(f'{word}="{mark}1-impossible-brand"') for word, mark in (("href", "#"), ("id", ""))], [1, 1])     # each number leads to its own changes
         self.assertEqual((right.count("<tr>"), right.count(f'href="https://github.com/{US}/commit/{name(1)}"'), right.count("<script"), "][" in right), (6, 4, 0, False))
         asked, made = sorted({a for a in self.world.asked if not a.endswith(".jpg")}), 0
         for bad in ("[EVIL](javascript:alert(1))", "<script>EVIL</script>", "a](https://EVIL.example/)", "a | EVIL\n\n# c"):
@@ -319,7 +329,7 @@ class Importers(unittest.TestCase):
                     if not code:
                         made += 1
                         self.assertNotIn("EVIL", self.page.read_text() + (shown := html()), (address, way))
-                        self.assertEqual([link for link in re.findall(r'(?:href|src)="([^"]*)"', shown) if not re.match(r"https://(github\.com/rizonesoft/|[a-z]+\.impossibleos\.co/)|#what-is-new", link)], [], (address, way))
+                        self.assertEqual([link for link in re.findall(r'(?:href|src)="([^"]*)"', shown) if not re.match(r"https://(github\.com/rizonesoft/|[a-z]+\.impossibleos\.co/)|#\d-impossible-", link)], [], (address, way))
             self.world.instead = {}
             for key in ("name", "site", "repository"):
                 other = json.loads(json.dumps(family))

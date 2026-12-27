@@ -32,7 +32,7 @@ TOP = """# Who uses the wallpapers
 These projects have files from here. Each file was compared, byte for byte, with the commits of [this repository]({home}), so the commit below is the one the project really has.
 
 """
-NEWS = "What is new since then?"     # its anchor stands in page()
+NEWS = "What is new since then?"
 END = """
 ## What does it mean to be behind?
 
@@ -87,7 +87,7 @@ class Here:
         self.at, self.page, self.stands = cache(self.at), cache(self.page), cache(self.stands)
 
     def at(self, commit):
-        """{path: blob} of every file in a commit. A list that is cut off is no answer."""
+        """{path: blob} of everything in a commit. A link or a module says so before its blob, so it equals no file. A list that is cut off is no answer."""
         said = drift.told(f"{API}{self.repository}/git/trees/{commit}?recursive=1") or {}
         listed = said.get("tree")
         if said.get("truncated") is not False or not isinstance(listed, list) or not listed \
@@ -95,7 +95,7 @@ class Here:
                            and isinstance(e.get("type"), str) and e.get("mode") in drift.MODES.get(e["type"], ()) for e in listed) \
                 or len({e["path"] for e in listed}) != len(listed):
             raise drift.Unreachable(f"{self.repository}: the files of {commit[:7]} could not be listed")
-        return {e["path"]: e["sha"] for e in listed if e["type"] != "tree"}
+        return {e["path"]: e["sha"] if e["mode"] in ("100644", "100755") else f"no file {e['sha']}" for e in listed if e["type"] != "tree"}
 
     def page(self, path, number):
         address = f"{self.repository}/commits?sha={self.head}&path={quote(path)}&per_page=100&page={number}"
@@ -240,7 +240,7 @@ def pinned(here, row, theirs):
         raise Fault(f"{commit[:7]} is not on main")
     ours, lines = here.at(commit), []
     for name, sum_ in sorted(files.items()):
-        if name not in ours:
+        if not SHA.fullmatch(ours.get(name, "")):
             raise Fault(f"{name} is not in {commit[:7]}")
         if digest(file(here.repository, commit, name, ours[name])) != sum_:
             raise Fault(f"{name} has another digest than in {commit[:7]}")
@@ -291,12 +291,12 @@ def page(lines, repository):
     """The page: Markdown whose rows are short, because each address stands below."""
     rows, links, news = [], [], []
     for n, (member, theirs, source, to, commit, day, since) in enumerate(sorted(lines, key=lambda line: (line[0]["name"], line[2])), 1):
-        state = f"[{len(since)} change{'s' * (len(since) > 1)}](#what-is-new-since-then)" if since else "newest"
+        state = f"[{len(since)} change{'s' * (len(since) > 1)}](#{n}-{member['name'].lower().replace('.', '').replace(' ', '-')})" if since else "newest"
         rows.append(f"| [{member['name']}][{n}] | {state} | [`{source}`][{n}f] | [`{commit[:7]}`][{n}c] | {day} |")     # on a phone only the first ones are seen at once
         links += [f"[{n}]: {member['site'] or member['repository']}", f"[{n}f]: {HOME}{theirs}/{'blob' if '.' in to.rpartition('/')[2] else 'tree'}/main/{to}", f"[{n}c]: {HOME}{repository}/commit/{commit}"]
-        news += [f"- **{member['name']}**, `{source}`: " + ", ".join(f"[`{one[:7]}`]({HOME}{repository}/commit/{one}) of {when}" for one, when in since) + "."] if since else []
+        news += [f"### {n}. {member['name']}\n\n`{source}` changed in " + ", ".join(f"[`{one[:7]}`]({HOME}{repository}/commit/{one}) of {when}" for one, when in since) + "."] if since else []
     table = "\n".join(["| Who | Behind | What | Commit | From |", "| --- | --- | --- | --- | --- |", *rows, "", *links]) + "\n"
-    return TOP.format(home=HOME + repository) + table + (f"\n## {NEWS}\n\n" + "\n".join(news) + "\n" if news else "") + END.format(home=HOME + repository)
+    return TOP.format(home=HOME + repository) + table + (f"\n## {NEWS}\n\n" + "\n\n".join(news) + "\n" if news else "") + END.format(home=HOME + repository)
 
 
 def main():
