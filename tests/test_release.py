@@ -654,13 +654,14 @@ class Newest(Folder):
             done = subprocess.run([sys.executable, "tools/drift.py", "--report", "report", *words], cwd=self.root, capture_output=True, text=True)
             return done.returncode, {r["name"]: r["state"] for r in json.loads((self.root / "report").read_text())}
         still = {"release": "in step", "readme": "in step"}
+        silent = still | {"release": "unreachable"}     # nobody could look, which is no fault, and not in step either
         for answer in (None, "[]", "<html>", "{}", '[{"tag_name": 1}]', '{"message": "rate limit"}'):
             (self.root / "answer").unlink(missing_ok=True) if answer is None else (self.root / "answer").write_text(answer)
-            self.assertEqual(look("--repair"), (0, still), answer)
+            self.assertEqual(look("--repair"), (0, still if answer == "[]" else silent), answer)
             self.assertEqual((self.root / "release.json").read_text(), "{}\n", answer)
         self.assertNotIn("Newest release", (self.root / "README.md").read_text())
         (self.root / "answer").write_text(json.dumps([said("v1.0.0")]))
-        self.assertEqual(look("--repair"), (0, still))     # nobody has its checksums yet
+        self.assertEqual(look("--repair"), (0, silent))     # nobody has its checksums yet
         (self.root / "sums").write_bytes(sums("v1.0.0"))
         self.assertEqual(look(), (1, {"release": "changed", "readme": "in step"}))
         self.assertEqual(look("--repair"), (0, {"release": "changed", "readme": "changed"}))
@@ -671,8 +672,11 @@ class Newest(Folder):
         self.assertEqual(look(), (0, still))
         for answer in ("broken", "{}", '[{"tag_name": 1}]'):     # what was known stays
             (self.root / "answer").write_text(answer)
-            self.assertEqual(look("--repair"), (0, still), answer)
+            self.assertEqual(look("--repair"), (0, silent), answer)
             self.assertEqual(json.loads((self.root / "release.json").read_text()), self.ONE, answer)
+        (self.root / "answer").write_text("[]")     # GitHub shows no release where one is known: a person looks
+        self.assertEqual(look("--repair"), (1, still | {"release": "changed"}))
+        self.assertEqual(json.loads((self.root / "release.json").read_text()), self.ONE)
 
 
 class Workflow(unittest.TestCase):
