@@ -45,7 +45,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 10 | §10 | Page of its own for every design | §5, §9 | [x] |
 | 11 | §11 | Rows of the family list and proof of every importer | §1 | [ ] |
 | 12 | §12 | Picture for shared links on GitHub | -- | [ ] |
-| 13 | §13 | Repairs of the shared tools, adopted | §1 | [ ] |
+| 13 | §13 | Repairs of the shared tools, adopted | §1 | [x] |
 | 14 | §14 | Originals at 4K for the first five designs | §4 | [ ] |
 | 15 | §15 | Phone pictures for the first five designs | §5 | [ ] |
 | 16 | §16 | Windows by the sun, without another program | §9 | [ ] |
@@ -401,6 +401,7 @@ Impossible SDK keeps the list of what every repository of the family takes from 
 - [ ] Write the page `docs/who-uses-them.md` with the importers, made by `tools/readme.py`. Done when: each stands there with its commit and how far it is behind. Cheaper substitute: a list written once.
 - [ ] Ask Impossible Brand with `helio ask impossible/brand` whether its old copy is gone. Done when: the wallpapers are in one place only and `docs/who-uses-them.md` says so. Cheaper substitute: two places that may differ.
 - [ ] Ask Impossible OS with `helio ask impossible/main` how the website hands it a wallpaper with one press, both lights at once, so that the system changes them with its appearance and nobody replaces a file by hand, and offer that press beside the downloads. Done when: the browser check finds the button with the address that Impossible OS names, for both lights where the system can take them and else for the light that is shown, and nothing where the system has no such way; if Impossible OS refuses, its answer stands in `docs/who-uses-them.md`. Cheaper substitute: the way by hand in `docs/use.md` alone.
+- [ ] Keep in `.github/workflows/pages.yml` a trace of every broken page of a red run, also after the fifth of one browser, once `tools/common/browser/check.mjs` of Impossible Icons lets the number be named (asked for on 2026-12-27). Done when: seven planted faults in one browser leave seven traces in the artifact of the run, each with its own step. Cheaper substitute: the five that are kept now.
 - [ ] Commit: `family: every importer named and proven`
 
 **Test checkpoint:** `python3 tools/drift.py` exits 0 and names each importer; a planted change in a copy makes it fail.
@@ -449,9 +450,12 @@ The outside review (§1) found faults in `tools/common/`, which Impossible Icons
 - [x] Adopt the answer to `1798151217365504-ab18f5`, the token that travels with a redirect (`docs/phase-runs/2026-12-25-phase-1.md` has the request). Done when: `test_only_github_gets_the_token` in `tools/common/test_common.py` finds no `Authorization` on a request that is sent on to another host. Cheaper substitute: a list of trusted hosts beside it.
 - [x] Keep in `.github/workflows/drift.yml` what a look has fetched, for the next one. Done when: on GitHub a repair is ended in the middle of its files, a second runner goes on with those that were kept and says how many, a file that was damaged in between is fetched again, a finished repair keeps nothing, and a run whose look never began leaves the older files. Cheaper substitute: every file fetched again after a run that broke off.
 - [x] Write into `docs/reviews/01-wallpapers/D01-T01-s13.md` a table of each fault of the six requests with the test that finds it and the commit of the kit. Done when: every number of the requests has a row, and what no test finds is asked of the owner. Cheaper substitute: one test for each request.
-- [ ] Commit: `family: the repaired shared tools`
+- [x] Commit: `family: the repaired shared tools`
 
 **Test checkpoint:** `bosun run -- python3 -m unittest discover -s tests` exits 0, `ENGINES=chromium,firefox,webkit node --test tests/browser.test.mjs` on the built website exits 0, and `python3 tools/drift.py` names `site kit` as `in step` in a run that repairs nothing. Each new test fails when the refusal that it is for is taken out of the kit.
+
+> **Verified:** 2026-12-27 | §13 | 17c3a90abd2a012ae46fa6cdf8e5843a55675cf6
+> **Review:** `docs/reviews/d01-t01-s13.json`
 
 ## 14. Originals at 4K for the first five designs
 
