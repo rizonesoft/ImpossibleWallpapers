@@ -8,9 +8,9 @@
 # its own with a name nobody has, and only what it put there is ever taken away. "before" holds the settings from before and the names of
 # those folders. It is written first and goes last, so a run that breaks off, or a full disk, is put right by the next one. It is a link
 # that leads nowhere, because a link is there with all it says, or not at all: read it with "readlink before".
-# GNOME keeps each of the three settings by itself. So the room for the whole way back is taken first, as copies of its settings: when the
-# disk is full on the way, they go, and the settings from before are written there. One copy is not enough: the room of an older file is
-# only free when the last program has let go of it.
+# GNOME keeps each of the three settings by itself. So the room for the whole way back is taken first, whether GNOME has written a setting
+# yet or not: when the disk is full on the way, it is given back, and the settings from before are written there. It is four times what GNOME
+# has now and some more, because the room of an older file is only free when the last program has let go of it.
 set -eu
 main() {
     data=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -27,14 +27,14 @@ main() {
     # GNOME says that all is well also when the disk is full and nothing was kept, so it is asked what it has now.
     has() { [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ]; }
     put() { has "$1" "$2" || { gsettings set org.gnome.desktop.background "$1" "$2" && has "$1" "$2"; }; }
+    undo() { rm -f "$spare"; for key in "$@"; do put "$key" "$(now "$key")" || true; done; }
     change() {      # <what says the new value of a key> <the keys in order>: all of them, or none
-        [ ! -f "$store" ] || cat "$store" "$store" "$store" "$store" >"$spare" || return 1
+        mkdir -p "${store%/*}" && { { [ ! -f "$store" ] || cat "$store" "$store" "$store" "$store"; } && head -c 65536 /dev/urandom; } >"$spare" || return 1
         done_=
         for key in $2; do
-            if put "$key" "$("$1" "$key")"; then done_="$key $done_"; continue; fi
-            rm -f "$spare"
-            for back in $key $done_; do put "$back" "$(now "$back")" || true; done
-            return 1
+            # shellcheck disable=SC2086
+            put "$key" "$("$1" "$key")" || { undo $key $done_; return 1; }
+            done_="$key $done_"
         done
         rm -f "$spare"
     }

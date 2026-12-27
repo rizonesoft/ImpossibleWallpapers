@@ -121,8 +121,8 @@ later picture-uri /later.jpg "$d" zoom silk
 mine
 
 echo 'A run that is killed, at each line that changes something'
-cp -r silk cut; killed=0; steps=$(awk '/^    now\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|if put|if ! change|mkdir|cp|keep|change|done_=|return|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep|change)\(\)/ { print NR }' silk/gnome.sh)
-[ "$(echo "$steps" | wc -l)" -ge 16 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
+cp -r silk cut; killed=0; steps=$(awk '/^    change\(\)/ { on = 1 } on && /^ +(echo|for|ln|mv|clear_|rm|rmdir|if ours|put|if ! change|mkdir|cp|keep|change|done_=|return|cat >|light=|piece=|while|old=|! kept)/ && !/^ +(clear_|keep|change)\(\)/ { print NR }' silk/gnome.sh)
+[ "$(echo "$steps" | wc -l)" -ge 16 ] && [ "$(for n in $steps; do sed -n "${n}p" silk/gnome.sh; done | grep -c '^ *put ')" = 1 ] || { echo '  WRONG: the steps are not found'; faults=$((faults + 1)); }
 for step in $steps; do for turn in 1 2 3; do
     awk -v n="$step" -v t="$turn" 'NR == n { print "echo >>/tmp/turns; [ $(wc -l </tmp/turns) != " t " ] || exit 9" } { print }' silk/gnome.sh >cut/gnome.sh
     mine
@@ -238,19 +238,21 @@ n=$(($(cat /tmp/asked) + 1)); echo $n >/tmp/asked
 exec /usr/bin/gsettings "$@"
 F
 full=0
-for first in none silk; do for what in '' --remove; do for turn in 1 2 3; do      # it fills right before the write number <turn>
-    [ "$first$what" != none--remove ] || continue
-    mine; [ $first = none ] || (cd silk && sh gnome.sh >/dev/null)
+for first in none silk fresh; do for what in '' --remove; do for turn in 1 2 3; do      # it fills right before the write number <turn>
+    case $first$what in none--remove | fresh--remove) continue ;; esac
+    mine; [ $first != silk ] || (cd silk && sh gnome.sh >/dev/null)
+    [ $first != fresh ] || { rm /settings/user; pkill -f dconf-service; sleep 1; }      # an account in which nobody has changed a setting yet. The service remembers them, so it starts again
     was=$(state); echo 0 >/tmp/asked
     said=$(cd lumen && FAILS=$turn PATH=$HOME/fake:$PATH sh gnome.sh $what 2>&1) && code=0 || code=$?
-    whole=whole; [ $first = none ] || { cmp silk/silk-light.jpg "$there"/silk-*/light.jpg && cmp silk/silk-dark.jpg "$there"/silk-*/dark.jpg; } || whole=broken
+    whole=whole; [ $first != silk ] || { cmp silk/silk-light.jpg "$there"/silk-*/light.jpg && cmp silk/silk-dark.jpg "$there"/silk-*/dark.jpg; } || whole=broken
     rm -f /settings/other
     if [ "$first$what$turn" = silk3 ]; then      # the way to fill the screen is the same for two designs, so there is no third write
         same 'silk to lumen is two writes' "$code $(cat /tmp/asked)" '0 2'
-elif [ $code = 0 ]; then      # room became free again in that moment: then all of it is done
+    elif [ $code = 0 ]; then      # room became free again in that moment: then all of it is done
         case $what$(key picture-uri)$(key picture-uri-dark)$(key picture-options) in *lumen*lumen*zoom*) ;; *) [ "$what $(state)" = "--remove $before" ] ;; esac || { echo "  WRONG: full before write $turn, $first, lumen $what: it says that all is well, and has $(state)"; faults=$((faults + 1)); }
     else full=$((full + 1)); same "full before write $turn, $first, lumen $what: both backgrounds are as they were" "$code $(echo "$said" | grep -c 'Make room on the disk') $(state) $whole" "1 1 $was whole"; fi
-    (cd lumen && sh gnome.sh --remove >/dev/null); [ "$(state) $(left)" = "$before 0" ] || { echo "  WRONG: and not back: $(state) $(left)"; faults=$((faults + 1)); }
+    (cd lumen && sh gnome.sh --remove >/dev/null); [ $first = fresh ] || was=$before
+    [ "$(state) $(left)" = "$was 0" ] || { echo "  WRONG: and not back: $(state) $(left)"; faults=$((faults + 1)); }
 done; done; done
 same 'it was full often enough' "$([ $full -ge 5 ] && echo yes || echo "$full times")" yes
 echo "$faults faults"; [ "$faults" = 0 ]
