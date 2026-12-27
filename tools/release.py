@@ -10,6 +10,7 @@ The version stands in family.json and the notes in CHANGELOG.md, newest first. C
 """
 import argparse
 import datetime
+import http.client
 import json
 import os
 import re
@@ -265,7 +266,7 @@ def newest(repository, tries=4):
         for turn in range(tries):
             try:
                 return hub.ask(address, **more)
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, http.client.HTTPException) as error:     # the last one: an answer that ends too early
                 why = error
                 if isinstance(error, urllib.error.HTTPError):
                     error.close()
@@ -321,6 +322,11 @@ def newest(repository, tries=4):
     return {"version": version, "date": date, "address": f"{home}/tag/{tag}", "archive": f"{home}/download/{tag}/impossible-wallpapers-{version}.zip", "size": size, "sums": f"{home}/download/{tag}/{SUMS}"} | ({"packs": held} if held else {})
 
 
+def holds(new, old):
+    """Is all of the old in the new? A public release is never changed, so for one version only something may be added."""
+    return new == old if not isinstance(old, dict) else isinstance(new, dict) and all(key in new and holds(new[key], one) for key, one in old.items())
+
+
 def renew(root, write):
     place = root / "release.json"
     stands = lambda: place.read_text(encoding="utf-8") if place.exists() else None
@@ -336,9 +342,13 @@ def renew(root, write):
     text = json.dumps(want, indent=2) + "\n"
     if old == text:
         return 0
-    known = json.loads(old).get("version") if old is not None else None
+    was = json.loads(old) if old is not None else {}
+    known = was.get("version")
     if known and (not want or order(want["version"]) < order(known)):     # an answer that is not whole looks the same, and the page would lose its downloads
         print(f"release.json names {known}, and GitHub shows {want.get('version', 'no release')}: if {known} was really taken back, a person writes {{}} into release.json and runs this again")
+        return 1
+    if known and want["version"] == known and not holds(want, was):
+        print(f"release.json names files of {known} that GitHub does not show, or shows changed: if that is right, a person writes {{}} into release.json and runs this again")
         return 1
     if not write:
         print(f"release.json is not the newest release, {want.get('version', 'none')}: python3 tools/release.py --newest --write")

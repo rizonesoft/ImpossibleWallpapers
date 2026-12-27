@@ -1,5 +1,6 @@
 """tools/release.py with an invented GitHub: nothing becomes public that is not what was built from the tested commit."""
 import datetime
+import http.client
 import io
 import json
 import os
@@ -516,6 +517,14 @@ class Newest(Folder):
                     self.assertEqual(release.renew(self.root, True), code)
                 self.assertEqual(json.loads(place.read_text()).get("version"), new)
                 self.assertEqual(bool(said.getvalue()), bool(code))
+        pack = lambda *names: self.ONE | {"packs": {name: {"windows": {"address": name, "size": 5}} for name in names}}
+        for old, answer, code in ((pack("silk", "vesper"), pack("vesper"), 1), (pack("silk"), self.ONE, 1), (self.ONE | {"size": 1}, self.ONE, 1), (self.ONE, pack("silk"), 0), (pack("silk"), pack("silk", "vesper"), 0)):
+            place.write_text(json.dumps(old))     # one version: something may be added, and nothing may go or change
+            with mock.patch.object(release, "newest", return_value=answer), mock.patch("sys.stdout", io.StringIO()):
+                self.assertEqual((release.renew(self.root, True), json.loads(place.read_text())), (code, old if code else answer))
+        with mock.patch("urllib.request.urlopen", side_effect=http.client.IncompleteRead(b"[")) as asked, mock.patch("time.sleep"), mock.patch("sys.stdout", io.StringIO()) as said:
+            self.assertEqual((release.renew(self.root, True), asked.call_count), (os.EX_TEMPFAIL, 4))
+        self.assertIn("nobody can say now", said.getvalue())
         place.write_text('{"version": "0.9.0"}')
 
         def meanwhile(repository):

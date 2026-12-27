@@ -125,7 +125,7 @@ sys.exit(drift.main())
         self.root = Path(place.name)
         self.rows = shell.facts()["rows"]
 
-    def copy(self, *names):
+    def copy(self, *names, **texts):
         for name in names:
             to = self.root / name
             to.parent.mkdir(parents=True, exist_ok=True)
@@ -133,6 +133,8 @@ sys.exit(drift.main())
                 shutil.copytree(shell.ROOT / name, to, ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
             else:
                 shutil.copy(shell.ROOT / name, to)
+        for name, text in texts.items():
+            (self.root / f"{name}.json").write_text(text)
         for words in (["init", "-q"], ["add", "-A"]):
             subprocess.run(["git", *words], cwd=self.root, check=True)
 
@@ -140,7 +142,7 @@ sys.exit(drift.main())
         return {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob("*") if p.is_file() and not {".git", "__pycache__", "build"} & set(p.relative_to(self.root).parts)}
 
     def test_every_row_that_asks_somebody_says_what_is_wrong_with_the_answer(self):
-        self.copy("family.json", "release.json", "tools", "site/icons", "identity", "tests/logo.svg", "README.md")
+        self.copy("family.json", "tools", "site/icons", "identity", "tests/logo.svg", "README.md", release='{"version": "1.0.0"}')
         built = self.root / "build/site"
         built.mkdir(parents=True)
         (built / "index.html").write_bytes(b"<!doctype html><p>right")
@@ -199,7 +201,7 @@ sys.exit(drift.main())
         self.assertEqual({name: data for name, data in now.items() if name not in parts}, right | {name: b"old\n" for name in old if now[name] == b"old\n"} | {"tools/mine.txt": b"mine"})
         done = repair(0, "--repair")
         self.assertEqual((done.returncode, done.stdout.count("not the file of the owner")), (0, 2), done.stdout + done.stderr)
-        self.assertEqual({name: data for name, data in self.files().items() if name not in parts}, right | {"tools/mine.txt": b"mine"})
+        self.assertEqual(self.files(), right | {"tools/mine.txt": b"mine"} | {name: now[name] for name in parts})     # the parts stay as they were left
         done = repair(0)
         self.assertEqual((done.returncode, done.stdout), (0, "site kit: in step\n"), done.stderr)
 
@@ -228,22 +230,18 @@ sys.exit(drift.main())
 
     def test_a_lost_script_or_a_refused_rename_leaves_the_old_website(self):
         page, out = (shell.ROOT / "site/index.html").read_text(encoding="utf-8"), self.root / "site"
-        out.mkdir()
-        (out / "site.json").write_text('{"files": {}}')
-        (out / "old.html").write_text("old")
+        old = {"old.html": b"old", shell.MARK: json.dumps({"repository": shell.facts()["repository"], "files": {"old.html": shell.digest(b"old")}}).encode()}
+        shell.write(old, out)
         read, lost = Path.read_text, page + '<script src="/gone.js"></script>'
         text = lambda path, *a, **k: lost if path == shell.ROOT / "site/index.html" else read(path, *a, **k)
-        said = io.StringIO()
+        words = []
         for broken in (mock.patch.object(Path, "read_text", text), mock.patch.object(shell, "exchange", side_effect=OSError("refused"))):
-            with broken, mock.patch.object(sys, "argv", ["website.py", "--out", str(out)]), mock.patch("sys.stderr", said), mock.patch("sys.stdout", said):
-                try:
-                    code = shell.main(website.build, "")
-                except SystemExit as error:
-                    code = error.code
-            self.assertTrue(code)
-            said.write(str(code))
-            self.assertEqual({p.name: p.read_text() for p in out.iterdir()}, {"site.json": '{"files": {}}', "old.html": "old"})
-        self.assertRegex(said.getvalue(), r"dead links: .*index\.html: /gone\.js")
+            with broken, mock.patch.object(sys, "argv", ["website.py", "--out", str(out)]), mock.patch("sys.stderr", io.StringIO()) as said:
+                self.assertEqual(shell.main(website.build, ""), 2)
+            words.append(said.getvalue())
+            self.assertEqual({p.name: p.read_bytes() for p in out.iterdir()}, old)
+        self.assertRegex(words[0], r"^refused: dead links: index\.html: /gone\.js\n$")
+        self.assertEqual(words[1], "refused: refused\n")     # it was whole, and only its place was refused
 
 
 if __name__ == "__main__":

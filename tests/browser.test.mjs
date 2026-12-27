@@ -1,7 +1,7 @@
 /* The shared browser check on the website of this repository, with something wrong in it: python3 tools/website.py --out build/site, then
    ENGINES=chromium,firefox,webkit node --test tests/browser.test.mjs. SITE names another folder. */
 import assert from 'node:assert/strict';
-import {execFile, execFileSync} from 'node:child_process';
+import {execFileSync, spawn} from 'node:child_process';
 import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
@@ -21,7 +21,12 @@ writeFileSync(join(site, 'site.json'), JSON.stringify({...list, files: Object.fr
 
 const check = product => new Promise(done => {
   writeFileSync(join(root, 'tools/browser/product.mjs'), product);
-  execFile(process.execPath, [join(at, 'check.mjs'), site], {timeout: 900000, env: {...process.env, ENGINES: names.join(',')}}, (error, out, err) => done({status: error ? error.code : 0, out, err}));
+  // In a group of its own, so that a browser that hangs ends with its check.
+  const run = spawn(process.execPath, [join(at, 'check.mjs'), site], {detached: true, env: {...process.env, ENGINES: names.join(',')}, stdio: ['ignore', 'pipe', 'pipe']}), said = {out: '', err: ''};
+  const end = () => { try { process.kill(-run.pid, 'SIGKILL'); } catch { /* it has ended */ } }, clock = setTimeout(end, 900000);
+  process.once('exit', end);
+  for (const [name, stream] of [['out', run.stdout], ['err', run.stderr]]) stream.setEncoding('utf8').on('data', text => { said[name] += text; });
+  run.on('close', status => { clearTimeout(clock); end(); process.off('exit', end); done({status, ...said}); });
 });
 const trace = name => join(root, `build/trace-${name}.zip`);
 const holds = (name, step) => execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; sys.stdout.buffer.write(b"".join(z.read(n) for n in z.namelist() if n.endswith((".trace", ".network"))))', trace(name)], {maxBuffer: 1 << 28}).includes(step);
