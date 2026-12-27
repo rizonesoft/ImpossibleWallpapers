@@ -36,6 +36,7 @@ main() {
     }
     # Each setting is read once before it is written, and that answer decides all. Between the two is the time that GNOME needs to start its
     # program: it has no way to write only when a value is still the same.
+    # When the person chose in the meantime, that stays: on the way back the rest goes on, and else nothing is changed (2).
     change() {      # <what says the new value of a key> <the keys in order>: all of them, or none
         mkdir -p "${store%/*}"
         if ! { { [ ! -f "$store" ] || cat "$store" "$store" "$store" "$store"; } && head -c 65536 /dev/urandom; } >"$spare"; then rm -f "$spare"; return 1; fi
@@ -45,15 +46,22 @@ main() {
             # shellcheck disable=SC2086
             at=$(get "$key") && [ -n "$at" ] || { undo "$1" $done_; return 1; }
             [ "$at" != "$to" ] || continue
-            [ "$1" = new ] || [ "$at" = "$old_" ] || continue      # on the way back only what is still ours
+            if [ "$at" != "$old_" ]; then
+                [ "$1" = new ] || continue
+                # shellcheck disable=SC2086
+                undo "$1" $done_; return 2
+            fi
             gsettings set org.gnome.desktop.background "$key" "$to" || true
             is=$(get "$key") || is=
             # shellcheck disable=SC2086
-            case $is in "$to") done_="$key $done_" ;; '' | "$at") undo "$1" $key $done_; return 1 ;; *) ;; esac      # else the person chose
+            case $is in
+                "$to") done_="$key $done_" ;;
+                '' | "$at") undo "$1" $key $done_; return 1 ;;
+                *) [ "$1" = back ] || { undo "$1" $done_; return 2; } ;;
+            esac
         done
         rm -f "$spare"
     }
-    same() { has picture-uri "$uri" && has picture-uri-dark "$uri_dark" && has picture-options "$options"; }
     lost='GNOME did not keep the change. Make room on the disk, then run this again, or run it with --remove.'
     kept() { [ -L "$1" ] && [ "$(readlink "$1" | head -n 1)" = "$first" ]; }     # a record of this script
     was() { ! kept "$before" || readlink "$before" | sed -n "s|^$1 ||p"; }
@@ -135,12 +143,14 @@ main() {
     mkdir -p "$folder" "$lists" || fail "$room"
     # shellcheck disable=SC2086
     keep $old "$piece" || fail "$room"
-    # shellcheck disable=SC2086
-    give_up() { clear_ "$piece"; keep $old || true; fail "$room"; }
+    unkeep() {      # without a design from before nothing of ours is here
+        # shellcheck disable=SC2086
+        if [ -n "$old" ]; then keep $old || true; else rm "$before"; rmdir "$folder" 2>/dev/null || true; fi
+    }
+    give_up() { clear_ "$piece"; unkeep; fail "$room"; }
 
     light=$folder/$piece/light.jpg dark=$folder/$piece/dark.jpg
-    # shellcheck disable=SC2086
-    mkdir "$folder/$piece" || { keep $old || true; fail "$room"; }      # new, so that nothing in it is of somebody else
+    mkdir "$folder/$piece" || { unkeep; fail "$room"; }      # new, so that nothing in it is of somebody else
     cp "$here/$design-light.jpg" "$light" || give_up
     cp "$here/$design-dark.jpg" "$dark" || give_up
     cat >"$lists/impossible-wallpapers-$piece.xml" <<XML || give_up
@@ -159,9 +169,12 @@ main() {
 </wallpapers>
 XML
     new() { case $1 in picture-options) echo "'zoom'" ;; picture-uri-dark) echo "'file://$dark'" ;; *) echo "'file://$light'" ;; esac; }
-    if ! change new 'picture-uri picture-uri-dark picture-options'; then      # all pictures are whole now
-        ! same || give_up
-        fail "$lost"
+    code=0; change new 'picture-uri picture-uri-dark picture-options' || code=$?      # all pictures are whole now
+    if [ $code != 0 ]; then
+        uri=$(get picture-uri) && uri_dark=$(get picture-uri-dark) && [ -n "$uri" ] && [ -n "$uri_dark" ] || fail "$lost"
+        case "$uri $uri_dark" in *"/$piece/"*) fail "$lost" ;; esac
+        [ $code = 1 ] || room="You chose another background while this was running, so that one stays. Run this again to use $title."
+        give_up
     fi
     # shellcheck disable=SC2086
     clear_ $old
