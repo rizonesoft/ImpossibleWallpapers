@@ -103,16 +103,50 @@ until_() { for _ in $(seq 30); do [ "$(eval "$1")" = "$2" ] && break; sleep 1; d
 run() {      # <file> <where it stands>: a right click, and "Run as a Program", which is the third line of the menu
     files "$1"; click "$2" 205 SECONDARY; shot "files-$2" 0; click $(($2 + 86)) 293 PRIMARY
 }
+window() { python3 - "$1" <<'P'
+import sys
+import time
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
+def texts(at):
+    if at.get_role() == Atspi.Role.TERMINAL:
+        yield Atspi.Text.get_text(at, 0, -1)
+    for n in range(at.get_child_count()):
+        if below := at.get_child_at_index(n):
+            yield from texts(below)
+def seen():
+    top = Atspi.get_desktop(0)
+    return " ".join(" ".join(t for n in range(top.get_child_count()) if (app := top.get_child_at_index(n)) and "terminal" in (app.get_name() or "").lower() for t in texts(app)).split())
+for _ in range(20):      # what the window says that a person sees, in one line, or that it is gone
+    try:
+        now = seen()
+    except gi.repository.GLib.Error:
+        now = "?"
+    if sys.argv[1] in now if sys.argv[1] else not now:
+        print("yes"); break
+    time.sleep(1)
+else:
+    print(now)
+P
+}
 (cd silk && sh gnome.sh >/dev/null); mkdir -p Downloads; cp "/release/impossible-wallpapers-lumen-gnome-$version.zip" Downloads/lumen.zip
 files "$PWD/Downloads/lumen.zip"; click 475 205 PRIMARY; enter
 same 'it unpacks the ZIP, and both can be run' "$(until_ '[ -x Downloads/lumen/Use.sh ] && [ -x Downloads/lumen/Remove.sh ] && echo yes' yes)" yes
 run "$PWD/Downloads/lumen/Use.sh" 814
 same 'Use.sh, and Lumen is there' "$(until_ 'key picture-uri | grep -o /lumen-' /lumen-)" /lumen-
-shot files-used 3; enter; nautilus -q || true
+shot files-used 3; same 'a window says so' "$(window 'Lumen is your background, light and dark.')" yes
+enter; same 'and Enter closes it' "$(window '')" yes; nautilus -q || true
 shot files-light 3; same 'light' "$(is files-light lumen)" light
 run "$PWD/Downloads/lumen/Remove.sh" 645
 same 'Remove.sh, and both are as before all designs' "$(until_ state "$before")" "$before"
-sleep 2; enter; nautilus -q || true; style default; same 'no file is left' "$(left)" 0
+same 'a window says so' "$(window 'Impossible Wallpapers is gone from here.')" yes
+enter; same 'and Enter closes it' "$(window '')" yes; nautilus -q || true; style default; same 'no file is left' "$(left)" 0
+for file in Use.sh Remove.sh; do      # the archive was not unpacked to its end: the installer is empty
+    rm -rf /home/person/Downloads/part; mkdir Downloads/part; cp "Downloads/lumen/$file" Downloads/part; : >Downloads/part/gnome.sh
+    run "$PWD/Downloads/part/$file" 475; same "$file with an empty installer says so in a window" "$(window 'Unpack the whole archive first')" yes
+    shot "files-part-$file" 0; enter; same 'and Enter closes it' "$(window '') $(state) $(left)" "yes $before 0"; nautilus -q || true
+done
 (cd silk && sh gnome.sh >/dev/null)
 
 echo 'And back'
@@ -221,7 +255,8 @@ sed -i 2d cut/pictures.sha256; wrong 'half a list'
 sed -i '2{p;s/dark/more/}' cut/pictures.sha256; wrong 'a longer list'
 printf abc >>cut/pictures.sha256; wrong 'a list with half a line more'
 rm cut/silk-dark.jpg; same 'Use.sh says it as well' "$(sh cut/Use.sh 2>&1 </dev/null | grep -c 'silk-dark.jpg is not there, or not whole. Unpack the whole archive again') $(state) $(left)" "1 $before 0"
-for file in Use.sh Remove.sh; do rm -rf /home/person/alone; mkdir alone; cp silk/$file alone; same "$file without the rest of the archive" "$(sh alone/$file 2>&1 </dev/null) $(state) $(left)" "Unpack the whole archive first, and run this in the folder it makes. $before 0"; done
+for file in Use.sh Remove.sh; do for part in none empty half; do rm -rf /home/person/alone; mkdir alone; cp silk/$file alone
+    case $part in empty) : >alone/gnome.sh ;; half) head -c 4000 silk/gnome.sh >alone/gnome.sh ;; esac; same "$file with an installer that is $part" "$(sh alone/$file 2>&1 </dev/null) $(state) $(left)" "Unpack the whole archive first, and run this in the folder it makes. $before 0"; done; done
 rm -r cut; cp -r silk cut
 
 echo 'Files of somebody else'
