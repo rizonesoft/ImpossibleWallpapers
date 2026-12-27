@@ -27,13 +27,25 @@ main() {
     # GNOME says that all is well also when the disk is full and nothing was kept, so it is asked what it has now.
     has() { [ "$(gsettings get org.gnome.desktop.background "$1")" = "$2" ]; }
     put() { has "$1" "$2" || { gsettings set org.gnome.desktop.background "$1" "$2" && has "$1" "$2"; }; }
-    undo() { rm -f "$spare"; for key in "$@"; do put "$key" "$(now "$key")" || true; done; }
+    undo() {      # what we wrote goes back, and what the person chose in this moment stays
+        how=$1; shift; rm -f "$spare"
+        for key in "$@"; do
+            at=$(gsettings get org.gnome.desktop.background "$key") || at=
+            [ -n "$at" ] && [ "$at" != "$("$how" "$key")" ] || put "$key" "$(now "$key")" || true
+        done
+    }
     change() {      # <what says the new value of a key> <the keys in order>: all of them, or none
-        mkdir -p "${store%/*}" && { { [ ! -f "$store" ] || cat "$store" "$store" "$store" "$store"; } && head -c 65536 /dev/urandom; } >"$spare" || return 1
+        mkdir -p "${store%/*}"
+        if ! { { [ ! -f "$store" ] || cat "$store" "$store" "$store" "$store"; } && head -c 65536 /dev/urandom; } >"$spare"; then rm -f "$spare"; return 1; fi
         done_=
         for key in $2; do
+            if [ "$1" = back ]; then      # on the way back only what is still ours
+                # shellcheck disable=SC2086
+                at=$(gsettings get org.gnome.desktop.background "$key") && [ -n "$at" ] || { undo "$1" $done_; return 1; }
+                [ "$at" = "$(now "$key")" ] || continue
+            fi
             # shellcheck disable=SC2086
-            put "$key" "$("$1" "$key")" || { undo $key $done_; return 1; }
+            put "$key" "$("$1" "$key")" || { undo "$1" $key $done_; return 1; }
             done_="$key $done_"
         done
         rm -f "$spare"
@@ -64,7 +76,7 @@ main() {
         for one in $(was piece); do case $at in "'file://$folder/$one/light.jpg'" | "'file://$folder/$one/dark.jpg'") return 0 ;; esac; done
         return 1
     }
-    back() { if ours "$1"; then was "$1"; else now "$1"; fi; }
+    back() { was "$1"; }
     clear_() {
         for one in "$@"; do
             rm -f "$lists/impossible-wallpapers-$one.xml" "$folder/$one/light.jpg" "$folder/$one/dark.jpg"
@@ -82,7 +94,9 @@ main() {
         ! kept "$before.new" || rm "$before.new"
         said='Nothing of Impossible Wallpapers is here.'
         if kept "$before"; then
-            change back "$keys" || fail "$lost"      # the light picture last: it says whose the way to fill the screen is
+            mine=
+            for key in $keys; do ! ours "$key" || mine="$mine $key"; done
+            change back "$mine" || fail "$lost"      # the light picture last: it says whose the way to fill the screen is
             # shellcheck disable=SC2046
             clear_ $(was piece)
             rm "$before"

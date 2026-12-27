@@ -118,6 +118,18 @@ later picture-options "$l" "$d" stretched
 later 'picture-uri picture-uri-dark' /later.jpg /later.jpg zoom
 later picture-uri-dark "$l" /later.jpg centered silk
 later picture-uri /later.jpg "$d" zoom silk
+mkdir -p fake; cat >fake/gsettings <<'F'
+#!/bin/sh
+if [ "$1" = set ] && [ ! -e /tmp/chosen ]; then : >/tmp/chosen; /usr/bin/gsettings set org.gnome.desktop.background picture-uri "'file:///newer.jpg'"; fi
+exec /usr/bin/gsettings "$@"
+F
+chmod +x fake/gsettings
+for first in none picture-uri; do      # chosen while the way back is on its way, after nothing or after another choice
+    mine; (cd lumen && sh gnome.sh >/dev/null); rm -f /tmp/chosen
+    [ $first = none ] || gsettings set org.gnome.desktop.background picture-uri "'file:///later.jpg'"
+    (cd lumen && PATH=$HOME/fake:$PATH sh gnome.sh --remove >/dev/null)
+    same "chosen during the way back, after $first" "$(key picture-uri) $(key picture-uri-dark) $(left)" "'file:///newer.jpg' 'file://$d' 0"
+done
 mine
 
 echo 'A run that is killed, at each line that changes something'
@@ -222,10 +234,10 @@ unset XDG_DATA_HOME
 echo 'A full disk for the settings'
 mine; before=$(state)
 (cd silk && sh gnome.sh >/dev/null); was=$(state)
-fill() { head -c 9000000 /dev/zero >/settings/other 2>/dev/null || true; }
+fill() { head -c 9000000 /dev/zero >/settings/other 2>/dev/null || truncate -s -20480 /settings/other; }      # a little room, and not enough
 for what in '' --remove; do
     fill; said=$(cd lumen && sh gnome.sh $what 2>&1) && code=0 || code=$?
-    same "lumen $what is not said to be done, and the pictures of silk stay" "$code $(echo "$said" | grep -c 'Make room on the disk') $(state) $(cd silk && cmp silk-light.jpg "$there"/silk-*/light.jpg && cmp silk-dark.jpg "$there"/silk-*/dark.jpg && echo whole)" "1 1 $was whole"
+    same "lumen $what is not said to be done, and the pictures of silk stay" "$code $(echo "$said" | grep -c 'Make room on the disk') $(state) $(cd silk && cmp silk-light.jpg "$there"/silk-*/light.jpg && cmp silk-dark.jpg "$there"/silk-*/dark.jpg && echo whole) $(find /settings -name 'user.*' | wc -l)" "1 1 $was whole 0"
     rm /settings/other
 done
 (cd lumen && sh gnome.sh --remove >/dev/null); same 'and with room all goes back' "$(state) $(left)" "$before 0"
