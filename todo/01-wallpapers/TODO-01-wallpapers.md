@@ -50,7 +50,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 15 | §15 | Phone pictures for the first five designs | §5 | [ ] |
 | 16 | §16 | Windows by the sun, without another program | §9 | [ ] |
 | 17 | §17 | GNOME: a design in Appearance with one press | §10 | [ ] |
-| 18 | §18 | Who uses the wallpapers, each copy compared | §13 | [ ] |
+| 18 | §18 | Who uses the wallpapers, each copy compared | §13 | [x] |
 
 ## 1. Outside review of the first version
 
@@ -578,9 +578,12 @@ Impossible Fonts, Brand, Icons, Cursors and Sounds take files from here. Impossi
 - [x] Name the page in `guides` of `family.json`. Done when: a build of the website has `docs/who-uses-them/`, it can be reached from Guides, and the check of the browsers passes on it at every width, in both lights, by keyboard and without a program. Cheaper substitute: a file that only GitHub shows.
 - [x] Give `tools/drift.py` the row `importers` in `family.json`, of the kind `made`. Done when: `python3 tools/drift.py` names it `in step`, a page of yesterday is made again by `--repair`, and a changed copy stays a fault after the repair and leaves the page as it was, until the copy is right again: then the same run is green. Cheaper substitute: a person who runs the tool.
 - [x] Send each fault that the first true run finds to its owner with `helio ask`. Done when: the run file has the number of each request, or says that there was no fault. A fault that is open keeps this section open. Cheaper substitute: a red check that nobody reads.
-- [ ] Commit: `family: every importer named and compared`
+- [x] Commit: `family: every importer named and compared`
 
 **Test checkpoint:** `python3 tools/drift.py` exits 0 and has a row for the importers, `docs/who-uses-them.md` has a line for every row of the list, both lights each, and a planted change in one light of one copy makes `python3 tools/importers.py` end with 1 and name it.
+
+> **Verified:** 2026-12-27 | §18 | 54608505f55174830515ea5d3b005a849c96f7cd
+> **Review:** `docs/reviews/d01-t01-s18.json`
 
 ## Verification
 

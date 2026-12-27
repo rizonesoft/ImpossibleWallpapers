@@ -1,0 +1,118 @@
+{
+  "ref": "D01 T01 \u00a718",
+  "title": "Who uses the wallpapers, each copy compared",
+  "implementation_sha": "54608505f55174830515ea5d3b005a849c96f7cd",
+  "date": "2026-12-27",
+  "reviews": [
+    {
+      "round": 1,
+      "report": "docs/reviews/01-wallpapers/D01-T01-s18.md",
+      "verdict": "fixed",
+      "writer_model": "claude-opus-5-6"
+    }
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests -> OK, run 52137781181; node tools/common/browser/check.mjs build/site --all -> OK in three browsers, run 52128900656"
+  ],
+  "completion": {
+    "report": "docs/reviews/01-wallpapers/D01-T01-s18.md",
+    "verdict": "reconciled",
+    "candidate": "54608505f55174830515ea5d3b005a849c96f7cd",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "filed": [],
+    "writer_model": "claude-opus-5-6"
+  },
+  "rounds_spent": 1,
+  "round_cap": 33,
+  "plan": {
+    "report": "docs/reviews/01-wallpapers/D01-T01-s18.md",
+    "candidate": "cbd6defd1e23ee5d7945372fe408a68877cba094",
+    "reviewer": "astra",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "lenses": [
+      "plan"
+    ],
+    "writer_model": "claude-opus-5-6"
+  },
+  "schedule_sha": "cbd6defd1e23ee5d7945372fe408a68877cba094",
+  "schedule": {
+    "policy": "three-pass",
+    "pass_cap": 33,
+    "blocking": [
+      "P1",
+      "P2"
+    ],
+    "finding_classes": true,
+    "recurrence_cap": 3,
+    "replan_cap": 2,
+    "threat_model": true,
+    "plan": {
+      "effort": "medium",
+      "lenses": [
+        "plan"
+      ]
+    },
+    "rounds": [
+      {
+        "effort": "medium",
+        "lenses": [
+          "adversarial",
+          "integration",
+          "source-defect",
+          "consistency",
+          "quality",
+          "optimization",
+          "design"
+        ]
+      }
+    ],
+    "completion": {
+      "effort": "low",
+      "lenses": [
+        "plan-delivery",
+        "record",
+        "excellence"
+      ]
+    },
+    "reconciliation": {
+      "effort": "low",
+      "lenses": [
+        "adversarial",
+        "integration",
+        "plan-delivery",
+        "record"
+      ]
+    },
+    "lenses": {
+      "thread-safety": "Which state is reached from two threads (UI, worker, callback, timer) without one lock or atomic owning it, and which lock order, wait, cancellation or teardown can deadlock or run after its owner is gone?",
+      "memory-safety": "Which pointer, reference, view, handle or iterator can outlive what it refers to, and which size, index or cast is trusted unchecked?"
+    }
+  },
+  "passes_spent": 7,
+  "pass_cap": 33,
+  "writer_model": "claude-opus-5-6",
+  "reconciliations": [
+    {
+      "run": "2026-12-27T16:09:23Z",
+      "candidate": "8df3c6e2b5fd1df12957cf3cab66ec9f562049d6",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-27T16:19:28Z",
+      "candidate": "94fabfc0fc919b43c542e764bdb73c6cc96befab",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-27T16:28:24Z",
+      "candidate": "cdd3b15dda6b61adcf75ff45943f435696eeda8e",
+      "writer_model": "claude-opus-5-6"
+    },
+    {
+      "run": "2026-12-27T16:38:39Z",
+      "candidate": "54608505f55174830515ea5d3b005a849c96f7cd",
+      "writer_model": "claude-opus-5-6"
+    }
+  ]
+}

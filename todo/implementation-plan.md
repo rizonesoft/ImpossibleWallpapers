@@ -48,7 +48,7 @@ Sections: 6 | Checklist items: 42
 | [x]    | D01 T01 §10 | Page of its own for every design                                | none           | 10    |
 | [ ]    | D01 T01 §16 | Windows by the sun, without another program                     | owner-decision | 3     |
 | [ ]    | D01 T01 §17 | GNOME: a design in Appearance with one press                    | owner-decision | 4     |
-| [ ]    | D01 T01 §18 | Who uses the wallpapers, each copy compared                     | none           | 13    |
+| [x]    | D01 T01 §18 | Who uses the wallpapers, each copy compared                     | none           | 13    |
 | [ ]    | D01 T01 §11 | Answers of Impossible OS and Brand, and the traces of a red run | third-party    | 6     |
 
 ### Phase 99: Manual, operator only
@@ -59,6 +59,6 @@ Sections: 1 | Checklist items: 2
 | ------ | ----------- | ---------------------------------- | -------- | ----- |
 | [ ]    | D01 T01 §12 | Picture for shared links on GitHub | operator | 2     |
 
-Progress: 11/18 verified sections, 1 ready to run now.
+Progress: 12/18 verified sections, 0 ready to run now.
 
-Checklist: 95/119 items completed (includes Commit items).
+Checklist: 96/119 items completed (includes Commit items).
