@@ -16,7 +16,7 @@ for (const file of ['check.mjs', 'serve.mjs', 'package.json']) copyFileSync(join
 symlinkSync(join(kit, 'node_modules'), join(at, 'node_modules'));
 cpSync(built, site, {recursive: true});
 // The first page, the page of a design and the one for a lost address are enough: the check of the website looks at every kind.
-const list = JSON.parse(readFileSync(join(site, 'site.json'))), page = Object.keys(list.files).find(p => /^[a-z]+[/]index[.]html$/.test(p) && p !== 'docs/index.html');
+const list = JSON.parse(readFileSync(join(site, 'site.json'))), page = Object.keys(list.files).find(p => /^[a-z]+[/]index[.]html$/.test(p) && p !== 'docs/index.html' && readFileSync(join(site, p), 'utf8').includes('loading="lazy"'));
 writeFileSync(join(site, 'site.json'), JSON.stringify({...list, files: Object.fromEntries(['index.html', page, '404.html'].map(p => [p, list.files[p]]))}));
 
 const check = product => new Promise(done => {
@@ -52,9 +52,13 @@ test('two faults in two windows are both named with their place, and the trace i
 });
 
 test('a lost picture below the fold is named with its page in each browser', async () => {
-  const lost = [...readFileSync(join(site, 'index.html'), 'utf8').matchAll(/<img src="[/]([^"]+)"[^>]*loading="lazy"/g)].pop()[1];
+  // One that no other place on its page loads, and far down: a browser loads by itself what is near, and then any check finds it.
+  const home = join(site, page), text = readFileSync(home, 'utf8'), shown = [...text.matchAll(/<img [^>]*>/g)].map(([tag]) => tag), eager = shown.filter(tag => !tag.includes('loading="lazy"'));
+  const lost = shown.filter(tag => !eager.includes(tag)).map(tag => /src="[/]([^"]+)"/.exec(tag)[1]).findLast(file => !eager.some(tag => tag.includes(file)));
+  assert.ok(lost, `${page} has no lazy picture of its own`);
   rmSync(join(site, lost));
+  writeFileSync(home, text.replace(/<main[^>]*>/, '$&<div style="height:90000px"></div>'));
   const {status, err} = await check('export default async () => {};');
   assert.equal(status, 1);
-  for (const name of names) { assert.match(err, new RegExp(`FAIL ${name} / at 390 light: no picture http[^ ]+/${lost.replaceAll('.', '[.]')}`)); assert.ok(holds(name, lost)); }
+  for (const name of names) { assert.match(err, new RegExp(`FAIL ${name} /${dirname(page)}/ at 390 light: no picture http[^ ]+/${lost.replaceAll('.', '[.]')}`)); assert.ok(holds(name, lost)); }
 });
