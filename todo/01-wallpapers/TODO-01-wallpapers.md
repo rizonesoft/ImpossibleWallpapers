@@ -49,6 +49,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 14 | §14 | Originals at 4K for the first five designs | §4 | [ ] |
 | 15 | §15 | Phone pictures for the first five designs | §5 | [ ] |
 | 16 | §16 | Windows by the sun, without another program | §9 | [ ] |
+| 17 | §17 | GNOME: a design in Appearance with one press | §10 | [ ] |
 
 ## 1. Outside review of the first version
 
@@ -512,6 +513,28 @@ Windows 11 has a light and a dark appearance and no switch between them by the h
 - [ ] Commit: `packs: Windows changes with the hour by itself`
 
 **Test checkpoint:** `tests/windows.ps1` on GitHub's Windows 11 ends with 0 faults, and fails when one of the two times is left out.
+
+## 17. GNOME: a design in Appearance with one press
+
+A person on GNOME loads a ZIP, unpacks it, opens the folder and runs `Use.sh` with a right click, and a terminal window says what happened. The Appearance page of GNOME needs one press for a background that is there already. A package that brings all designs would put them into that page, with no terminal at all. The review of D01 T01 §10 brought this up as its gaps 5 and 6.
+
+**Question for the operator:** may the wallpapers also be published as a package for GNOME, such as a Flatpak or a `.deb`? It is one more thing to publish, to sign and to keep up with each new GNOME, and a shop for programs wants an account in the name of the operator. If no, the ZIP stays the way and this section is withdrawn.
+
+**Phase:** 3
+**Needs:** owner-decision
+**Surface:** no
+**Threat model:** GNOME 46 or newer on a system with its own shop or installer; the person may have administrator rights or not. The package is signed by whoever publishes it, and it holds only pictures and the lists that name them. A removal while a design is in use leaves the background of the system, and a run may be broken off at any point.
+
+**Build order:**
+
+1. Write the answer of the operator, and the kind of package, into `docs/use.md`. Done when: it says how it is installed and removed.
+2. Build it in `tools/packs.py`. Done when: `tests/gnome.sh` installs it.
+
+- [ ] Make one package with every design for GNOME in `tools/packs.py`. Done when: after its installation the Appearance page lists each design by name, one press sets it for the day and for the night, and no terminal window opens. Cheaper substitute: the ZIP of each design.
+- [ ] Take it away as every other program. Done when: `tests/gnome.sh` finds no file of ours and a background that can be drawn. Cheaper substitute: a list of files to delete.
+- [ ] Commit: `packs: GNOME gets all designs in one package`
+
+**Test checkpoint:** `tests/gnome.sh` ends with 0 faults on GNOME 46 and on the newest, and fails when a design is missing from the package.
 
 ## Verification
 
