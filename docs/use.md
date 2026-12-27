@@ -1,6 +1,6 @@
 # Use the wallpapers
 
-Download a picture on [the website](https://wallpapers.impossibleos.co/), or take it from [`wallpapers/`](../wallpapers/) and [`web/`](../web/). Keep it in a folder that stays where it is, such as Pictures.
+Choose a design on [the website](https://wallpapers.impossibleos.co/): its page gives you the file that fits your screen first. Or take it from [`wallpapers/`](../wallpapers/) and [`web/`](../web/). Keep it in a folder that stays where it is, such as Pictures.
 
 ## How do I check a download?
 
@@ -48,7 +48,7 @@ In KDE Plasma, right-click the desktop, choose "Configure Desktop and Wallpaper"
 
 ## How do I change it with the time of day?
 
-Take the file for your system: it stands beside each design on [the website](https://wallpapers.impossibleos.co/), under "Day and night in one". The picture then changes together with the light or dark appearance of the system. None of them needs an administrator.
+Take the file for your system: it stands on the page of each design on [the website](https://wallpapers.impossibleos.co/), under "Day and night in one". The picture then changes together with the light or dark appearance of the system. None of them needs an administrator.
 
 ### Windows 11
 
@@ -82,20 +82,19 @@ Each release is tried on macOS 15 and on the newest macOS, with every design, be
 
 ### GNOME
 
-GNOME 46 and newer, such as Ubuntu 24.04. Unpack the ZIP, open a terminal in its folder, and run:
+GNOME 46 and newer, such as Ubuntu 24.04.
 
-```
-sh gnome.sh
-```
+1. Open the ZIP in Files, which unpacks it into a folder.
+2. In that folder, a right click on `Use.sh`, then "Run as a Program". A window says what it did. (A double click only opens the file to read.)
 
-The background changes with the style in Settings, Appearance, and the design stands there in the list. **To another design:** do the same with its ZIP. **Back:** `sh gnome.sh --remove`. Both backgrounds from before come back, and nothing stays.
+The background changes with the style in Settings, Appearance, and the design stands there in the list. **To another design:** do the same with its ZIP. **Back:** the same with `Remove.sh`. Both backgrounds from before come back, and nothing stays. **You would rather type:** `sh gnome.sh`, and `sh gnome.sh --remove`.
 
 ## How do I know that a file comes from here?
 
 GitHub signs where each file of a release was built, from version 1.2.0 on. With [its program](https://cli.github.com/), in the folder of the file:
 
 ```
-gh attestation verify impossible-wallpapers-lumen-windows-1.2.3.zip --repo rizonesoft/ImpossibleWallpapers --signer-workflow rizonesoft/ImpossibleWallpapers/.github/workflows/release.yml
+gh attestation verify impossible-wallpapers-lumen-windows-1.3.0.zip --repo rizonesoft/ImpossibleWallpapers --signer-workflow rizonesoft/ImpossibleWallpapers/.github/workflows/release.yml
 ```
 
 It ends with "Verification succeeded" for a file with exactly the bytes that one of our releases made, whatever its name, and with an error for every other one.

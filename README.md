@@ -28,7 +28,7 @@
 
 ## Where can I try them?
 
-**[wallpapers.impossibleos.co](https://wallpapers.impossibleos.co/)** puts them on a desktop with icons and a taskbar. Drag the line between day and night, see each design on a laptop, a tablet and a phone, and open it over your whole screen.
+**[wallpapers.impossibleos.co](https://wallpapers.impossibleos.co/)** puts them on a desktop with icons and a taskbar. Drag the line between day and night, see each design on a laptop, a tablet and a phone, and open it over your whole screen. Each design also has a page of its own, such as [Lumen](https://wallpapers.impossibleos.co/lumen/), where the file that fits your screen stands first.
 
 <a href="https://wallpapers.impossibleos.co/"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/site-dark.png">
@@ -58,28 +58,28 @@
 | [Origami][7]<br>One sheet of paper, folded into large quiet planes. | ![Origami, day][7d] | ![Origami, night][7n] |
 | [Lumen][8]<br>The impossible logo, made of light. | ![Lumen, day][8d] | ![Lumen, night][8n] |
 
-[1]: https://wallpapers.impossibleos.co/#silk
+[1]: https://wallpapers.impossibleos.co/silk/
 [1d]: web/silk-light-640.jpg
 [1n]: web/silk-dark-640.jpg
-[2]: https://wallpapers.impossibleos.co/#vesper
+[2]: https://wallpapers.impossibleos.co/vesper/
 [2d]: web/vesper-light-640.jpg
 [2n]: web/vesper-dark-640.jpg
-[3]: https://wallpapers.impossibleos.co/#tideglass
+[3]: https://wallpapers.impossibleos.co/tideglass/
 [3d]: web/tideglass-light-640.jpg
 [3n]: web/tideglass-dark-640.jpg
-[4]: https://wallpapers.impossibleos.co/#faultline
+[4]: https://wallpapers.impossibleos.co/faultline/
 [4d]: web/faultline-light-640.jpg
 [4n]: web/faultline-dark-640.jpg
-[5]: https://wallpapers.impossibleos.co/#strata
+[5]: https://wallpapers.impossibleos.co/strata/
 [5d]: web/strata-light-640.jpg
 [5n]: web/strata-dark-640.jpg
-[6]: https://wallpapers.impossibleos.co/#aurora
+[6]: https://wallpapers.impossibleos.co/aurora/
 [6d]: web/aurora-light-640.jpg
 [6n]: web/aurora-dark-640.jpg
-[7]: https://wallpapers.impossibleos.co/#origami
+[7]: https://wallpapers.impossibleos.co/origami/
 [7d]: web/origami-light-640.jpg
 [7n]: web/origami-dark-640.jpg
-[8]: https://wallpapers.impossibleos.co/#lumen
+[8]: https://wallpapers.impossibleos.co/lumen/
 [8d]: web/lumen-light-640.jpg
 [8n]: web/lumen-dark-640.jpg
 <!-- /made:designs -->
