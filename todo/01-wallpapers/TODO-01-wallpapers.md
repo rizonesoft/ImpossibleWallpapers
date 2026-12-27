@@ -342,6 +342,10 @@ A pair is made to change with the time of day, and only GNOME does it by itself.
 
 ## 10. Page of its own for every design
 
+> **Started:** 2026-12-27T03:23Z
+
+**Corrected 2026-12-27:** the choice of the file belongs to the page of a design and is made in `site/design.js`, not in `site/walls.js`; what both kinds of page share is `site/desk.js`. The first page gets shorter by what its cards lead to now. The new files for GNOME reach people with a release, 1.3.0.
+
 A design needs an address that can be shared and found, with its own title, picture and downloads.
 
 **Phase:** 3
@@ -357,14 +361,17 @@ A design needs an address that can be shared and found, with its own title, pict
 
 1. Draw the page in `design/SPEC.md`. Done when: both widths and lights are there.
 2. Build it in `tools/website.py`. Done when: the browser check passes.
+3. Publish 1.3.0 with the new files for GNOME, and read it back. Done when: the website that follows it gives the published files.
 
 - [ ] Build `/<design>/` in `tools/website.py` with the desktop, the story, the colours, the phone picture and every download. Done when: each has its own title, description and shared picture, and stands in the sitemap. Cheaper substitute: an anchor on the first page.
 - [ ] Offer the day and the night of a design in one archive, made by `tools/website.py`, beside its single files. Done when: one press on the page of the design brings its two wide originals and the licence, and no other design, by the browser check. Cheaper substitute: the archive of all designs.
-- [ ] Offer first the file that fits the visitor's screen in `site/walls.js`. Done when: at 1920 x 1080, 2560 x 1440, 3840 x 2160 and on a phone the browser check gets the right file, and all others stay reachable. Cheaper substitute: the largest file for all.
+- [ ] Offer first the file that fits the visitor's screen in `site/design.js`. Done when: at 1920 x 1080, 2560 x 1440, 3840 x 2160 and on a phone the browser check gets the right file, and all others stay reachable. Cheaper substitute: the largest file for all.
 - [ ] Let the keys left and right go to the neighbouring design. Done when: the browser check goes round once and Back returns step by step. Cheaper substitute: the mouse alone.
+- [ ] Let the first page show a card for each design that leads to its page. Done when: the browser check finds each card with the name of its design, by keyboard and by touch, at 390 and 1280 in both lights, also without scripts, and every file that stood on the first page stands on a page of a design. Cheaper substitute: the same downloads in two places.
 - [ ] Lead the old addresses `/#<design>` and `/#try-<design>` on. Done when: both still open the design in the browser check. Cheaper substitute: dead addresses.
 - [ ] Draw a clock on the phone of the page of a design with tall pictures, on a press of one button, in the place that `tools/views.py` measures in the colour that it measures there, `#FFFFFF` or `#1B1B1B`, and on each of its three phones. Done when: the browser check finds the clock inside that place and in the measured colour on all three, by day and by night. Cheaper substitute: a sentence that says where the clock stands.
 - [ ] Let a person on GNOME use a pack and take it away without typing: two files of the ZIP that `Files` runs with "Run as a Program". Done when: `tests/gnome.sh` starts both from `Files` on GNOME 46 and on the newest, the design is there and both backgrounds from before come back, and `docs/use.md` says where to press. Cheaper substitute: the two commands of today.
+- [ ] Publish 1.3.0, tell in `CHANGELOG.md` what is new, and see that the README and the documents lead to the new pages. Done when: `systems.yml` was green on the files before they were published, each public file is byte for byte one of those, `gh attestation verify` accepts it, and each file for a system loads in full from the live pages of the designs in Chromium, Firefox and WebKit. Cheaper substitute: files on `main` that nobody can load.
 - [ ] Commit: `site: every design has its page`
 
 **Test checkpoint:** `node tools/common/browser/check.mjs build/site --all` exits 0 and fails when a design loses its page.
