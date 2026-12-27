@@ -152,16 +152,17 @@ sys.exit(drift.main())
         html, silent = b"<!doctype html><p>busy", "nobody can say now"
         before = self.files()
         for answer, release, links in ((html, "unreachable", "in step"), (b"[]", "changed", "in step"), (b"{}", "unreachable", "in step"), (b"", "unreachable", "unreachable")):
-            asks = ["-c", f"import io, runpy, sys, time, urllib.request; sys.path.insert(0, 'tools'); time.sleep = lambda s: None; urllib.request.urlopen = lambda *a, **k: io.BytesIO({answer!r}); sys.argv = ['tools/release.py', *sys.argv[1:]]; runpy.run_path('tools/release.py', run_name='__main__')"]
-            here = [row | {key: [sys.executable, *asks, *row[key][2:]] for key in ("check", "make")} if row["name"] == "release" else row for row in rows]
+            asks = lambda tool: ["-c", f"import io, runpy, sys, time, urllib.request; sys.path.insert(0, 'tools'); time.sleep = lambda s: None; urllib.request.urlopen = lambda *a, **k: io.BytesIO({answer!r}); from common import drift; drift.get = lambda *a, **k: {answer!r}; sys.argv = [{tool!r}, *sys.argv[1:]]; runpy.run_path({tool!r}, run_name='__main__')"]
+            here = [row | {key: [sys.executable, *asks(row[key][1]), *row[key][2:]] for key in ("check", "make")} if row["kind"] == "made" else row for row in rows]
             self.assertEqual([row["check"][3:] for row in here if row["name"] == "release"], [["--newest"]])
             with mock.patch.object(drift, "ROOT", self.root), mock.patch.object(drift, "facts", lambda *_: shell.facts() | {"rows": here}), mock.patch.object(drift, "get", lambda *a, **k: answer), \
                     mock.patch.object(sys, "argv", ["drift.py", "--repair", "--built", str(built), "--report", str(self.root / "build/report.json")]), mock.patch("sys.stdout", io.StringIO()):
                 self.assertEqual(drift.main(), 1)
             found = {row["name"]: row for row in json.loads((self.root / "build/report.json").read_text())}
-            want = {row["name"]: {"live": "changed", "links": links, "made": release}.get(row["kind"], "unreachable") for row in rows}
+            want = {row["name"]: {"live": "changed", "links": links}.get(row["kind"], "unreachable") for row in rows} | {"release": release}
             self.assertEqual({name: row["state"] for name, row in found.items()}, want, answer)
             self.assertIn(silent if release == "unreachable" else "and GitHub shows no release", found["release"]["faults"][0])
+            self.assertIn(silent, found["importers"]["faults"][0])
             self.assertEqual(found["website"]["faults"][1:], ["index.html", "site.json"])
             self.assertEqual(self.files(), before)
         served = {"": b"<!doctype html><p>right", "site.json": (built / "site.json").read_bytes()}

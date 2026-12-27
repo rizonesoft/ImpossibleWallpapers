@@ -27,7 +27,7 @@
       "/docs/"
     ]
   ],
-  "guides_line": "How to set a wallpaper, which size to take, and what a new design has to pass.",
+  "guides_line": "How to set a wallpaper, which size to take, what a new design has to pass, and who uses them.",
   "guides": [
     {
       "file": "docs/use.md",
@@ -48,6 +48,11 @@
       "file": "docs/quality.md",
       "title": "What a wallpaper has to pass",
       "about": "Size, surface, edges and readable labels: the rules, and how each is checked."
+    },
+    {
+      "file": "docs/who-uses-them.md",
+      "title": "Who uses the wallpapers",
+      "about": "The projects that have files from here, and the commit each one has."
     }
   ],
   "links": [
@@ -236,6 +241,22 @@
         "python3",
         "tools/release.py",
         "--newest",
+        "--write"
+      ]
+    },
+    {
+      "name": "importers",
+      "kind": "made",
+      "here": [
+        "docs/who-uses-them.md"
+      ],
+      "check": [
+        "python3",
+        "tools/importers.py"
+      ],
+      "make": [
+        "python3",
+        "tools/importers.py",
         "--write"
       ]
     },
