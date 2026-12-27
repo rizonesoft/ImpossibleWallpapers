@@ -24,6 +24,12 @@ fit();
 /* The window may go to another screen, and not every browser tells it. So the choice is made again before a hand or a key reaches the files. */
 addEventListener('resize', fit); screen.addEventListener?.('change', fit);
 for (const near of ['pointerover', 'focusin']) $('take').addEventListener(near, fit);
+/* WORKAROUND: after a step back WebKit at times puts this page to the top again, about when it stands at the place an old address leads to. Until a second after it has loaded that is taken back. */
+if (location.hash === '#take') {
+  const top = () => { if (!scrollY) $('take').scrollIntoView(); };
+  addEventListener('scroll', top);
+  addEventListener('load', () => { top(); setTimeout(() => removeEventListener('scroll', top), 1000); });
+}
 /* A picture that did not come is said, also one that failed before this script ran. The others and all files stay. */
 const pictures = [...document.querySelectorAll('.glass > img, .phones img')], gone = new Set();
 function missing() {
