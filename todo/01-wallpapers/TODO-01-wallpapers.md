@@ -425,27 +425,32 @@ GitHub has no way for a program to set the picture that is shown when somebody s
 
 ## 13. Repairs of the shared tools, adopted
 
-The outside review (§1) found faults in `tools/common/`, which Impossible Icons owns. They were asked for on 2026-12-24 in four requests, a fifth asks for a trace of what fails in a browser, and the review of §2 added a sixth; `docs/reviews/01-wallpapers/first-version.md` lists them. It waits for the owner's answers.
+> **Started:** 2026-12-27T11:08Z
+
+The outside review (§1) found faults in `tools/common/`, which Impossible Icons owns. They were asked for on 2026-12-24 in four requests, a fifth asks for a trace of what fails in a browser, and the review of §2 added a sixth; `docs/reviews/01-wallpapers/first-version.md` lists them.
+
+**Corrected 2026-12-27:** the section waited for the owner and does so no longer. Impossible Icons answered the first five with its commit 2f8b515 and the sixth before that, and this repository has its kit as of 5e52a68, with the tests that prove each answer. `tests/test_site.py` runs those of Python in every suite, and `.github/workflows/pages.yml` runs `tools/common/browser/check.test.mjs` in three browsers before the website is published. Each item now names its test, and the items look at the list and the website of this repository as well, not only at the examples of the kit.
 
 **Phase:** 1
-**Needs:** third-party
+**Needs:** none
 **Surface:** no
 **Threat model:** Linux (WSL and GitHub's runner), Python 3.13 or newer. One run writes at a time; a run killed at any point leaves the old files whole. Files of other repositories and answers of GitHub are input from outside and are checked before use. People who may push here are trusted, but slip.
 
 **Build order:**
 
-1. Take each answer with `python3 tools/drift.py --repair`. Done when: `site kit` reads `in step`.
-2. Show that each fault is gone here. Done when: the record names the commit for each request.
+1. Take the kit with `python3 tools/drift.py --repair`. Done when: `site kit` reads `in step`.
+2. Show that each fault is gone here. Done when: the record names the commit and the test for each request.
 
-- [ ] Adopt the answer to `1798143274864256-ea7fc1`, writes that break off. Done when: a refused rename leaves the old website, `README.md` and `family.json` whole, and a left-over `.new` file does not stop `tools/drift.py --repair`. Cheaper substitute: the word of the owner.
-- [ ] Adopt the answer to `1798143274925900-6cae63`, wrong answers from outside. Done when: HTML, a list and an empty object read `unreachable` in every row of `family.json`, the other rows are looked at, and a path outside its folder is refused. Cheaper substitute: a caught exception around the whole run.
+- [ ] Adopt the answer to `1798143274864256-ea7fc1`, writes that break off. Done when: with the files of this repository in a copy, a refused rename leaves the old website, `README.md` and `family.json` whole, and a left-over `.new` file does not stop `tools/drift.py --repair`. Cheaper substitute: the word of the owner.
+- [ ] Adopt the answer to `1798143274925900-6cae63`, wrong answers from outside. Done when: a test in `tests/test_site.py` gives HTML, a list and an empty object to every row of `family.json` that asks somebody else, each reads `unreachable`, the rows after it are looked at, no file changes, and a path outside its folder is refused. Cheaper substitute: a caught exception around the whole run.
 - [ ] Adopt the answer to `1798143274963978-173098`, checks that pass without checking. Done when: `python3 tools/drift.py --live-only` without `--built` is refused, and a lost script address stops `tools/website.py`. Cheaper substitute: reading the code.
-- [ ] Adopt the answer to `1798143275025030-bb5a54`, the browser check and the menu. Done when: `tools/common/browser/check.mjs` works on two pages at a time and finds a lost picture below the fold, and Escape closes the menu. Cheaper substitute: a second copy of the check.
+- [ ] Adopt the answer to `1798143275025030-bb5a54`, the browser check and the menu. Done when: on the website of this repository `tools/common/browser/check.mjs` works on two pages at a time and names a lost picture below the fold, and Escape closes the menu of a phone. Cheaper substitute: a second copy of the check.
 - [ ] Adopt the answer to `1798145094070929-90e63d`, a trace of each scenario that fails. Done when: a `tools/browser/product.mjs` that says one fault leaves one trace that `npx playwright show-trace` opens, and a run without a fault leaves none. Cheaper substitute: the line of text alone.
 - [x] Adopt the answer to `1798151217365504-ab18f5`, the token that travels with a redirect. Done when: a request of `tools/common/drift.py` that is sent on to another host carries no `Authorization`. Cheaper substitute: a list of trusted hosts beside it.
+- [ ] Keep in `.github/workflows/drift.yml` what a look has fetched, for the next one. Done when: a second run of the workflow finds the files of the first, and a run whose look never began keeps the older ones. Cheaper substitute: every file fetched again after a run that broke off.
 - [ ] Commit: `family: the repaired shared tools`
 
-**Test checkpoint:** `bosun run -- python3 -m unittest discover -s tests` exits 0, and `python3 tools/drift.py` names `site kit` as `in step`.
+**Test checkpoint:** `bosun run -- python3 -m unittest discover -s tests` exits 0 and fails when a wrong answer passes for a right one, and `python3 tools/drift.py` names `site kit` as `in step`.
 
 ## 14. Originals at 4K for the first five designs
 
