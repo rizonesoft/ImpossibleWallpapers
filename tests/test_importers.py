@@ -37,7 +37,7 @@ class World:
         second = PAIR | {"wallpapers/vesper-dark.jpg": b"dark 2", "wallpapers/vesper-light.jpg": b"light 2"}
         third = second | {"wallpapers/vesper-dark.jpg": b"dark 3"}
         self.commits = [PAIR, second, third, third | {"README.md": b"only words"}]
-        self.branch = {name(99): PAIR}     # not on main
+        self.branch = {name(9999): PAIR}     # not on main
         old = {k: v for k, v in PAIR.items() if k.startswith("wallpapers/")}
         self.pin = {"wallpapers": {"repository": US, "commit": name(1), "files": {k: shell.digest(v) for k, v in old.items()}}}
         self.theirs = {"ImpossibleBrand": {k: v for k, v in second.items() if k.startswith("wallpapers/")},
@@ -231,7 +231,7 @@ class Importers(unittest.TestCase):
         pin = lambda w: w.pin["wallpapers"]  # noqa: E731
         dark, light = "wallpapers/silk-dark.jpg", "wallpapers/silk-light.jpg"
         for change, said in ((lambda w: pin(w).update(repository="rizonesoft/Other"), "names another repository"), (lambda w: pin(w).pop("repository"), "names another repository"), (lambda w: pin(w).update(commit=name(77)), "is no commit here"),
-                             (lambda w: pin(w).update(commit=name(99)), "is not on main"), (lambda w: pin(w).update(commit=name(1)[:7]), "names no whole commit"), (lambda w: w.pin.clear(), "names no whole commit"), (lambda w: setattr(w, "pin", ["wallpapers"]), "names no whole commit"),
+                             (lambda w: pin(w).update(commit=name(9999)), "is not on main"), (lambda w: pin(w).update(commit=name(1)[:7]), "names no whole commit"), (lambda w: w.pin.clear(), "names no whole commit"), (lambda w: setattr(w, "pin", ["wallpapers"]), "names no whole commit"),
                              (lambda w: pin(w).pop("files"), "names no files"), (lambda w: pin(w).update(files={}), "names no files"), (lambda w: pin(w)["files"].update({"web/silk-dark-1920.jpg": "0"}), "or one from elsewhere"),
                              (lambda w: pin(w)["files"].pop(light), f"it has {dark} and not {light}"), (lambda w: pin(w)["files"].update({dark: shell.digest(b"x")}), f"{dark} has another digest"), (lambda w: pin(w)["files"].update({dark: None}), f"{dark} has another digest"),
                              (lambda w: pin(w)["files"].update({"wallpapers/vesper-dark.jpg": "0"}), f"wallpapers/vesper-dark.jpg is not in {name(1)[:7]}"), (lambda w: w.theirs["ImpossibleFonts"].clear() or w.theirs["ImpossibleFonts"].update(other=b""), "inputs.json is not there")):
@@ -275,7 +275,7 @@ class Importers(unittest.TestCase):
         self.assertIn("[252 changes]" if self.world.commits[1] == first[2] else "[251 changes]", before := self.page.read_text())
         # A page that is missing, the first page again, and a commit that is not on main: no answer, and never the end of the list.
         one = json.dumps(self.world.answer(f"{API}{US}/commits?sha={name(254)}&path=wallpapers&per_page=100&page=1")).encode()
-        strange = json.dumps([{"sha": name(99), "commit": {"committer": {"date": "2026-12-01T10:00:00Z"}}}]).encode()
+        strange = json.dumps([{"sha": name(9999), "commit": {"committer": {"date": "2026-12-01T10:00:00Z"}}}]).encode()
         dates = [json.dumps([{"sha": name(1), "commit": {"committer": {"date": date}}}]).encode() for date in ("2026-99-99T10:00:00Z", "2026-12-01T44:00:00Z", "2026-12-01", None)]
         for address, answer in (("wallpapers&per_page=100&page=2", None), ("wallpapers&per_page=100&page=2", one), ("silk-dark-1920.jpg&per_page=100&page=1", strange), *(("silk-dark-1920.jpg&per_page=100&page=1", date) for date in dates)):
             self.world.instead = {address: answer}
@@ -283,7 +283,7 @@ class Importers(unittest.TestCase):
                 self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before))
         # The strange commit stands before the right one, in the changes of a copy and in those of a pin.
         other = {"wallpapers/silk-dark.jpg": b"other", "wallpapers/silk-light.jpg": b"other"}
-        self.world.branch[name(99)] = PAIR | other
+        self.world.branch[name(9999)] = PAIR | other
         for path in ("wallpapers", "wallpapers/silk-dark.jpg"):
             address = f"commits?sha={name(254)}&path={path}&per_page=100&page=1"
             self.world.instead = {address: json.dumps(json.loads(strange) + self.world.answer(API + US + "/" + address)[:99]).encode()}
