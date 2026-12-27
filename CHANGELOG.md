@@ -2,6 +2,16 @@
 
 A picture that is replaced, added or taken away gets a line here. Each version is [a release](https://github.com/rizonesoft/ImpossibleWallpapers/releases) with its archives and checksums.
 
+## 1.3.0 (2026-12-27)
+
+Every design has its own page, and on GNOME nobody has to type any more. No picture changed, and the files for Windows and Mac work as before.
+
+- **A page for each design,** such as [Lumen](https://wallpapers.impossibleos.co/lumen/): the design in a monitor by day and by night, the file that fits your screen first, and both originals in one ZIP. The arrow keys lead to the next design. A design with a tall picture is shown on three phones, with a clock.
+- **GNOME:** the ZIP has `Use.sh` and `Remove.sh`. In Files, a right click and "Run as a Program" sets the design or takes it away.
+- **GNOME:** a background that you choose while a design is being set, or taken away, stays. And a disk that becomes full on the way leaves your background as it was, also on a new account.
+
+[How do I use them?](https://wallpapers.impossibleos.co/docs/use/#how-do-i-change-it-with-the-time-of-day)
+
 ## 1.2.3 (2026-12-27)
 
 A repair for GNOME and Windows. No picture changed, and the files for Mac work as before.

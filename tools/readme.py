@@ -17,7 +17,7 @@ def own():
     title = next(p["title"] for p in pairs if p["id"] == m["default"]["pair"])
     # Links by number keep a row of the table short enough to read in the file.
     rows = "\n".join(f'| [{p["title"]}][{n}]<br>{p["line"]} | ![{p["title"]}, day][{n}d] | ![{p["title"]}, night][{n}n] |' for n, p in enumerate(pairs, 1))
-    links = "\n".join(f'[{n}]: {home}#{p["id"]}\n[{n}d]: {p["light"]["640"]["path"]}\n[{n}n]: {p["dark"]["640"]["path"]}' for n, p in enumerate(pairs, 1))
+    links = "\n".join(f'[{n}]: {home}{p["id"]}/\n[{n}d]: {p["light"]["640"]["path"]}\n[{n}n]: {p["dark"]["640"]["path"]}' for n, p in enumerate(pairs, 1))
     return {"badges": [["Designs", len(pairs), home], ["Pictures", (len(pairs) + tall) * 2, home], ["Originals", size, "docs/quality.md"]],
             "counts": f"**{len(pairs)} designs, {(len(pairs) + tall) * 2} pictures.** Every {"wide " if tall else ""}original has {size.replace("larger", "more")} pixels.{also} The default is {title}, {m['default']['mode']}.",
             "release": f"**Newest release:** [{now['version']}]({now['archive']}) of {now['date']}, all originals in one ZIP ({now['size'] / 1e6:.0f} MB), with [checksums]({now['sums']}) ([how to check](docs/use.md#how-do-i-check-a-download)) and [an archive for each design]({now['address']}). [What changed](CHANGELOG.md)" if now else "",
