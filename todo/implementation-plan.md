@@ -40,7 +40,7 @@ Sections: 7 | Checklist items: 40
 
 ### Phase 3: Every system and every design its page
 
-Sections: 6 | Checklist items: 37
+Sections: 6 | Checklist items: 41
 
 | Status | Reference   | Deliverable                                                     | Needs          | Items |
 | ------ | ----------- | --------------------------------------------------------------- | -------------- | ----- |
@@ -48,7 +48,7 @@ Sections: 6 | Checklist items: 37
 | [x]    | D01 T01 §10 | Page of its own for every design                                | none           | 10    |
 | [ ]    | D01 T01 §16 | Windows by the sun, without another program                     | owner-decision | 3     |
 | [ ]    | D01 T01 §17 | GNOME: a design in Appearance with one press                    | owner-decision | 4     |
-| [ ]    | D01 T01 §18 | Who uses the wallpapers, each copy compared                     | none           | 9     |
+| [ ]    | D01 T01 §18 | Who uses the wallpapers, each copy compared                     | none           | 13    |
 | [ ]    | D01 T01 §11 | Answers of Impossible OS and Brand, and the traces of a red run | third-party    | 5     |
 
 ### Phase 99: Manual, operator only
@@ -61,4 +61,4 @@ Sections: 1 | Checklist items: 2
 
 Progress: 11/18 verified sections, 1 ready to run now.
 
-Checklist: 83/114 items completed (includes Commit items).
+Checklist: 83/118 items completed (includes Commit items).
