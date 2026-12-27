@@ -128,14 +128,15 @@ class Importers(unittest.TestCase):
         table = [[line[n] for n in (0, 2, 3, 4, 1)] for line in table]     # who, what, commit, day, behind
         home = f"https://github.com/{US}"
         seen = [(*(re.fullmatch(r"\[`?(.+?)`?\]\[(\w+)\]", cell).groups() for cell in line[:3]), line[3], line[4]) for line in table]
-        self.assertEqual([(who[0], what[0], links[what[1]], commit[0], links[commit[1]], date, late.split("]")[0]) for who, what, commit, date, late in seen], [
-            ("Impossible Brand", "wallpapers", "https://github.com/rizonesoft/ImpossibleBrand/tree/main/wallpapers", name(2)[:7], f"{home}/commit/{name(2)}", day(2), "[1 change"),
+        self.assertEqual([(who[0], what[0], links[what[1]], commit[0], links[commit[1]], date, late) for who, what, commit, date, late in seen], [
+            ("Impossible Brand", "wallpapers", "https://github.com/rizonesoft/ImpossibleBrand/tree/main/wallpapers", name(2)[:7], f"{home}/commit/{name(2)}", day(2), "[1 change](#what-is-new-since-then)"),
             ("Impossible Fonts", "wallpapers/silk-dark.jpg", "https://github.com/rizonesoft/ImpossibleFonts/blob/main/inputs.json", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest"),
             ("Impossible Fonts", "wallpapers/silk-light.jpg", "https://github.com/rizonesoft/ImpossibleFonts/blob/main/inputs.json", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest"),
             ("Impossible Icons", "web/silk-dark-1920.jpg", "https://github.com/rizonesoft/ImpossibleIcons/blob/main/site/dark.jpg", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest"),
             ("Impossible Icons", "web/silk-light-1920.jpg", "https://github.com/rizonesoft/ImpossibleIcons/blob/main/site/light.jpg", name(1)[:7], f"{home}/commit/{name(1)}", day(1), "newest")])
         self.assertEqual({links[who[1]] for who, *_ in seen}, {f"https://{word}.impossibleos.co/" for word in ("brand", "fonts", "icons")})
-        self.assertEqual(links["1b"], f"{home}/commits/main/wallpapers")
+        self.assertIn(f"\n## What is new since then?\n\n- **Impossible Brand**, `wallpapers`: [`{name(3)[:7]}`]({home}/commit/{name(3)}) of {day(3)}.\n\n## ", text)
+        self.assertIn(f"({home}/actions/workflows/drift.yml)", text)
         self.assertEqual(max(map(len, (line for line in text.splitlines() if line.startswith("|")))) <= 120, True)
         self.assertLess(len(self.world.asked) / 2, 30)     # GitHub answers 60 an hour without a token
         self.assertEqual((self.run_(), self.run_("--write"), self.page.stat().st_mtime_ns), ((0, ""), (0, ""), stamp))
@@ -147,6 +148,7 @@ class Importers(unittest.TestCase):
         self.assertEqual(self.run_()[0], 1)
         self.assertEqual(self.run_("--write"), (0, ""))
         self.assertEqual(re.findall(r"\[(\d+ changes?)\]", self.page.read_text()), ["3 changes", "2 changes"])
+        self.assertEqual([re.findall(r"\[`(\w+)`\]", line) for line in self.page.read_text().splitlines() if line.startswith("- **")], [[name(n)[:7] for n in (7, 6, 3)], [name(n)[:7] for n in (7, 6)]])
 
     def test_a_copy_that_is_no_commit_here_is_named_with_its_file(self):
         self.run_("--write")
@@ -186,6 +188,19 @@ class Importers(unittest.TestCase):
         del brand["wallpapers/silk-dark.jpg"], brand["wallpapers/silk-light.jpg"]
         self.assertEqual(self.run_("--write"), (0, ""))
         self.assertIn(f"[`{name(2)[:7]}`]", self.page.read_text())
+        self.assertIn(f"`wallpapers`: [`{name(3)[:7]}`]", self.page.read_text())
+        # Changes of the others count for nobody, and one of these counts.
+        older = self.page.read_text()
+        self.world.commits += [self.world.commits[-1] | {"wallpapers/silk-dark.jpg": b"new"}, self.world.commits[-1] | {"wallpapers/lumen-dark.jpg": b"1", "wallpapers/lumen-light.jpg": b"2"}]
+        self.world.rows, rows = [self.world.rows[0]], self.world.rows
+        self.assertEqual(self.run_("--write"), (0, ""))
+        self.assertEqual(re.findall(r"\[(\d+ changes?)\]", self.page.read_text()), ["1 change"])
+        self.world.commits.append(self.world.commits[-1] | {"wallpapers/vesper-light.jpg": b"new"})
+        self.assertEqual(self.run_("--write"), (0, ""))
+        self.assertIn(f"`wallpapers`: [`{name(7)[:7]}`]", self.page.read_text())
+        self.assertEqual(re.findall(r"\[(\d+ changes?)\]", self.page.read_text()), ["2 changes"])
+        self.world.rows, self.world.commits = rows, self.world.commits[:4]
+        self.assertEqual((self.run_("--write"), self.page.read_text()), ((0, ""), older))
         self.fault(lambda w: w.theirs["ImpossibleBrand"].pop("wallpapers/vesper-light.jpg"), "ImpossibleBrand: it has wallpapers/vesper-dark.jpg and not wallpapers/vesper-light.jpg")
         self.fault(lambda w: w.theirs["ImpossibleBrand"].update({"wallpapers/other.jpg": b""}), "other.jpg is not from here")
         # A folder that is whole and has one light alone, because the commit has: a design is a pair there too.
@@ -200,7 +215,7 @@ class Importers(unittest.TestCase):
         now = self.world.commits[-1]
         self.world.commits += [now | {"wallpapers/silk-dark.jpg": b"other"}, now]
         self.assertEqual(self.run_("--write"), (0, ""))
-        self.assertRegex(self.page.read_text(), rf"(?m)^\| \[Impossible Fonts\]\[2\] \| \[2 changes\]\[2b\] \| \[`wallpapers/silk-dark.jpg`\]\[2f\] \| \[`{name(1)[:7]}`\]")
+        self.assertRegex(self.page.read_text(), rf"(?m)^\| \[Impossible Fonts\]\[2\] \| \[2 changes\]\(#what-is-new-since-then\) \| \[`wallpapers/silk-dark.jpg`\]\[2f\] \| \[`{name(1)[:7]}`\]")
 
     def test_a_pin_is_proven_with_its_repository_its_commit_and_its_digests(self):
         self.run_("--write")
@@ -229,7 +244,8 @@ class Importers(unittest.TestCase):
                     self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before))
         for address in (a for a in asked if "/git/trees/" in a):
             whole = self.world.answer(address)
-            for broken in (whole | {"truncated": True}, whole | {"tree": whole["tree"] + [whole["tree"][-1] | {"sha": name(5)}]}):     # cut off, and one path twice
+            for broken in (whole | {"truncated": True}, whole | {"tree": whole["tree"] + [whole["tree"][-1] | {"sha": name(5)}]},
+                           *(whole | {"tree": whole["tree"] + [{"path": "wallpapers/more.jpg", "sha": name(5)} | more]} for more in ({"type": "blob", "mode": "100000"}, {"type": "strange", "mode": "100644"}, {"type": "blob"}, {"mode": "100644"}, {"type": ["blob"], "mode": "100644"}))):     # cut off, one path twice, and a file of no known kind
                 self.world.instead = {address: json.dumps(broken).encode()}
                 self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before), address)
         self.world.instead = {}
@@ -269,9 +285,12 @@ class Importers(unittest.TestCase):
             shutil.copytree(ROOT / folder, self.root / folder, ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
         family = shell.facts() | {"guides": [g for g in shell.facts()["guides"] if g["file"] == "docs/who-uses-them.md"]}
 
-        def html(family=family):
-            (self.root / "family.json").write_text(json.dumps(family))
-            site = Site(self.root, name(1))
+        (self.root / "family.json").write_text(json.dumps(family))
+        site = Site(self.root, name(1))
+
+        def html():
+            for page in [page for page in site.files if page.startswith("docs/")]:
+                del site.files[page]
             site.guides()
             said = site.files["docs/who-uses-them/index.html"]
             return (said if isinstance(said, str) else said.decode()).partition('<article class="prose">')[2].partition("</article>")[0]
@@ -299,7 +318,8 @@ class Importers(unittest.TestCase):
                     self.assertEqual((code in (0, 1, os.EX_TEMPFAIL), self.page.exists()), (True, code == 0), (address, way))
                     if not code:
                         made += 1
-                        self.assertNotIn("EVIL", self.page.read_text(), (address, way))
+                        self.assertNotIn("EVIL", self.page.read_text() + (shown := html()), (address, way))
+                        self.assertEqual([link for link in re.findall(r'(?:href|src)="([^"]*)"', shown) if not re.match(r"https://(github\.com/rizonesoft/|[a-z]+\.impossibleos\.co/)|#what-is-new", link)], [], (address, way))
             self.world.instead = {}
             for key in ("name", "site", "repository"):
                 other = json.loads(json.dumps(family))

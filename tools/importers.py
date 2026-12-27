@@ -32,12 +32,23 @@ TOP = """# Who uses the wallpapers
 These projects have files from here. Each file was compared, byte for byte, with the commits of [this repository]({home}), so the commit below is the one the project really has.
 
 """
+NEWS = "What is new since then?"     # its anchor stands in page()
 END = """
-**Behind** counts the changes of just these files since that commit, and leads to them. A project takes a new version when it is ready, so being behind is no fault.
+## What does it mean to be behind?
 
-Impossible OS, for which the wallpapers are drawn, has a copy of Silk that is older than this list, so it is not compared yet.
+It counts the changes of just these files since the commit the project has. A project takes a new version when it is ready, so being behind is no fault. A copy that somebody changed is one, and its owner is asked to put it right.
 
-Do you use them too? [The licence](../LICENSE) says what is asked of you: name the source.
+## Is this still true?
+
+A robot compares every copy again each six hours, and [its last looks]({home}/actions/workflows/drift.yml) are public. A look that got no answer leaves this page as it was.
+
+## Is Impossible OS missing?
+
+The wallpapers are drawn for it, but its copy of Silk is older than this list and is not compared yet.
+
+## May I use them too?
+
+Yes. [The licence](../LICENSE) asks you to name the source.
 """
 
 
@@ -80,10 +91,11 @@ class Here:
         said = drift.told(f"{API}{self.repository}/git/trees/{commit}?recursive=1") or {}
         listed = said.get("tree")
         if said.get("truncated") is not False or not isinstance(listed, list) or not listed \
-                or not all(isinstance(e, dict) and isinstance(e.get("path"), str) and isinstance(e.get("sha"), str) and SHA.fullmatch(e["sha"]) and isinstance(e.get("mode"), str) for e in listed) \
+                or not all(isinstance(e, dict) and isinstance(e.get("path"), str) and isinstance(e.get("sha"), str) and SHA.fullmatch(e["sha"])
+                           and isinstance(e.get("type"), str) and e.get("mode") in drift.MODES.get(e["type"], ()) for e in listed) \
                 or len({e["path"] for e in listed}) != len(listed):
             raise drift.Unreachable(f"{self.repository}: the files of {commit[:7]} could not be listed")
-        return {e["path"]: e["sha"] for e in listed if e["mode"] in ("100644", "100755")}
+        return {e["path"]: e["sha"] for e in listed if e["type"] != "tree"}
 
     def page(self, path, number):
         address = f"{self.repository}/commits?sha={self.head}&path={quote(path)}&per_page=100&page={number}"
@@ -134,14 +146,17 @@ def part(files, path):
 
 
 def match(here, path, theirs, some=False):
-    """(commit, day, how many changes it is behind) of the newest commit whose files these are, or some of its files."""
-    nearest = None
-    for behind, (commit, day) in enumerate(here.history(path)):
+    """(commit, day, the changes of these files since then) of the newest commit whose files these are, or some of its files."""
+    nearest, since, after = None, [], None
+    for commit, day in here.history(path):
         ours = {name: blob for name, blob in part(here.at(commit), path).items() if name in theirs or not some}
+        if after and after[1] != ours:     # with some of the files, a commit may have changed only the others
+            since.append(after[0])
+        after = (commit, day), ours
         if ours == theirs:
             if not here.stands(commit):
                 raise drift.Unreachable(f"{here.repository}: {commit[:7]} is named among the changes of main and is not on it")
-            return commit, day, behind
+            return commit, day, since
         differ = sorted(name for name in ours.keys() | theirs.keys() if ours.get(name) != theirs.get(name))
         if nearest is None or len(differ) < len(nearest[2]):
             nearest = commit, ours, differ
@@ -151,11 +166,12 @@ def match(here, path, theirs, some=False):
 
 
 def late(here, path, commit):
-    """How many changes of this file main has after a commit. A file that was changed back counts both, so its bytes do not say it."""
-    then = here.last(commit, path)
-    for behind, (one, _) in enumerate(here.history(path)):
-        if then and one == then[0]:
-            return behind
+    """The changes of this file on main after a commit. A file that was changed back has both, so its bytes do not say it."""
+    then, since = here.last(commit, path), []
+    for one in here.history(path):
+        if then and one[0] == then[0]:
+            return since
+        since.append(one)
     raise drift.Unreachable(f"{here.repository}: the changes of {path} up to {commit[:7]} are not among those of main")
 
 
@@ -273,13 +289,14 @@ def look(root=ROOT):
 
 def page(lines, repository):
     """The page: Markdown whose rows are short, because each address stands below."""
-    rows, links = [], []
-    for n, (member, theirs, source, to, commit, day, behind) in enumerate(sorted(lines, key=lambda line: (line[0]["name"], line[2])), 1):
-        state = f"[{behind} change{'s' * (behind > 1)}][{n}b]" if behind else "newest"
+    rows, links, news = [], [], []
+    for n, (member, theirs, source, to, commit, day, since) in enumerate(sorted(lines, key=lambda line: (line[0]["name"], line[2])), 1):
+        state = f"[{len(since)} change{'s' * (len(since) > 1)}](#what-is-new-since-then)" if since else "newest"
         rows.append(f"| [{member['name']}][{n}] | {state} | [`{source}`][{n}f] | [`{commit[:7]}`][{n}c] | {day} |")     # on a phone only the first ones are seen at once
         links += [f"[{n}]: {member['site'] or member['repository']}", f"[{n}f]: {HOME}{theirs}/{'blob' if '.' in to.rpartition('/')[2] else 'tree'}/main/{to}", f"[{n}c]: {HOME}{repository}/commit/{commit}"]
-        links += [f"[{n}b]: {HOME}{repository}/commits/main/{source}"] if behind else []
-    return TOP.format(home=HOME + repository) + "\n".join(["| Who | Behind | What | Commit | From |", "| --- | --- | --- | --- | --- |", *rows, "", *links]) + "\n" + END
+        news += [f"- **{member['name']}**, `{source}`: " + ", ".join(f"[`{one[:7]}`]({HOME}{repository}/commit/{one}) of {when}" for one, when in since) + "."] if since else []
+    table = "\n".join(["| Who | Behind | What | Commit | From |", "| --- | --- | --- | --- | --- |", *rows, "", *links]) + "\n"
+    return TOP.format(home=HOME + repository) + table + (f"\n## {NEWS}\n\n" + "\n".join(news) + "\n" if news else "") + END.format(home=HOME + repository)
 
 
 def main():

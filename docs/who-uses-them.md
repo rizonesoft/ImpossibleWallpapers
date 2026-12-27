@@ -4,7 +4,7 @@ These projects have files from here. Each file was compared, byte for byte, with
 
 | Who | Behind | What | Commit | From |
 | --- | --- | --- | --- | --- |
-| [Impossible Brand][1] | [3 changes][1b] | [`wallpapers`][1f] | [`f37bbc2`][1c] | 2026-12-11 |
+| [Impossible Brand][1] | [3 changes](#what-is-new-since-then) | [`wallpapers`][1f] | [`f37bbc2`][1c] | 2026-12-11 |
 | [Impossible Cursors][2] | newest | [`web/silk-dark-1920.jpg`][2f] | [`4bb682c`][2c] | 2026-12-23 |
 | [Impossible Cursors][3] | newest | [`web/silk-light-1920.jpg`][3f] | [`4bb682c`][3c] | 2026-12-23 |
 | [Impossible Fonts][4] | newest | [`wallpapers/silk-dark.jpg`][4f] | [`262de45`][4c] | 2026-12-23 |
@@ -17,7 +17,6 @@ These projects have files from here. Each file was compared, byte for byte, with
 [1]: https://brand.impossibleos.co/
 [1f]: https://github.com/rizonesoft/ImpossibleBrand/tree/main/wallpapers
 [1c]: https://github.com/rizonesoft/ImpossibleWallpapers/commit/f37bbc20eacceea2c40b38b2ed43ce632cc1aa72
-[1b]: https://github.com/rizonesoft/ImpossibleWallpapers/commits/main/wallpapers
 [2]: https://cursors.impossibleos.co/
 [2f]: https://github.com/rizonesoft/ImpossibleCursors/blob/main/site/silk-dark.jpg
 [2c]: https://github.com/rizonesoft/ImpossibleWallpapers/commit/4bb682cd1b8f2c98c9d9973c5157bd7cf80be72b
@@ -43,8 +42,22 @@ These projects have files from here. Each file was compared, byte for byte, with
 [9f]: https://github.com/rizonesoft/ImpossibleSounds/blob/main/site/silk-light.jpg
 [9c]: https://github.com/rizonesoft/ImpossibleWallpapers/commit/4bb682cd1b8f2c98c9d9973c5157bd7cf80be72b
 
-**Behind** counts the changes of just these files since that commit, and leads to them. A project takes a new version when it is ready, so being behind is no fault.
+## What is new since then?
 
-Impossible OS, for which the wallpapers are drawn, has a copy of Silk that is older than this list, so it is not compared yet.
+- **Impossible Brand**, `wallpapers`: [`d6b9c93`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/d6b9c9364e0738149cb5daeb2b496d3c6623944b) of 2026-12-25, [`f4e0afa`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/f4e0afa3eb278d41b6d4fe7fc11edcd227c2cb83) of 2026-12-25, [`95d049c`](https://github.com/rizonesoft/ImpossibleWallpapers/commit/95d049cdbee78b855d7e9f0f61913f2c28c14312) of 2026-12-25.
 
-Do you use them too? [The licence](../LICENSE) says what is asked of you: name the source.
+## What does it mean to be behind?
+
+It counts the changes of just these files since the commit the project has. A project takes a new version when it is ready, so being behind is no fault. A copy that somebody changed is one, and its owner is asked to put it right.
+
+## Is this still true?
+
+A robot compares every copy again each six hours, and [its last looks](https://github.com/rizonesoft/ImpossibleWallpapers/actions/workflows/drift.yml) are public. A look that got no answer leaves this page as it was.
+
+## Is Impossible OS missing?
+
+The wallpapers are drawn for it, but its copy of Silk is older than this list and is not compared yet.
+
+## May I use them too?
+
+Yes. [The licence](../LICENSE) asks you to name the source.
