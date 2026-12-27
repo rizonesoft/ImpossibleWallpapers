@@ -8,14 +8,14 @@ set -eu
 if [ "$(id -u)" = 0 ]; then
     mkdir -p /tmp/.X11-unix /run/dbus; chmod 1777 /tmp/.X11-unix; dbus-daemon --system --fork; rm -rf /run/systemd/seats; chmod 777 /out
     install -d -o person -m 700 /tmp/run
-    exec setpriv --reuid=person --regid=person --clear-groups env HOME=/home/person XDG_RUNTIME_DIR=/tmp/run XDG_CURRENT_DESKTOP=GNOME LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session bash "$0" inside
+    exec setpriv --reuid=person --regid=person --clear-groups env HOME=/home/person XDG_RUNTIME_DIR=/tmp/run XDG_CURRENT_DESKTOP=GNOME LIBGL_ALWAYS_SOFTWARE=1 LANG=C.UTF-8 dbus-run-session bash "$0" inside
 fi
 cd; faults=0
 same() { if [ "$2" = "$3" ]; then echo "  right: $1"; else echo "  WRONG: $1: has '$2', wanted '$3'"; faults=$((faults + 1)); fi; }
 key() { gsettings get org.gnome.desktop.background "$1"; }
 state() { for k in picture-uri picture-uri-dark picture-options; do key $k; done; }
 left() { find .local/share/backgrounds .local/share/gnome-background-properties /settings/user.* ! -type d 2>/dev/null | wc -l; }
-shot() { bare; sleep "${2:-4}"; bare; gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "/out/$1.png" >/dev/null; }
+shot() { [ "${2:-4}" = 0 ] || { bare; sleep "${2:-4}"; bare; }; gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "/out/$1.png" >/dev/null; }
 style() { gsettings set org.gnome.desktop.interface color-scheme "$1"; }
 # which of the originals of a design is behind the desktop: compared at 32 x 18 in the lower half, where no bar and no window is
 is() { python3 - "/out/$1.png" /it/wallpapers "$2" <<'P'
@@ -39,7 +39,8 @@ for design in $designs; do mkdir -p "$design"; unzip -q "/release/impossible-wal
 (gnome-shell --headless --no-x11 --unsafe-mode --virtual-monitor 1280x720 >/tmp/shell.log 2>&1 &)
 hidden() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.overview.hide(); Main.overview.visible' 2>/dev/null; }
 bare() { for _ in $(seq 60); do [ "$(hidden)" = "(true, 'false')" ] && return; sleep 1; done; }     # it starts with the overview, on a busy machine late
-bare
+started() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval 'Main.layoutManager._startingUp' 2>/dev/null; }
+for _ in $(seq 60); do [ "$(started)" = "(true, 'false')" ] && break; sleep 1; done; bare      # hidden before that, a cover stays over all windows and takes each click
 gsettings set org.gnome.desktop.interface toolkit-accessibility true
 gsettings set org.gnome.desktop.background picture-uri "'file:///home/person/my light.jpg'"; gsettings set org.gnome.desktop.background picture-uri-dark "'file:///home/person/my dark.jpg'"; gsettings set org.gnome.desktop.background picture-options "'centered'"
 before=$(state)
@@ -87,6 +88,32 @@ for design in $designs; do
     style prefer-dark; shot "$design-dark" 3; same "$design, dark" "$(is "$design-dark" "$design")" dark
     style default; settings "$design"
 done
+
+echo 'Without typing: Files'
+ask() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1" >/dev/null 2>&1; }
+ask 'const seat = imports.gi.Clutter.get_default_backend().get_default_seat(), kinds = imports.gi.Clutter.InputDeviceType; global.keys = seat.create_virtual_device(kinds.KEYBOARD_DEVICE); global.mouse = seat.create_virtual_device(kinds.POINTER_DEVICE)'
+enter() { for down in 1 0; do ask "global.keys.notify_keyval(imports.gi.GLib.get_monotonic_time(), 0xff0d, $down)"; sleep 0.2; done; }
+click() {      # <x> <y> <PRIMARY or SECONDARY>
+    for x in $(($1 - 9)) "$1"; do ask "global.mouse.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(), $x, $2)"; sleep 1; done
+    for how in PRESSED RELEASED; do ask "global.mouse.notify_button(imports.gi.GLib.get_monotonic_time(), imports.gi.Clutter.BUTTON_$3, imports.gi.Clutter.ButtonState.$how)"; sleep 0.2; done; sleep 2
+}
+click 640 700 PRIMARY; bare      # the first move begins in the corner that opens the overview
+files() { nautilus -q >/dev/null 2>&1 || true; (WAYLAND_DISPLAY=wayland-0 nautilus --new-window --select "$1" >/tmp/files.log 2>&1 &); sleep 8; bare; sleep 1; }
+until_() { for _ in $(seq 30); do [ "$(eval "$1")" = "$2" ] && break; sleep 1; done; eval "$1"; }
+run() {      # <file> <where it stands>: a right click, and "Run as a Program", which is the third line of the menu
+    files "$1"; click "$2" 205 SECONDARY; shot "files-$2" 0; click $(($2 + 86)) 293 PRIMARY
+}
+(cd silk && sh gnome.sh >/dev/null); mkdir -p Downloads; cp "/release/impossible-wallpapers-lumen-gnome-$version.zip" Downloads/lumen.zip
+files "$PWD/Downloads/lumen.zip"; click 475 205 PRIMARY; enter
+same 'it unpacks the ZIP, and both can be run' "$(until_ '[ -x Downloads/lumen/Use.sh ] && [ -x Downloads/lumen/Remove.sh ] && echo yes' yes)" yes
+run "$PWD/Downloads/lumen/Use.sh" 814
+same 'Use.sh, and Lumen is there' "$(until_ 'key picture-uri | grep -o /lumen-' /lumen-)" /lumen-
+shot files-used 3; enter; nautilus -q || true
+shot files-light 3; same 'light' "$(is files-light lumen)" light
+run "$PWD/Downloads/lumen/Remove.sh" 645
+same 'Remove.sh, and both are as before all designs' "$(until_ state "$before")" "$before"
+sleep 2; enter; nautilus -q || true; style default; same 'no file is left' "$(left)" 0
+(cd silk && sh gnome.sh >/dev/null)
 
 echo 'And back'
 (cd silk && sh gnome.sh --remove)
@@ -193,6 +220,9 @@ rm cut/pictures.sha256; wrong 'no list'
 sed -i 2d cut/pictures.sha256; wrong 'half a list'
 sed -i '2{p;s/dark/more/}' cut/pictures.sha256; wrong 'a longer list'
 printf abc >>cut/pictures.sha256; wrong 'a list with half a line more'
+rm cut/silk-dark.jpg; same 'Use.sh says it as well' "$(sh cut/Use.sh 2>&1 </dev/null | grep -c 'silk-dark.jpg is not there, or not whole. Unpack the whole archive again') $(state) $(left)" "1 $before 0"
+for file in Use.sh Remove.sh; do rm -rf /home/person/alone; mkdir alone; cp silk/$file alone; same "$file without the rest of the archive" "$(sh alone/$file 2>&1 </dev/null) $(state) $(left)" "Unpack the whole archive first, and run this in the folder it makes. $before 0"; done
+rm -r cut; cp -r silk cut
 
 echo 'Files of somebody else'
 there=/home/person/.local/share/backgrounds/impossible-wallpapers lists=/home/person/.local/share/gnome-background-properties
