@@ -8,7 +8,7 @@ const SYSTEMS = {windows: 'Windows', mac: 'Mac', gnome: 'GNOME'};
 const PHONES = [[1170, 2532], [1080, 2400], [1080, 1920]], CLOCK = [.10, .08, .90, .28];     // as docs/quality.md says
 // The file a person would choose by hand for a screen: [width, height, pixels for one, the file, the file where a design has a tall picture]. An original of that very size takes its place. A phone without a tall picture gets the one
 // that keeps the best part, as the first page says.
-const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [1024, 1366, 2, 'tablet', 'phone'], [5120, 2880, 1, 'master'], [1920, 1085, 1, '2560'], [1707, 960, 1.5, '2560'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
+const FITS = [[1920, 1080, 1, '1920'], [2560, 1440, 1, '2560'], [3840, 2160, 1, 'master'], [1920, 1080, 2, 'master'], [1536, 864, 1.25, '1920'], [1920, 1200, 1, 'laptop'], [1024, 768, 1, 'tablet'], [1024, 1366, 2, 'tablet', 'phone'], [5120, 2880, 1, 'master'], [1920, 1085, 1, '2560'], [1707, 960, 1.5, '2560'], [1700, 1000, 1, '1920'], [1680, 1000, 1, 'laptop'], [1470, 1000, 1, 'laptop'], [1450, 1000, 1, 'tablet'], [3440, 1440, 1, 'master'], [390, 844, 3, 'tablet', 'phone'], [360, 800, 3, 'tablet', 'phone']];
 
 export async function design({browser, engine, address, say, walls, given}) {
   const ids = Object.keys(walls), tall = ids.filter(i => walls[i].light.phone), wide = ids.filter(i => !walls[i].light.phone);
@@ -21,8 +21,8 @@ export async function design({browser, engine, address, say, walls, given}) {
   // Each card of the first page: what it shows, and that it opens its design, by keyboard and by touch, with and without scripts.
   for (const javaScriptEnabled of [false, true]) for (const [m, [width, colorScheme]] of open.entries()) {
     const context = await browser.newContext({javaScriptEnabled, hasTouch: true, viewport: {width, height: 900}, deviceScaleFactor: 1 + m % 2, colorScheme, reducedMotion: 'reduce'}), page = await context.newPage();
-    for (const [n, id] of ids.entries()) {
-      const how = (n + m) % 2 ? 'touch' : 'keyboard', where = `${engine}: the card of ${id} at ${width}, ${colorScheme}, ${javaScriptEnabled ? 'with' : 'without'} scripts, by ${how}`;
+    for (const id of ids) for (const how of ['keyboard', 'touch']) {
+      const where = `${engine}: the card of ${id} at ${width}, ${colorScheme}, ${javaScriptEnabled ? 'with' : 'without'} scripts, by ${how}`;
       await page.goto(address, {waitUntil: 'load'});
       const card = page.locator(`#${id}`), link = card.getByRole('link', {name: walls[id].title, exact: true});
       if (await link.count() !== 1) { say(`${where}, has no link with its name`); continue; }
@@ -225,15 +225,15 @@ export async function design({browser, engine, address, say, walls, given}) {
   await page.setViewportSize({width: 1280, height: 900});
 
   // The old addresses, also one that is typed into the page that is open. Back does not come to them again.
-  for (const id of ids) for (const part of [`#${id}`, `#try-${id}`]) {
+  for (const id of ids) for (const part of [`#${id}`, `#try-${id}`]) for (const typed of [false, true]) {
     await page.goto(`${address}/docs/`, {waitUntil: 'load'});
-    if (id === ids[1]) { await page.goto(address, {waitUntil: 'load'}); await page.evaluate(part => { location.hash = part; }, part); }
+    if (typed) { await page.goto(address, {waitUntil: 'load'}); await page.evaluate(part => { location.hash = part; }, part); }
     else await page.goto(`${address}/${part}`, {waitUntil: 'load'}).catch(() => {});     // it is left while it loads
-    await page.waitForURL(`${address}/${id}/${part.startsWith('#try-') ? '' : '#take'}`, {timeout: 8000, waitUntil: 'load'}).catch(() => say(`${engine}: /${part} leads to ${page.url()}`));
+    await page.waitForURL(`${address}/${id}/${part.startsWith('#try-') ? '' : '#take'}`, {timeout: 8000, waitUntil: 'load'}).catch(() => say(`${engine}: /${part}${typed ? ', typed into the open page,' : ''} leads to ${page.url()}`));
     if (!part.startsWith('#try-')) await page.waitForFunction(() => { const y = document.getElementById('take').getBoundingClientRect().top; return y >= 0 && y <= innerHeight / 2; }, null, {timeout: 5000}).catch(() => {});     // it scrolls after it has loaded
     const seen = await page.evaluate(() => { const y = id => document.getElementById(id).getBoundingClientRect().top; return {take: y('take'), glass: y('glass'), high: innerHeight}; });
     if (part.startsWith('#try-') ? seen.glass < 0 || seen.glass > seen.high / 2 : seen.take < 0 || seen.take > seen.high / 2) say(`${engine}: /${part} does not show its place: ${JSON.stringify(seen)}`);
-    await page.goBack(); await page.waitForURL(id === ids[1] ? `${address}/` : `${address}/docs/`, {timeout: 8000}).catch(() => say(`${engine}: Back from /${part} leads to ${page.url()}`));
+    await page.goBack(); await page.waitForURL(typed ? `${address}/` : `${address}/docs/`, {timeout: 8000}).catch(() => say(`${engine}: Back from /${part} leads to ${page.url()}`));
   }
   await page.goto(`${address}/docs/`, {waitUntil: 'load'}); await page.goto(`${address}/#nothing`, {waitUntil: 'load'}); await page.waitForTimeout(300);
   if (at() !== '/') say(`${engine}: a name that is no design leads to ${at()}`);

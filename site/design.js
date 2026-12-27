@@ -4,7 +4,7 @@ glass.dataset.shows = id;
 /* Of the files that cover the screen the one of the nearest shape, and of those the smallest. Where none does, the one that is enlarged least. A screen that stands upright gets the tall picture. */
 function fitting(wide, high, rough = 0) {
   const tall = high > wide ? files.filter(([, , cut]) => cut === 'phone') : [], all = (tall.length ? tall : files).map(([w, h, cut]) => ({w, h, cut, more: Math.max(1, (wide - rough) / w, (high - rough) / h), shape: Math.abs(Math.log(w / h * high / wide))}));
-  return all.sort((a, b) => a.more - b.more || Math.round((a.shape - b.shape) * 50) || a.w * a.h - b.w * b.h)[0];
+  return all.sort((a, b) => a.more - b.more || Math.round((a.shape - b.shape) * 1e6) || a.w * a.h - b.w * b.h)[0];
 }
 let told;
 function fit() {
