@@ -281,6 +281,13 @@ class Importers(unittest.TestCase):
             self.world.instead = {address: answer}
             with self.subTest(answer=str(answer)[:60]):
                 self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before))
+        # The strange commit stands before the right one, in the changes of a copy and in those of a pin.
+        other = {"wallpapers/silk-dark.jpg": b"other", "wallpapers/silk-light.jpg": b"other"}
+        self.world.branch[name(99)] = PAIR | other
+        for path in ("wallpapers", "wallpapers/silk-dark.jpg"):
+            address = f"commits?sha={name(254)}&path={path}&per_page=100&page=1"
+            self.world.instead = {address: json.dumps(json.loads(strange) + self.world.answer(API + US + "/" + address)[:99]).encode()}
+            self.assertEqual((self.run_("--write")[0], self.page.read_text()), (os.EX_TEMPFAIL, before), path)
         # A copy that is the newest needs one page, however long the list is.
         self.world.instead, self.world.asked = {}, []
         self.world.theirs["ImpossibleBrand"] = {k: v for k, v in self.world.commits[-1].items() if k.startswith("wallpapers/")}

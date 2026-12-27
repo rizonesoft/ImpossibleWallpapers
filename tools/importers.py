@@ -105,13 +105,15 @@ class Here:
         return [dated(entry, address) for entry in said]
 
     def history(self, path):
-        """(commit, day) of each commit on main that changed this file or folder, the newest first. A page is asked for when it is needed."""
+        """(commit, day) of each commit on main that changed this file or folder, the newest first. A page is asked for when it is needed, and each commit is proven to be on main before it counts."""
         seen, number, more = set(), 1, True
         while more:
             found = self.page(path, number)
             for commit, day in found:
                 if commit in seen:
                     raise drift.Unreachable(f"{self.repository}: {commit[:7]} is named twice among the changes of {path}")
+                if not self.stands(commit):
+                    raise drift.Unreachable(f"{self.repository}: {commit[:7]} is named among the changes of main and is not on it")
                 seen.add(commit)
                 yield commit, day
             number, more = number + 1, len(found) == 100
@@ -154,8 +156,6 @@ def match(here, path, theirs, some=False):
             since.append(after[0])
         after = (commit, day), ours
         if ours == theirs:
-            if not here.stands(commit):
-                raise drift.Unreachable(f"{here.repository}: {commit[:7]} is named among the changes of main and is not on it")
             return commit, day, since
         differ = sorted(name for name in ours.keys() | theirs.keys() if ours.get(name) != theirs.get(name))
         if nearest is None or len(differ) < len(nearest[2]):
