@@ -48,6 +48,7 @@ title: "TODO-01 -- Impossible Wallpapers"
 | 13 | §13 | Repairs of the shared tools, adopted | §1 | [ ] |
 | 14 | §14 | Originals at 4K for the first five designs | §4 | [ ] |
 | 15 | §15 | Phone pictures for the first five designs | §5 | [ ] |
+| 16 | §16 | Windows by the sun, without another program | §9 | [ ] |
 
 ## 1. Outside review of the first version
 
@@ -477,6 +478,28 @@ A phone shows a quarter of a wide picture, and the first five have no tall one. 
 - [ ] Commit: `wallpapers: tall pictures of the first five for phones`
 
 **Test checkpoint:** `python3 tools/cuts.py` and `python3 tools/views.py --check` exit 0 with five designs that have tall pictures.
+
+## 16. Windows by the sun, without another program
+
+Windows 11 has a light and a dark appearance and no switch between them by the hour. The pictures follow that appearance, so a person who wants them to change with the day needs a second program, and `docs/use.md` names Auto Dark Mode. Both lights would then change with nothing else to install. The review of D01 T01 §9 brought this up as its gap 4.
+
+**Question for the operator:** may the program for Windows also switch the appearance of all of Windows between light and dark at two times of the day, when a person asks for it? It would change a setting of the whole system, and not only the wallpaper. If no, `docs/use.md` stays as it is and this section is withdrawn.
+
+**Phase:** 3
+**Needs:** owner-decision
+**Surface:** no
+**Threat model:** Windows 11 24H2 or newer with its own PowerShell 5.1; no administrator rights, one user. The computer may sleep or be off at the time of a change, and the clock may be changed; then the right light comes with the next look. A light that the person chooses stays until the next time of change. A run may be killed at any point, and the way back takes everything away.
+
+**Build order:**
+
+1. Write the answer of the operator into `docs/use.md`. Done when: it says what is switched and how to stop it.
+2. Build it in `install/windows.ps1`. Done when: `tests/windows.ps1` passes with it.
+
+- [ ] Let `install/windows.ps1` take two times of the day, and switch the appearance of Windows at each. Done when: `tests/windows.ps1` moves the clock over both and over a time asleep, and the light is right each time. Cheaper substitute: the other program that `docs/use.md` names.
+- [ ] Take it away with `Remove.cmd` as well. Done when: the test finds the appearance from before and nothing of ours. Cheaper substitute: a switch that stays.
+- [ ] Commit: `packs: Windows changes with the hour by itself`
+
+**Test checkpoint:** `tests/windows.ps1` on GitHub's Windows 11 ends with 0 faults, and fails when one of the two times is left out.
 
 ## Verification
 

@@ -41,12 +41,13 @@ Sections: 7 | Checklist items: 40
 
 ### Phase 3: Every system and every design its page
 
-Sections: 2 | Checklist items: 14
+Sections: 3 | Checklist items: 17
 
-| Status | Reference   | Deliverable                      | Needs | Items |
-| ------ | ----------- | -------------------------------- | ----- | ----- |
-| [ ]    | D01 T01 §9  | Pictures that follow the day     | none  | 6     |
-| [ ]    | D01 T01 §10 | Page of its own for every design | none  | 8     |
+| Status | Reference   | Deliverable                                 | Needs          | Items |
+| ------ | ----------- | ------------------------------------------- | -------------- | ----- |
+| [ ]    | D01 T01 §9  | Pictures that follow the day                | none           | 6     |
+| [ ]    | D01 T01 §10 | Page of its own for every design            | none           | 8     |
+| [ ]    | D01 T01 §16 | Windows by the sun, without another program | owner-decision | 3     |
 
 ### Phase 99: Manual, operator only
 
@@ -56,6 +57,6 @@ Sections: 1 | Checklist items: 2
 | ------ | ----------- | ---------------------------------- | -------- | ----- |
 | [ ]    | D01 T01 §12 | Picture for shared links on GitHub | operator | 2     |
 
-Progress: 8/15 verified sections, 1 ready to run now.
+Progress: 8/16 verified sections, 1 ready to run now.
 
-Checklist: 64/95 items completed (includes Commit items).
+Checklist: 64/98 items completed (includes Commit items).
